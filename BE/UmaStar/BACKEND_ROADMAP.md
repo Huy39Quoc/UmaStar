@@ -22,8 +22,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | Done | Chức năng / Thành phần | API / Vị trí | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
 | [x] | Chuẩn hóa Response lỗi & Phân trang | `dto/response`, `GlobalExceptionHandler`, `PageableFactory` | Hệ thống | Trả `{timestamp, status, code, error, message, path, errors{field}}` cho 400, 401, 403, 404, 405, 409, 413, 415, 422, 423; phân trang `page, size (max 100), sort` |
-| [x] | Hạ tầng Upload File (Local) | `service/FileStorageService` + `service/impl/FileStorageServiceImpl` | Hệ thống | Lưu local theo `UPLOAD_DIR`, whitelist đuôi & MIME + magic bytes, giới hạn dung lượng, đổi tên UUID |
-| [ ] | Tích hợp Cloudinary lưu ảnh & API Upload | `CloudinaryFileStorageService`, `POST /api/v1/files/upload` | Đã đăng nhập | Upload ảnh (và file) lên Cloudinary qua `CLOUDINARY_*` khi `STORAGE_PROVIDER=cloudinary`, trả về `secure_url` lưu vào `file_url`/`photo_url`; kiểm tra định dạng & dung lượng |
+| [x] | Hạ tầng Upload File (Local) | `service/FileStorageService` + `service/impl/LocalFileStorageServiceImpl` | Hệ thống | Lưu local theo `UPLOAD_DIR`, whitelist đuôi & MIME + magic bytes, giới hạn dung lượng, đổi tên UUID |
+| [x] | Tích hợp Cloudinary lưu ảnh & API Upload | `CloudinaryFileStorageServiceImpl`, `POST /api/v1/files/upload` | Đã đăng nhập | Upload ảnh (và file) lên Cloudinary qua `CLOUDINARY_*` khi `STORAGE_PROVIDER=cloudinary`, trả về `secure_url` lưu vào `file_url`/`photo_url`; kiểm tra định dạng & dung lượng |
 | [x] | Cấu hình Security, CORS, JWT Filter & Swagger Bearer | `SecurityConfig`, `CorsConfig`, `JwtAuthenticationFilter`, `JwtService`, `OpenApiConfig` | Hệ thống | Stateless, BCrypt, CORS theo `CORS_ALLOWED_ORIGINS`, trả JSON 401/403, `permitAll` cho `/api/v1/auth/**` (trừ `/logout-all`, `/change-password`) & Swagger UI |
 | [x] | Seed tài khoản mẫu theo từng Role | `DataSeeder`, `SeedProperties` | Hệ thống | Tạo sẵn tài khoản cho từng `Role` cấu hình trong `.env` (kèm `Customer` profile cho `CUSTOMER`) nếu DB chưa có |
 | [x] | Đăng ký khách hàng | `POST /api/v1/auth/register` | Công khai | Email lowercase, unique, ≤ 150 ký tự; mật khẩu 8–72 ký tự (hoa, thường, số); phone VN `(0\|84\|+84)[35789][0-9]{8}`; tạo `User(CUSTOMER)` + `Customer` |
@@ -44,7 +44,7 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | [x] | Danh sách thành phố theo nước | `GET /api/v1/countries/{id}/cities` | Mọi role | Chỉ lấy `active=true` của đúng nước đó |
 | [x] | CRUD Quốc gia / Thành phố | `/api/v1/admin/countries`, `/api/v1/admin/cities` | `LOGISTICS_MANAGER` | `isoCode` 2 chữ in hoa unique; tối đa 1 `homeCountry`; `timezone` hợp lệ (`ZoneId`); city không trùng tên trong 1 nước; soft delete `active=false` |
 | [x] | CRUD Phương tiện | `/api/v1/vehicles` | `FLEET_COORDINATOR` | `codeOrPlate` unique; `capacityHorses ≥ 1`; không chuyển `MAINTENANCE` khi `IN_USE`; không xóa nếu đã có chuyến |
-| [ ] | CRUD Quy định kiểm dịch | `/api/v1/regulations` | `TRANSPORT_SPECIALIST` | Nước (và `city` nếu có) tồn tại; `requiredDocTypes` không rỗng; `quarantineDays ≥ 0`; `effectiveDate` hợp lệ; soft delete `active=false` |
+| [x] | CRUD Quy định kiểm dịch | `/api/v1/regulations` | `TRANSPORT_SPECIALIST` | Nước (và `city` nếu có) tồn tại; `requiredDocTypes` không rỗng; `quarantineDays ≥ 0`; `effectiveDate` hợp lệ; soft delete `active=false` |
 
 ---
 
@@ -148,18 +148,22 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `20/63` hạng mục (32%)
-- **Thành phần đã có trong code:** `7` Controllers (`22` endpoints), `8` Services, `7` Repositories
+- **Tiến độ checklist:** `22/63` hạng mục (35%)
+- **Thành phần đã có trong code:** `9` Controllers (`37` endpoints), `10` Services, `8` Repositories
 
 ### Endpoints đã triển khai
 
 | Controller | Method | Path | Handler |
 |---|---|---|---|
+| `AdminCityController` | `GET` | `/api/v1/admin/cities` | `searchCities()` |
 | `AdminCityController` | `GET` | `/api/v1/admin/cities/{id}` | `getCity()` |
 | `AdminCityController` | `POST` | `/api/v1/admin/cities` | `createCity()` |
+| `AdminCityController` | `PUT` | `/api/v1/admin/cities/{id}` | `updateCity()` |
 | `AdminCityController` | `DELETE` | `/api/v1/admin/cities/{id}` | `deactivateCity()` |
+| `AdminCountryController` | `GET` | `/api/v1/admin/countries` | `searchCountries()` |
 | `AdminCountryController` | `GET` | `/api/v1/admin/countries/{id}` | `getCountry()` |
 | `AdminCountryController` | `POST` | `/api/v1/admin/countries` | `createCountry()` |
+| `AdminCountryController` | `PUT` | `/api/v1/admin/countries/{id}` | `updateCountry()` |
 | `AdminCountryController` | `DELETE` | `/api/v1/admin/countries/{id}` | `deactivateCountry()` |
 | `AuthController` | `POST` | `/api/v1/auth/register` | `register()` |
 | `AuthController` | `POST` | `/api/v1/auth/login` | `login()` |
@@ -169,12 +173,23 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `AuthController` | `POST` | `/api/v1/auth/change-password` | `changePassword()` |
 | `AuthController` | `POST` | `/api/v1/auth/forgot-password` | `forgotPassword()` |
 | `AuthController` | `POST` | `/api/v1/auth/reset-password` | `resetPassword()` |
+| `CountryController` | `GET` | `/api/v1/countries` | `listCountries()` |
 | `CountryController` | `GET` | `/api/v1/countries/{id}/cities` | `listCities()` |
+| `FileController` | `POST` | `/api/v1/files/upload` | `uploadFile()` |
 | `ProfileController` | `GET` | `/api/v1/profile` | `getProfile()` |
 | `ProfileController` | `PUT` | `/api/v1/profile` | `updateProfile()` |
+| `RegulationController` | `GET` | `/api/v1/regulations` | `searchRegulations()` |
+| `RegulationController` | `GET` | `/api/v1/regulations/{id}` | `getRegulation()` |
+| `RegulationController` | `POST` | `/api/v1/regulations` | `createRegulation()` |
+| `RegulationController` | `PUT` | `/api/v1/regulations/{id}` | `updateRegulation()` |
+| `RegulationController` | `DELETE` | `/api/v1/regulations/{id}` | `deactivateRegulation()` |
 | `UserController` | `POST` | `/api/v1/users` | `createUser()` |
+| `UserController` | `GET` | `/api/v1/users` | `listUsers()` |
 | `UserController` | `GET` | `/api/v1/users/{id}` | `getUser()` |
+| `UserController` | `PATCH` | `/api/v1/users/{id}/status` | `updateUserStatus()` |
+| `VehicleController` | `GET` | `/api/v1/vehicles` | `searchVehicles()` |
 | `VehicleController` | `GET` | `/api/v1/vehicles/{id}` | `getVehicle()` |
 | `VehicleController` | `POST` | `/api/v1/vehicles` | `createVehicle()` |
+| `VehicleController` | `PUT` | `/api/v1/vehicles/{id}` | `updateVehicle()` |
 | `VehicleController` | `DELETE` | `/api/v1/vehicles/{id}` | `deleteVehicle()` |
 <!-- AUTO-GENERATED-PROGRESS:END -->

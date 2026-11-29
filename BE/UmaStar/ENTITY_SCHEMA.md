@@ -164,6 +164,7 @@ Hồ sơ ngựa đua thuộc sở hữu của khách hàng. Quan hệ **N-1** v�
 - `currency`: Đơn vị tiền tệ 3 ký tự (mặc định `USD`).
 - `status` (`OrderStatus`): Vòng đời đơn (`PENDING` -> `APPROVED`/`REJECTED` -> `DOC_PROCESSING` -> `READY` -> `IN_TRANSIT` -> `DELIVERED` -> `COMPLETED` / `CANCELLED`).
 - `rejectReason`, `approvedBy`, `approvedAt`: Lý do từ chối hoặc thông tin người/thời điểm duyệt đơn.
+- `cancelReason`, `cancelledBy`, `cancelledAt`: Lý do hủy đơn, người hủy (Customer hoặc Manager) và thời điểm hủy.
 - `specialist`: Chuyên viên thủ tục (`TRANSPORT_SPECIALIST`) được Manager phân công xử lý hồ sơ pháp lý của đơn.
 - `coordinator`: Điều phối viên (`FLEET_COORDINATOR`) được Manager phân công tạo `Trip`, lộ trình và gán tài xế/escort cho đơn.
 - `assignedAt` (`assigned_at`): Thời điểm Manager phân công nhân sự phụ trách đơn.
@@ -218,6 +219,7 @@ Một chặng vận chuyển thực tế thuộc `TransportOrder` (một đơn q
 - `actualStart`, `actualEnd`: Thời gian bắt đầu và kết thúc thực tế.
 - `status` (`TripStatus`): `PLANNED`, `DEPARTED`, `IN_TRANSIT`, `DELIVERED`, `CANCELLED`.
 - `confirmed`, `confirmedAt`: Cờ xác nhận kế hoạch chuyến đi đã sẵn sàng xuất phát (`POST /trips/{id}/confirm`) và thời điểm xác nhận.
+- `cancelReason`, `cancelledBy`, `cancelledAt`: Lý do hủy chuyến (khi ở `PLANNED`), người hủy và thời điểm hủy.
 - `plannedBy` (`planned_by`): Điều phối viên (`FLEET_COORDINATOR`) lập kế hoạch và tạo chuyến.
 - `currentLat`, `currentLng`, `lastLocationAt`: Tọa độ GPS mới nhất và thời điểm cập nhật vị trí.
 - `stops`: Danh sách điểm dừng sắp theo `sequenceNo ASC`.
@@ -536,6 +538,9 @@ Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entit
 | `currency` | `String` | @Column(length = 3) |
 | `status` | `OrderStatus` | @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) |
 | `rejectReason` | `String` | @Column(name = "reject_reason", columnDefinition = "text") |
+| `cancelReason` | `String` | @Column(name = "cancel_reason", columnDefinition = "text") |
+| `cancelledBy` | `User` | @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "cancelled_by") |
+| `cancelledAt` | `Instant` | @Column(name = "cancelled_at") |
 | `approvedBy` | `User` | @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "approved_by") |
 | `approvedAt` | `Instant` | @Column(name = "approved_at") |
 | `specialist` | `User` | Chuyên viên thủ tục & kiểm dịch được Manager phân công phụ trách hồ sơ pháp lý của đơn này. — @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "specialist_id") |
@@ -558,6 +563,9 @@ Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entit
 | `status` | `TripStatus` | @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) |
 | `confirmed` | `boolean` | @Column(nullable = false) |
 | `confirmedAt` | `Instant` | @Column(name = "confirmed_at") |
+| `cancelReason` | `String` | @Column(name = "cancel_reason", columnDefinition = "text") |
+| `cancelledBy` | `User` | @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "cancelled_by") |
+| `cancelledAt` | `Instant` | @Column(name = "cancelled_at") |
 | `plannedBy` | `User` | Điều phối viên (FLEET_COORDINATOR) lập kế hoạch và tạo chuyến đi này. — @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "planned_by") |
 | `currentLat` | `Double` | @Column(name = "current_lat") |
 | `currentLng` | `Double` | @Column(name = "current_lng") |

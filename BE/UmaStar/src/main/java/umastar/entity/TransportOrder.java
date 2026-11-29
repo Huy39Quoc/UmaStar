@@ -87,6 +87,16 @@ public class TransportOrder extends BaseEntity {
     @Column(name = "reject_reason", columnDefinition = "text")
     private String rejectReason;
 
+    @Column(name = "cancel_reason", columnDefinition = "text")
+    private String cancelReason;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cancelled_by")
+    private User cancelledBy;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "approved_by")
     private User approvedBy;
