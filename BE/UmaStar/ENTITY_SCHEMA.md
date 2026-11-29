@@ -2,11 +2,12 @@
 
 Tài liệu này giải thích **quan hệ giữa các Entity** và **công dụng của từng thuộc tính** trong hệ thống **Quản lý Vận chuyển Ngựa đua Xuyên Quốc gia (UmaStar)**.
 
-> **Ghi chú chung (`BaseEntity`):**
-> Tất cả 20 entity còn lại đều kế thừa từ `BaseEntity`, nên mặc định đều có 3 cột:
-> - `id` (`UUID`, khóa chính): Định danh duy nhất tự sinh (`GenerationType.UUID`).
-> - `created_at` (`Instant`): Thời điểm tạo bản ghi (tự động gán).
-> - `updated_at` (`Instant`): Thời điểm cập nhật bản ghi gần nhất (tự động cập nhật).
+> **Ghi chú chung (`BaseEntity` & Lưu trữ file/ảnh):**
+> - Tất cả 20 entity còn lại đều kế thừa từ `BaseEntity`, nên mặc định đều có 3 cột:
+>   - `id` (`UUID`, khóa chính): Định danh duy nhất tự sinh (`GenerationType.UUID`).
+>   - `created_at` (`Instant`): Thời điểm tạo bản ghi (tự động gán).
+>   - `updated_at` (`Instant`): Thời điểm cập nhật bản ghi gần nhất (tự động cập nhật).
+> - Các cột lưu ảnh/tệp (`preTransportPhotoUrls`, `photoUrls`, `photoUrl`, `signatureUrl`, `fileUrl` đều `length = 500`) lưu URL từ **Cloudinary** (`https://res.cloudinary.com/...`) khi bật `STORAGE_PROVIDER=cloudinary` (hoặc đường dẫn tương đối khi chạy `local`).
 
 ---
 
@@ -24,6 +25,7 @@ erDiagram
 
     Customer ||--o{ Horse : "sở hữu ngựa"
     Customer ||--o{ TransportOrder : "tạo đơn vận chuyển"
+    User ||--o{ TransportOrder : "duyệt & phân công (approvedBy, specialist, coordinator)"
 
     TransportOrder ||--o{ OrderHorse : "danh sách ngựa trong đơn"
     Horse ||--o{ OrderHorse : "thuộc đơn"
@@ -33,8 +35,8 @@ erDiagram
     TransportOrder ||--o{ Trip : "chia thành 1 hoặc nhiều chặng"
     Vehicle ||--o{ Trip : "phương tiện thực hiện"
     Trip ||--o{ TripStop : "các điểm dừng/trạm"
-    Trip ||--o{ TripAssignment : "phân công nhân sự"
-    User ||--o{ TripAssignment : "nhân sự được giao"
+    Trip ||--o{ TripAssignment : "phân công Driver / Escort"
+    User ||--o{ TripAssignment : "tài xế / escort được giao"
 
     Trip ||--o{ TripStatusLog : "nhật ký mốc lộ trình"
     TripStop ||--o{ TripStatusLog : "check-in tại điểm dừng"
@@ -148,7 +150,7 @@ Hồ sơ ngựa đua thuộc sở hữu của khách hàng. Quan hệ **N-1** v�
 - `healthNotes` (`health_notes`): Ghi chú tiền sử bệnh lý, dị ứng, chế độ chăm sóc.
 
 ### `TransportOrder` (Bảng `transport_orders`)
-Đơn yêu cầu vận chuyển do Customer tạo và Logistics Manager phê duyệt. Quan hệ **N-1** với `Customer`, `Country`/`City` (điểm đi và điểm đến), `User` (`approvedBy`); **1-N** với `OrderHorse`.
+Đơn yêu cầu vận chuyển do Customer tạo và Logistics Manager phê duyệt, đồng thời phân công `Transport Specialist` (làm giấy tờ) và `Fleet Coordinator` (lập `Trip` & điều phối). Quan hệ **N-1** với `Customer`, `Country`/`City` (điểm đi và điểm đến), `User` (`approvedBy`, `specialist`, `coordinator`); **1-N** với `OrderHorse`.
 - `orderCode` (`order_code`): Mã đơn hiển thị cho người dùng (duy nhất).
 - `customer`: Khách hàng đặt đơn.
 - `originCountry`, `originCity`, `originAddress`: Quốc gia, thành phố và địa chỉ cụ thể nơi đón ngựa.
@@ -162,15 +164,21 @@ Hồ sơ ngựa đua thuộc sở hữu của khách hàng. Quan hệ **N-1** v�
 - `currency`: Đơn vị tiền tệ 3 ký tự (mặc định `USD`).
 - `status` (`OrderStatus`): Vòng đời đơn (`PENDING` -> `APPROVED`/`REJECTED` -> `DOC_PROCESSING` -> `READY` -> `IN_TRANSIT` -> `DELIVERED` -> `COMPLETED` / `CANCELLED`).
 - `rejectReason`, `approvedBy`, `approvedAt`: Lý do từ chối hoặc thông tin người/thời điểm duyệt đơn.
+- `cancelReason`, `cancelledBy`, `cancelledAt`: Lý do hủy đơn, người hủy (Customer hoặc Manager) và thời điểm hủy.
+- `specialist`: Chuyên viên thủ tục (`TRANSPORT_SPECIALIST`) được Manager phân công xử lý hồ sơ pháp lý của đơn.
+- `coordinator`: Điều phối viên (`FLEET_COORDINATOR`) được Manager phân công tạo `Trip`, lộ trình và gán tài xế/escort cho đơn.
+- `assignedAt` (`assigned_at`): Thời điểm Manager phân công nhân sự phụ trách đơn.
 - `orderHorses`: Danh sách ngựa tham gia đơn hàng.
 - `version`: Số phiên bản Optimistic Locking (`@Version`) chống ghi đè đồng thời.
 
 ### `OrderHorse` (Bảng `order_horses`)
-Bảng trung gian N-N giữa `TransportOrder` và `Horse` (unique theo `order_id + horse_id`).
+Bảng trung gian N-N giữa `TransportOrder` và `Horse` (unique theo `order_id + horse_id`), tách riêng thông tin & ảnh kiểm chứng cho **từng con ngựa** dù cùng nằm trong một đơn hàng.
 - `order`: Đơn vận chuyển.
 - `horse`: Con ngựa được vận chuyển.
 - `stallNumber` (`stall_number`): Số ngăn / số chuồng dự kiến trên phương tiện.
-- `specialNote` (`special_note`): Lưu ý riêng cho từng con ngựa trong đơn này.
+- `specialNote` (`special_note`): Lưu ý chăm sóc riêng cho từng con ngựa trong đơn này (khẩu phần ăn, tính khí...).
+- `preTransportNote` (`pre_transport_note`): Ghi chú tình trạng sức khỏe trước khi vận chuyển do khách hàng khai báo lúc tạo đơn.
+- `preTransportPhotoUrls` (`order_horse_photos`): Danh sách URL ảnh chụp trên **Cloudinary** (tối đa 5 ảnh/con) minh chứng con ngựa này khỏe mạnh trước khi vận chuyển.
 
 ### `LegalDocument` (Bảng `legal_documents`)
 Hồ sơ pháp lý số hóa cho **từng con ngựa trong từng đơn hàng**. Quan hệ **N-1** với `TransportOrder`, `Horse`, `User` (`uploadedBy`, `verifiedBy`).
@@ -202,7 +210,7 @@ Danh mục phương tiện / thiết bị chuyên dụng chở ngựa.
 - `version`: Số phiên bản Optimistic Locking (`@Version`) chống ghi đè đồng thời.
 
 ### `Trip` (Bảng `trips`)
-Một chặng vận chuyển thực tế thuộc `TransportOrder` (một đơn quốc tế có thể gồm nhiều `Trip` theo thứ tự `sequenceNo`). Quan hệ **N-1** với `TransportOrder`, `Vehicle`, `User` (`plannedBy`, `coordinator`); **1-N** với `TripStop`, `TripAssignment`.
+Một chặng vận chuyển thực tế thuộc `TransportOrder` (một đơn quốc tế có thể gồm nhiều `Trip` theo thứ tự `sequenceNo`), do `FLEET_COORDINATOR` được giao đơn tạo và lập lộ trình. Quan hệ **N-1** với `TransportOrder`, `Vehicle`, `User` (`plannedBy`); **1-N** với `TripStop`, `TripAssignment`.
 - `order`: Đơn vận chuyển gốc.
 - `vehicle`: Phương tiện sử dụng cho chặng này.
 - `sequenceNo` (`sequence_no`): Thứ tự chặng (mặc định `1`).
@@ -211,11 +219,11 @@ Một chặng vận chuyển thực tế thuộc `TransportOrder` (một đơn q
 - `actualStart`, `actualEnd`: Thời gian bắt đầu và kết thúc thực tế.
 - `status` (`TripStatus`): `PLANNED`, `DEPARTED`, `IN_TRANSIT`, `DELIVERED`, `CANCELLED`.
 - `confirmed`, `confirmedAt`: Cờ xác nhận kế hoạch chuyến đi đã sẵn sàng xuất phát (`POST /trips/{id}/confirm`) và thời điểm xác nhận.
-- `plannedBy` (`planned_by`): Người lập kế hoạch (Logistics Manager).
-- `coordinator`: Điều phối viên phụ trách chính.
+- `cancelReason`, `cancelledBy`, `cancelledAt`: Lý do hủy chuyến (khi ở `PLANNED`), người hủy và thời điểm hủy.
+- `plannedBy` (`planned_by`): Điều phối viên (`FLEET_COORDINATOR`) lập kế hoạch và tạo chuyến.
 - `currentLat`, `currentLng`, `lastLocationAt`: Tọa độ GPS mới nhất và thời điểm cập nhật vị trí.
 - `stops`: Danh sách điểm dừng sắp theo `sequenceNo ASC`.
-- `assignments`: Danh sách nhân sự được phân công.
+- `assignments`: Danh sách tài xế & nhân viên đi kèm (`DRIVER`, `ESCORT`) được phân công.
 - `version`: Số phiên bản Optimistic Locking (`@Version`) chống ghi đè đồng thời.
 
 ### `TripStop` (Bảng `trip_stops`)
@@ -232,11 +240,11 @@ Các điểm mốc trên lộ trình của một `Trip` (unique theo `trip_id + 
 - `status` (`StopStatus`): `PENDING`, `ARRIVED`, `CLEARED`, `SKIPPED`.
 
 ### `TripAssignment` (Bảng `trip_assignments`)
-Phân công nhân sự thực hiện chuyến đi (unique theo `trip_id + user_id + assignment_role`). Quan hệ **N-1** với `Trip`, `User` (`user`, `assignedBy`).
+Phân công nhân sự trực tiếp vận hành chuyến đi (unique theo `trip_id + user_id + assignment_role`), do `FLEET_COORDINATOR` thực hiện sau khi tạo `Trip`. Quan hệ **N-1** với `Trip`, `User` (`user`, `assignedBy`).
 - `trip`: Chuyến đi được phân công.
-- `user`: Nhân sự được giao việc.
-- `assignmentRole` (`assignment_role`, `AssignmentRole`): Vai trò trong chuyến (`DRIVER`, `ESCORT`, `SPECIALIST`, `COORDINATOR`).
-- `assignedBy` (`assigned_by`): Người phân công.
+- `user`: Tài xế hoặc nhân viên đi kèm được giao việc.
+- `assignmentRole` (`assignment_role`, `AssignmentRole`): Vai trò trong chuyến (`DRIVER`, `ESCORT`).
+- `assignedBy` (`assigned_by`): Điều phối viên thực hiện phân công.
 - `assignedAt` (`assigned_at`): Thời điểm phân công.
 
 ---
@@ -256,11 +264,12 @@ Nhật ký cập nhật tiến độ chuyến đi tại từng mốc. Quan hệ 
 - `note`: Ghi chú thêm.
 
 ### `HorseConditionLog` (Bảng `horse_condition_logs`)
-Nhật ký sức khỏe từng con ngựa trong suốt chuyến đi. Quan hệ **N-1** với `Trip`, `Horse`, `User` (`recordedBy`).
+Nhật ký sức khỏe từng con ngựa trong suốt chuyến đi (từ lúc đón ngựa lên xe, dọc đường cho tới khi tới nơi). Quan hệ **N-1** với `Trip`, `Horse`, `User` (`recordedBy`).
 - `trip`, `horse`: Chuyến đi và con ngựa được theo dõi.
+- `stage` (`HorseConditionStage`): Thời điểm ghi nhận (`PRE_DEPARTURE` lúc đón ngựa trước khi xuất phát, `IN_TRANSIT` dọc đường, `ON_ARRIVAL` khi tới nơi).
 - `condition` (`horse_condition`, `HorseCondition`): Trạng thái (`STABLE`, `NOT_EATING`, `STRESSED`, `CLIMATE_CHANGE`).
 - `note`: Mô tả chi tiết của tài xế/nhân viên đi kèm.
-- `photoUrls` (`horse_condition_photos`): Danh sách URL ảnh tình trạng ngựa (tối đa 5 ảnh).
+- `photoUrls` (`horse_condition_photos`): Danh sách URL ảnh tình trạng ngựa trên **Cloudinary** (tối đa 5 ảnh).
 - `recordedBy` (`recorded_by`), `recordedAt` (`recorded_at`): Người ghi nhận và thời điểm.
 
 ### `Incident` (Bảng `incidents`)
@@ -314,7 +323,7 @@ Thông báo gửi tới người dùng (nhắc bổ sung hồ sơ, cập nhật 
 > Phần dưới đây được đồng bộ tự động từ toàn bộ mã nguồn Java bằng lệnh `java scripts/SyncDocs.java`. Không sửa tay trong khối `AUTO-GENERATED`.
 
 <!-- AUTO-GENERATED:START -->
-Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entities/superclasses, `26` enums).
+Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entities/superclasses, `27` enums).
 
 ### Danh sách Entity
 
@@ -394,6 +403,7 @@ Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entit
 |---|---|---|
 | `trip` | `Trip` | @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "trip_id", null... |
 | `horse` | `Horse` | @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "horse_id", nul... |
+| `stage` | `HorseConditionStage` | @Enumerated(EnumType.STRING) @Column(name = "stage", nullable = false, length = 20) |
 | `condition` | `HorseCondition` | @Enumerated(EnumType.STRING) @Column(name = "horse_condition", nullable = false, length... |
 | `note` | `String` | @Column(columnDefinition = "text") |
 | `photoUrls` | `List<String>` | @Column(name = "photo_url", length = 500) |
@@ -457,7 +467,9 @@ Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entit
 | `order` | `TransportOrder` | @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "order_id", nul... |
 | `horse` | `Horse` | @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "horse_id", nul... |
 | `stallNumber` | `String` | @Column(name = "stall_number", length = 20) |
-| `specialNote` | `String` | @Column(name = "special_note", columnDefinition = "text") |
+| `specialNote` | `String` | Ghi chú chăm sóc đặc biệt dành riêng cho con ngựa này trong đơn (khẩu phần ăn, tính khí...). — @Column(name = "special_note", columnDefinition = "text") |
+| `preTransportNote` | `String` | Ghi chú tình trạng sức khỏe trước khi vận chuyển do khách hàng khai báo lúc tạo đơn. — @Column(name = "pre_transport_note", columnDefinition = "text") |
+| `preTransportPhotoUrls` | `List<String>` | @Column(name = "photo_url", nullable = false, length = 500) |
 
 #### `RefreshToken` — Bảng: `refresh_tokens`
 | Field | Kiểu | Ghi chú / Annotation |
@@ -526,8 +538,14 @@ Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entit
 | `currency` | `String` | @Column(length = 3) |
 | `status` | `OrderStatus` | @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) |
 | `rejectReason` | `String` | @Column(name = "reject_reason", columnDefinition = "text") |
+| `cancelReason` | `String` | @Column(name = "cancel_reason", columnDefinition = "text") |
+| `cancelledBy` | `User` | @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "cancelled_by") |
+| `cancelledAt` | `Instant` | @Column(name = "cancelled_at") |
 | `approvedBy` | `User` | @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "approved_by") |
 | `approvedAt` | `Instant` | @Column(name = "approved_at") |
+| `specialist` | `User` | Chuyên viên thủ tục & kiểm dịch được Manager phân công phụ trách hồ sơ pháp lý của đơn này. — @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "specialist_id") |
+| `coordinator` | `User` | Điều phối viên đội xe được Manager phân công lập Trip, lộ trình và gán Driver/Escort cho đơn này. — @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "coordinator_id") |
+| `assignedAt` | `Instant` | Thời điểm Manager phân công nhân sự phụ trách đơn. — @Column(name = "assigned_at") |
 | `orderHorses` | `List<OrderHorse>` | @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true) |
 | `version` | `Long` | @Version |
 
@@ -545,8 +563,10 @@ Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entit
 | `status` | `TripStatus` | @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) |
 | `confirmed` | `boolean` | @Column(nullable = false) |
 | `confirmedAt` | `Instant` | @Column(name = "confirmed_at") |
-| `plannedBy` | `User` | @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "planned_by") |
-| `coordinator` | `User` | @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "coordinator_id") |
+| `cancelReason` | `String` | @Column(name = "cancel_reason", columnDefinition = "text") |
+| `cancelledBy` | `User` | @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "cancelled_by") |
+| `cancelledAt` | `Instant` | @Column(name = "cancelled_at") |
+| `plannedBy` | `User` | Điều phối viên (FLEET_COORDINATOR) lập kế hoạch và tạo chuyến đi này. — @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "planned_by") |
 | `currentLat` | `Double` | @Column(name = "current_lat") |
 | `currentLng` | `Double` | @Column(name = "current_lng") |
 | `lastLocationAt` | `Instant` | @Column(name = "last_location_at") |
@@ -628,13 +648,14 @@ Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entit
 |---|---|
 | `AllowedFileType` | `PDF`, `Set.of`, `"pdf")`, `JPEG`, `Set.of`, `"image/pjpeg")`, `"jpg"`, `"jpeg")`, `PNG`, `Set.of`, `"png")` |
 | `ApprovalStatus` | `MISSING`, `SUBMITTED`, `UNDER_REVIEW`, `APPROVED`, `REJECTED` |
-| `AssignmentRole` | `DRIVER`, `ESCORT`, `SPECIALIST`, `COORDINATOR` |
+| `AssignmentRole` | `/**`, `/**`, `chăm` |
 | `ChangeRequestStatus` | `PENDING`, `APPROVED`, `REJECTED` |
 | `CustomerType` | `CLUB`, `INDIVIDUAL` |
 | `DocType` | `VACCINATION_CERT`, `HORSE_PASSPORT`, `EXPORT_PERMIT`, `IMPORT_PERMIT`, `HEALTH_CERT`, `OTHER` |
 | `ErrorCode` | `INVALID_CREDENTIALS`, `"Email`, `HttpStatus.UNAUTHORIZED)`, `UNAUTHORIZED`, `"Vui`, `HttpStatus.UNAUTHORIZED)`, `FORBIDDEN`, `"Bạn`, `HttpStatus.FORBIDDEN)`, `ACCOUNT_LOCKED`, `"Tài`, `HttpStatus.LOCKED)`, `ACCOUNT_DISABLED`, `"Tài`, `HttpStatus.FORBIDDEN)`, `INVALID_TOKEN`, `"Phiên`, `HttpStatus.UNAUTHORIZED)`, `TOKEN_EXPIRED`, `"Phiên`, `HttpStatus.UNAUTHORIZED)`, `INVALID_REFRESH_TOKEN`, `"Phiên`, `HttpStatus.UNAUTHORIZED)`, `REFRESH_TOKEN_REVOKED`, `"Phiên`, `HttpStatus.UNAUTHORIZED)`, `INVALID_RESET_TOKEN`, `"Mã`, `HttpStatus.BAD_REQUEST)`, `USER_NOT_FOUND`, `"Không`, `HttpStatus.NOT_FOUND)`, `EMAIL_ALREADY_EXISTS`, `"Email`, `HttpStatus.CONFLICT)`, `INVALID_STAFF_ROLE`, `"Vai`, `HttpStatus.BAD_REQUEST)`, `CANNOT_DEACTIVATE_SELF`, `"Bạn`, `HttpStatus.CONFLICT)`, `LAST_MANAGER_PROTECTED`, `"Không`, `HttpStatus.CONFLICT)`, `INVALID_OLD_PASSWORD`, `"Mật`, `HttpStatus.BAD_REQUEST)`, `NEW_PASSWORD_SAME_AS_OLD`, `"Mật`, `HttpStatus.BAD_REQUEST)`, `PASSWORD_MISMATCH`, `"Mật`, `HttpStatus.BAD_REQUEST)`, `FILE_TOO_LARGE`, `"File`, `HttpStatus.valueOf`, `UNSUPPORTED_FILE_TYPE`, `"Định`, `HttpStatus.UNSUPPORTED_MEDIA_TYPE)`, `INVALID_FILE_NAME`, `"Tên`, `HttpStatus.BAD_REQUEST)`, `FILE_NOT_FOUND`, `"Không`, `HttpStatus.NOT_FOUND)`, `FILE_STORAGE_ERROR`, `"Không`, `vui`, `HttpStatus.INTERNAL_SERVER_ERROR)`, `INTERNAL_SERVER_ERROR`, `"Lỗi`, `vui`, `HttpStatus.INTERNAL_SERVER_ERROR)`, `INVALID_REQUEST`, `"Yêu`, `HttpStatus.BAD_REQUEST)`, `VALIDATION_FAILED`, `"Dữ`, `HttpStatus.BAD_REQUEST)`, `METHOD_NOT_ALLOWED`, `"Phương`, `HttpStatus.METHOD_NOT_ALLOWED)`, `UNSUPPORTED_MEDIA_TYPE`, `"Content-Type`, `HttpStatus.UNSUPPORTED_MEDIA_TYPE)`, `RESOURCE_NOT_FOUND`, `"Không`, `HttpStatus.NOT_FOUND)`, `CONCURRENT_UPDATE`, `"Dữ`, `HttpStatus.CONFLICT)`, `DATA_INTEGRITY_VIOLATION`, `"Dữ`, `HttpStatus.CONFLICT)`, `RESOURCE_IN_USE`, `"Dữ`, `HttpStatus.CONFLICT)`, `INVALID_STATE_TRANSITION`, `"Không`, `HttpStatus.CONFLICT)`, `BUSINESS_RULE_VIOLATION`, `"Vi`, `HttpStatus.valueOf`, `TOO_MANY_REQUESTS`, `"Thao`, `vui`, `HttpStatus.TOO_MANY_REQUESTS)`, `COUNTRY_NOT_FOUND`, `"Không`, `HttpStatus.NOT_FOUND)`, `COUNTRY_CODE_ALREADY_EXISTS`, `"Mã`, `HttpStatus.CONFLICT)`, `HOME_COUNTRY_ALREADY_EXISTS`, `"Hệ`, `HttpStatus.CONFLICT)`, `CITY_NOT_FOUND`, `"Không`, `HttpStatus.NOT_FOUND)`, `CITY_NAME_ALREADY_EXISTS`, `"Tên`, `HttpStatus.CONFLICT)`, `CITY_NOT_IN_COUNTRY`, `"Thành`, `HttpStatus.BAD_REQUEST)`, `INVALID_TIMEZONE`, `"Múi`, `HttpStatus.BAD_REQUEST)`, `COUNTRY_NOT_PARTNER`, `"Quốc`, `HttpStatus.BAD_REQUEST)`, `VEHICLE_NOT_FOUND`, `"Không`, `HttpStatus.NOT_FOUND)`, `VEHICLE_CODE_ALREADY_EXISTS`, `"Biển`, `HttpStatus.CONFLICT)`, `VEHICLE_IN_USE`, `"Phương`, `HttpStatus.CONFLICT)`, `VEHICLE_NOT_AVAILABLE`, `"Phương`, `HttpStatus.CONFLICT)`, `REGULATION_NOT_FOUND`, `"Không`, `HttpStatus.NOT_FOUND)`, `REGULATION_DOCS_REQUIRED`, `"Quy`, `HttpStatus.BAD_REQUEST)`, `CUSTOMER_NOT_FOUND`, `"Không`, `HttpStatus.NOT_FOUND)`, `HORSE_NOT_FOUND`, `"Không`, `HttpStatus.NOT_FOUND)`, `MICROCHIP_ALREADY_EXISTS`, `"Số`, `HttpStatus.CONFLICT)`, `HORSE_IN_ACTIVE_ORDER`, `"Ngựa`, `HttpStatus.CONFLICT)`, `NOTIFICATION_NOT_FOUND`, `"Không`, `HttpStatus.NOT_FOUND)` |
-| `FileCategory` | `/**`, `10`, `EnumSet.of`, `AllowedFileType.JPEG`, `AllowedFileType.PNG))`, `/**`, `anh`, `anh`, `5`, `6).`, `5`, `EnumSet.of`, `AllowedFileType.PNG))`, `/**`, `2`, `EnumSet.of`, `AllowedFileType.PNG))` |
+| `FileCategory` | `/**`, `10`, `EnumSet.of`, `AllowedFileType.JPEG`, `AllowedFileType.PNG))`, `/**`, `anh`, `su`, `ban`, `5`, `EnumSet.of`, `AllowedFileType.PNG))`, `/**`, `2`, `EnumSet.of`, `AllowedFileType.PNG))` |
 | `HorseCondition` | `STABLE`, `NOT_EATING`, `STRESSED`, `CLIMATE_CHANGE` |
+| `HorseConditionStage` | `/**`, `/**`, `/**` |
 | `HorseSex` | `STALLION`, `MARE`, `GELDING`, `COLT`, `FILLY` |
 | `IncidentStatus` | `OPEN`, `HANDLING`, `RESOLVED` |
 | `IncidentType` | `VEHICLE_BREAKDOWN`, `TRAFFIC_JAM`, `HORSE_MEDICAL`, `BAD_WEATHER`, `BORDER_CONGESTION` |

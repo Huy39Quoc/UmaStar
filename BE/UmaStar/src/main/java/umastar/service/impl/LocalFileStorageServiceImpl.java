@@ -3,6 +3,7 @@ package umastar.service.impl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -12,7 +13,9 @@ import umastar.exception.ErrorCode;
 import umastar.service.FileStorageService;
 import umastar.storage.AllowedFileType;
 import umastar.storage.FileCategory;
+import umastar.storage.FileValidator;
 import umastar.storage.StoredFile;
+import umastar.storage.ValidatedFile;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -21,23 +24,22 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.YearMonth;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Triển khai {@link FileStorageService} lưu file lên ổ đĩa local theo cấu trúc:
- * {@code {UPLOAD_DIR}/{loai}/{nam}/{thang}/{uuid}.{duoi}}.
+ * Triển khai {@link FileStorageService} lưu file lên ổ đĩa local (kích hoạt khi {@code app.storage.provider=local}
+ * hoặc chưa cấu hình): {@code {UPLOAD_DIR}/{loai}/{nam}/{thang}/{uuid}.{duoi}}.
  * Tên file gốc KHÔNG bao giờ được dùng để đặt tên trên đĩa, nên không thể ghi đè file khác hay thoát khỏi thư mục upload.
  */
 @Service
-public class FileStorageServiceImpl implements FileStorageService {
+@ConditionalOnProperty(name = "app.storage.provider", havingValue = "local", matchIfMissing = true)
+public class LocalFileStorageServiceImpl implements FileStorageService {
 
-    private static final Logger log = LoggerFactory.getLogger(FileStorageServiceImpl.class);
-    private static final int MAX_ORIGINAL_NAME_LENGTH = 255;
+    private static final Logger log = LoggerFactory.getLogger(LocalFileStorageServiceImpl.class);
 
     private final Path baseDir;
 
-    public FileStorageServiceImpl(@Value("${app.upload.dir}") String uploadDir) {
+    public LocalFileStorageServiceImpl(@Value("${app.upload.dir}") String uploadDir) {
         if (uploadDir == null || uploadDir.isBlank()) {
             throw new IllegalStateException("app.upload.dir khong duoc rong");
         }
@@ -51,24 +53,8 @@ public class FileStorageServiceImpl implements FileStorageService {
 
     @Override
     public StoredFile store(MultipartFile file, FileCategory category) {
-        if (file == null || file.isEmpty()) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "File tải lên không được rỗng");
-        }
-        if (file.getSize() > category.getMaxBytes()) {
-            throw tooLarge(category);
-        }
-
-        String originalName = sanitizeOriginalName(file.getOriginalFilename());
-        AllowedFileType type = AllowedFileType.fromExtension(extensionOf(originalName))
-                .filter(category::allows)
-                .orElseThrow(() -> unsupported(category));
-        if (!type.acceptsDeclaredMime(file.getContentType())) {
-            throw unsupported(category);
-        }
-        if (!type.matchesSignature(readHeader(file))) {
-            throw new AppException(ErrorCode.UNSUPPORTED_FILE_TYPE,
-                    "Nội dung file không đúng với định dạng " + type.getStoredExtension().toUpperCase());
-        }
+        ValidatedFile validated = FileValidator.validate(file, category);
+        AllowedFileType type = validated.type();
 
         YearMonth now = YearMonth.now();
         String relativePath = String.format("%s/%d/%02d/%s.%s",
@@ -84,9 +70,9 @@ public class FileStorageServiceImpl implements FileStorageService {
             }
             if (written > category.getMaxBytes()) {
                 deleteQuietly(target);
-                throw tooLarge(category);
+                throw FileValidator.tooLarge(category);
             }
-            return new StoredFile(relativePath, originalName, type.getMimeType(), written);
+            return new StoredFile(relativePath, validated.originalName(), type.getMimeType(), written);
         } catch (IOException e) {
             deleteQuietly(target);
             log.error("Khong the luu file {}", relativePath, e);
@@ -141,44 +127,6 @@ public class FileStorageServiceImpl implements FileStorageService {
         } catch (InvalidPathException e) {
             throw new AppException(ErrorCode.INVALID_FILE_NAME);
         }
-    }
-
-    /** Lay ten file (bo phan duong dan neu client gui ca duong dan) va kiem tra hop le. */
-    private static String sanitizeOriginalName(String rawName) {
-        String name = rawName == null ? "" : rawName.trim();
-        name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
-        if (name.isBlank() || name.length() > MAX_ORIGINAL_NAME_LENGTH
-                || name.chars().anyMatch(c -> c < 32 || c == 127)) {
-            throw new AppException(ErrorCode.INVALID_FILE_NAME);
-        }
-        return name;
-    }
-
-    private static String extensionOf(String name) {
-        int dot = name.lastIndexOf('.');
-        if (dot <= 0 || dot == name.length() - 1) {
-            return "";
-        }
-        return name.substring(dot + 1).toLowerCase(Locale.ROOT);
-    }
-
-    private static byte[] readHeader(MultipartFile file) {
-        try (InputStream in = file.getInputStream()) {
-            return in.readNBytes(AllowedFileType.SIGNATURE_BYTES);
-        } catch (IOException e) {
-            log.error("Khong the doc noi dung file tai len", e);
-            throw new AppException(ErrorCode.FILE_STORAGE_ERROR);
-        }
-    }
-
-    private static AppException tooLarge(FileCategory category) {
-        return new AppException(ErrorCode.FILE_TOO_LARGE,
-                "File vượt quá dung lượng cho phép (tối đa " + category.getMaxMegabytes() + " MB)");
-    }
-
-    private static AppException unsupported(FileCategory category) {
-        return new AppException(ErrorCode.UNSUPPORTED_FILE_TYPE,
-                "Chỉ chấp nhận file định dạng: " + category.allowedExtensionsText());
     }
 
     private void deleteQuietly(Path target) {

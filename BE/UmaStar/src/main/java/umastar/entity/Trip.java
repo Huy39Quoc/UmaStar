@@ -53,13 +53,20 @@ public class Trip extends BaseEntity {
     @Column(name = "confirmed_at")
     private Instant confirmedAt;
 
+    @Column(name = "cancel_reason", columnDefinition = "text")
+    private String cancelReason;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cancelled_by")
+    private User cancelledBy;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    /** Điều phối viên (FLEET_COORDINATOR) lập kế hoạch và tạo chuyến đi này. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "planned_by")
     private User plannedBy;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "coordinator_id")
-    private User coordinator;
 
     @Column(name = "current_lat")
     private Double currentLat;

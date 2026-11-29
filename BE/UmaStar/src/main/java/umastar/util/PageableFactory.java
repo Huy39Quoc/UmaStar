@@ -16,10 +16,6 @@ public final class PageableFactory {
     private PageableFactory() {
     }
 
-    public static Pageable of(Integer page, Integer size) {
-        return of(page, size, null, Set.of(), Sort.unsorted());
-    }
-
     public static Pageable of(Integer page, Integer size, String sort,
             Set<String> allowedSortFields, Sort defaultSort) {
         int safePage = (page == null || page < 0) ? 0 : page;
