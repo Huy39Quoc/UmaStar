@@ -55,14 +55,4 @@ public class RefreshToken extends BaseEntity {
 
     @Column(name = "last_used_at")
     private Instant lastUsedAt;
-
-    @Transient
-    public boolean isExpired() {
-        return expiresAt.isBefore(Instant.now());
-    }
-
-    @Transient
-    public boolean isActive() {
-        return !revoked && !isExpired();
-    }
 }

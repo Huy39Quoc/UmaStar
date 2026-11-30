@@ -11,8 +11,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 |---|---|---|
 | [x] | Đồng bộ package & cấu hình Postgres + Swagger | `umastar.*`, PostgreSQL (`umastar_db`), SpringDoc `3.2.1` |
 | [x] | Cấu hình `.env` & `.env.example` không hardcode | `spring.config.import=optional:file:.env[.properties]` |
-| [x] | Bổ sung Optimistic Locking & field còn thiếu trên Entity | `@Version` (`TransportOrder`, `Trip`, `Vehicle`, `LegalDocument`), `Trip.confirmed`/`confirmedAt`, `HorseConditionLog.photoUrls` |
-| [ ] | Thêm `spring-boot-starter-security` + thư viện JWT vào `pom.xml` | Khai báo thêm `JWT_SECRET`, `JWT_ACCESS_EXP_MS`, `JWT_REFRESH_EXP_MS`, `UPLOAD_DIR` trong `.env` & `.env.example` |
+| [x] | Bổ sung Optimistic Locking & field còn thiếu trên Entity | `@Version` (`TransportOrder`, `Trip`, `Vehicle`, `LegalDocument`), `Trip.confirmed`/`confirmedAt`, `HorseConditionLog.photoUrls` & `stage` (`HorseConditionStage`), `OrderHorse.preTransportPhotoUrls`/`preTransportNote`, `TransportOrder.specialist`/`coordinator`/`assignedAt`, `AssignmentRole` (`DRIVER`, `ESCORT`) |
+| [x] | Thêm `spring-boot-starter-security` + thư viện JWT vào `pom.xml` | Khai báo thêm `JWT_SECRET`, `JWT_ACCESS_EXP_MS`, `JWT_REFRESH_EXP_MS`, `UPLOAD_DIR`, `MAX_FILE_SIZE`, `MAX_REQUEST_SIZE`, `STORAGE_PROVIDER`, `CLOUDINARY_*` trong `.env` & `.env.example` |
 
 ---
 
@@ -21,36 +21,37 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 
 | Done | Chức năng / Thành phần | API / Vị trí | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Chuẩn hóa Response lỗi & Phân trang | `common/dto`, `GlobalExceptionHandler` | Hệ thống | Trả `{timestamp, status, code, message, errors[field], path}` cho 400, 401, 403, 404, 409, 422; phân trang `page, size (max 100), sort` |
-| [ ] | Hạ tầng Upload File | `FileStorageService` + `LocalFileStorageService` | Hệ thống | Lưu local theo `UPLOAD_DIR` (dễ mở rộng S3), whitelist đuôi & MIME, giới hạn dung lượng, đổi tên UUID |
-| [ ] | Cấu hình Security, CORS, JWT Filter & Swagger Bearer | `SecurityConfig`, `JwtService`, `OpenApiConfig` | Hệ thống | Stateless, BCrypt, trả JSON 401/403, `permitAll` cho `/api/v1/auth/**` & Swagger UI, thêm Bearer JWT vào Swagger |
-| [ ] | Seed tài khoản Manager đầu tiên | `DataSeeder` | Hệ thống | Tạo sẵn 1 `LOGISTICS_MANAGER` từ `.env` nếu DB chưa có |
-| [ ] | Đăng ký khách hàng | `POST /api/v1/auth/register` | Công khai | Email lowercase, unique, ≤ 150 ký tự; mật khẩu 8–72 ký tự (hoa, thường, số); phone `+?[0-9]{8,15}`; tạo `User(CUSTOMER)` + `Customer` |
-| [ ] | Đăng nhập | `POST /api/v1/auth/login` | Công khai | Account phải `ACTIVE`; kiểm tra `lockedUntil`; sai 5 lần khóa 15 phút; thành công reset counter + ghi `lastLoginAt`; lỗi chung chung |
-| [ ] | Làm mới token (Rotation) | `POST /api/v1/auth/refresh` | Công khai | Tìm SHA-256 hash, chưa revoke, chưa hết hạn; thu hồi token cũ, gán `replacedByTokenId`, cấp mới cùng `familyId`; dùng lại token đã revoke → revoke cả family |
-| [ ] | Đăng xuất | `POST /api/v1/auth/logout`, `/logout-all` | Đã đăng nhập | Revoke token hiện tại hoặc toàn bộ token của user (ghi `revokedReason`) |
-| [ ] | Quên / Đặt lại mật khẩu | `POST /api/v1/auth/forgot-password`, `/reset-password` | Công khai | Luôn trả 200; lưu hash token, hạn 15–30 phút, dùng 1 lần (`usedAt`); đổi xong revoke hết refresh token; rate limit |
-| [ ] | Đổi mật khẩu | `POST /api/v1/auth/change-password` | Đã đăng nhập | Kiểm tra mật khẩu cũ, mật khẩu mới khác mật khẩu cũ và đạt chính sách; cập nhật `passwordChangedAt` |
-| [ ] | Xem / Sửa hồ sơ cá nhân | `GET/PUT /api/v1/me` | Đã đăng nhập | Không cho sửa `email` và `role`; validate `phone` |
-| [ ] | Quản lý nhân viên | `POST/GET /api/v1/users`, `PATCH /api/v1/users/{id}/status` | `LOGISTICS_MANAGER` | Role hợp lệ (`Role` enum); không tự khóa mình, không khóa Manager cuối cùng; khi `INACTIVE` revoke refresh token; lọc role/status/keyword |
+| [x] | Chuẩn hóa Response lỗi & Phân trang | `dto/response`, `GlobalExceptionHandler`, `PageableFactory` | Hệ thống | Trả `{timestamp, status, code, error, message, path, errors{field}}` cho 400, 401, 403, 404, 405, 409, 413, 415, 422, 423; phân trang `page, size (max 100), sort` |
+| [x] | Hạ tầng Upload File (Local) | `service/FileStorageService` + `service/impl/LocalFileStorageServiceImpl` | Hệ thống | Lưu local theo `UPLOAD_DIR`, whitelist đuôi & MIME + magic bytes, giới hạn dung lượng, đổi tên UUID |
+| [x] | Tích hợp Cloudinary lưu ảnh & API Upload | `CloudinaryFileStorageServiceImpl`, `POST /api/v1/files/upload` | Đã đăng nhập | Upload ảnh (và file) lên Cloudinary qua `CLOUDINARY_*` khi `STORAGE_PROVIDER=cloudinary`, trả về `secure_url` lưu vào `file_url`/`photo_url`; kiểm tra định dạng & dung lượng |
+| [x] | Cấu hình Security, CORS, JWT Filter & Swagger Bearer | `SecurityConfig`, `CorsConfig`, `JwtAuthenticationFilter`, `JwtService`, `OpenApiConfig` | Hệ thống | Stateless, BCrypt, CORS theo `CORS_ALLOWED_ORIGINS`, trả JSON 401/403, `permitAll` cho `/api/v1/auth/**` (trừ `/logout-all`, `/change-password`) & Swagger UI |
+| [x] | Seed tài khoản mẫu theo từng Role | `DataSeeder`, `SeedProperties` | Hệ thống | Tạo sẵn tài khoản cho từng `Role` cấu hình trong `.env` (kèm `Customer` profile cho `CUSTOMER`) nếu DB chưa có |
+| [x] | Đăng ký khách hàng | `POST /api/v1/auth/register` | Công khai | Email lowercase, unique, ≤ 150 ký tự; mật khẩu 8–72 ký tự (hoa, thường, số); phone VN `(0\|84\|+84)[35789][0-9]{8}`; tạo `User(CUSTOMER)` + `Customer` |
+| [x] | Đăng nhập | `POST /api/v1/auth/login` | Công khai | Account phải `ACTIVE`; kiểm tra `lockedUntil`; sai 5 lần khóa 15 phút; thành công reset counter + ghi `lastLoginAt`; lỗi chung chung |
+| [x] | Làm mới token (Rotation) | `POST /api/v1/auth/refresh` | Công khai | Tìm SHA-256 hash, chưa revoke, chưa hết hạn; thu hồi token cũ, gán `replacedByTokenId`, cấp mới cùng `familyId`; dùng lại token đã revoke → revoke cả family |
+| [x] | Đăng xuất | `POST /api/v1/auth/logout`, `/logout-all` | Đã đăng nhập | Revoke token hiện tại hoặc toàn bộ token của user (ghi `revokedReason`) |
+| [x] | Quên / Đặt lại mật khẩu | `POST /api/v1/auth/forgot-password`, `/reset-password` | Công khai | Luôn trả 200; lưu `resetTokenHash`, `resetTokenExpiresAt`, `resetRequestedAt` trên `users` (hạn 15–30 phút, dùng xong xóa về `null`); đổi xong revoke hết refresh token; rate limit |
+| [x] | Đổi mật khẩu | `POST /api/v1/auth/change-password` | Đã đăng nhập | Kiểm tra mật khẩu cũ, mật khẩu mới khác mật khẩu cũ và đạt chính sách; cập nhật `passwordChangedAt` |
+| [x] | Xem / Sửa hồ sơ cá nhân | `GET/PUT /api/v1/profile` | Đã đăng nhập | Không cho sửa `email` và `role`; validate `phone` |
+| [x] | Quản lý nhân viên | `POST/GET /api/v1/users`, `PATCH /api/v1/users/{id}/status` | `LOGISTICS_MANAGER` | Role hợp lệ (`Role` enum); không tự khóa mình, không khóa Manager cuối cùng; khi `INACTIVE` revoke refresh token; lọc role/status/keyword |
 
 ---
 
 ## P1 — Danh mục (Country, City, Vehicle, Regulation)
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Danh sách nước theo loại đơn | `GET /api/v1/countries?scope=DOMESTIC\|INTERNATIONAL` | Mọi role | `DOMESTIC`: `homeCountry=true`; `INTERNATIONAL`: `partner=true` & không phải nước sở tại; chỉ `active=true` |
-| [ ] | Danh sách thành phố theo nước | `GET /api/v1/countries/{id}/cities` | Mọi role | Chỉ lấy `active=true` của đúng nước đó |
-| [ ] | CRUD Quốc gia / Thành phố | `/api/v1/admin/countries`, `/api/v1/admin/cities` | `LOGISTICS_MANAGER` | `isoCode` 2 chữ in hoa unique; tối đa 1 `homeCountry`; `timezone` hợp lệ (`ZoneId`); city không trùng tên trong 1 nước; soft delete `active=false` |
-| [ ] | CRUD Phương tiện | `/api/v1/vehicles` | `FLEET_COORDINATOR` | `codeOrPlate` unique; `capacityHorses ≥ 1`; không chuyển `MAINTENANCE` khi `IN_USE`; không xóa nếu đã có chuyến |
-| [ ] | CRUD Quy định kiểm dịch | `/api/v1/regulations` | `TRANSPORT_SPECIALIST` | Nước (và `city` nếu có) tồn tại; `requiredDocTypes` không rỗng; `quarantineDays ≥ 0`; `effectiveDate` hợp lệ; soft delete `active=false` |
+| [x] | Danh sách nước theo loại đơn | `GET /api/v1/countries?scope=DOMESTIC\|INTERNATIONAL` | Mọi role | `DOMESTIC`: `homeCountry=true`; `INTERNATIONAL`: `partner=true` & không phải nước sở tại; chỉ `active=true` |
+| [x] | Danh sách thành phố theo nước | `GET /api/v1/countries/{id}/cities` | Mọi role | Chỉ lấy `active=true` của đúng nước đó |
+| [x] | CRUD Quốc gia / Thành phố | `/api/v1/admin/countries`, `/api/v1/admin/cities` | `LOGISTICS_MANAGER` | `isoCode` 2 chữ in hoa unique; tối đa 1 `homeCountry`; `timezone` hợp lệ (`ZoneId`); city không trùng tên trong 1 nước; soft delete `active=false` |
+| [x] | CRUD Phương tiện | `/api/v1/vehicles` | `FLEET_COORDINATOR` | `codeOrPlate` unique; `capacityHorses ≥ 1`; không chuyển `MAINTENANCE` khi `IN_USE`; không xóa nếu đã có chuyến |
+| [x] | CRUD Quy định kiểm dịch | `/api/v1/regulations` | `TRANSPORT_SPECIALIST` | Nước (và `city` nếu có) tồn tại; `requiredDocTypes` không rỗng; `quarantineDays ≥ 0`; `effectiveDate` hợp lệ; soft delete `active=false` |
 
 ---
 
 ## P2 — Customer & Horse (Flow 1 nền)
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Hồ sơ khách hàng | `GET/PUT /api/v1/customers/me`, `GET /api/v1/customers` | `CUSTOMER`, `LOGISTICS_MANAGER` | `organizationName` bắt buộc; kiểm `taxCode` nếu có, `countryId` tồn tại; Manager xem danh sách có lọc |
+| [ ] | Hồ sơ khách hàng | `GET/PUT /api/v1/customers/profile`, `GET /api/v1/customers` | `CUSTOMER`, `LOGISTICS_MANAGER` | `organizationName` bắt buộc; kiểm `taxCode` nếu có, `countryId` tồn tại; Manager xem danh sách có lọc |
 | [ ] | CRUD Ngựa đua | `/api/v1/horses` | `CUSTOMER` (của mình), `LOGISTICS_MANAGER` & `TRANSPORT_SPECIALIST` (xem) | `microchipNo` bắt buộc, unique, 15 chữ số; `birthDate` không ở tương lai & tuổi ≤ 40; `weightKg` 100–1000; chỉ sửa ngựa của mình; không xóa khi đang nằm trong đơn hoạt động |
 
 ---
@@ -68,11 +69,11 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
 | [ ] | State Machine `OrderStatus` | `OrderStateMachine` | Hệ thống | Kiểm soát chuyển trạng thái tập trung, sai trả `409 Conflict` |
-| [ ] | Tạo đơn vận chuyển | `POST /api/v1/orders` | `CUSTOMER` | Tự gán `transportType`; check nước/city/không trùng điểm đi-đến; `requestedArrival > requestedDeparture`; đặt trước tối thiểu N ngày; `horseCount = horses.size() ≥ 1`; ngựa thuộc customer & không trùng lịch đơn khác; sinh `orderCode` |
+| [ ] | Tạo đơn vận chuyển | `POST /api/v1/orders` | `CUSTOMER` | Tự gán `transportType`; check nước/city/không trùng điểm đi-đến; `requestedArrival > requestedDeparture`; đặt trước tối thiểu N ngày; `horseCount = horses.size() ≥ 1`; ngựa thuộc customer & không trùng lịch đơn khác; mỗi ngựa kèm `preTransportPhotoUrls` (URL Cloudinary, 1–5 ảnh/con) & `preTransportNote`; sinh `orderCode` |
 | [ ] | Xem danh sách & chi tiết đơn | `GET /api/v1/orders`, `GET /api/v1/orders/{id}` | `CUSTOMER` (của mình), Nhân viên | Dùng `@EntityGraph`/`JOIN FETCH`; lọc `status`, `transportType`, khoảng ngày, từ khóa |
 | [ ] | Sửa đơn | `PUT /api/v1/orders/{id}` | `CUSTOMER` | Chỉ sửa khi `PENDING`; áp lại toàn bộ validation lúc tạo |
 | [ ] | Hủy đơn | `POST /api/v1/orders/{id}/cancel` | `CUSTOMER`, `LOGISTICS_MANAGER` | Customer hủy khi `PENDING`/`APPROVED`/`DOC_PROCESSING`; từ `READY` chỉ Manager hủy; không hủy từ `IN_TRANSIT`; bắt buộc lý do |
-| [ ] | Duyệt đơn | `POST /api/v1/orders/{id}/approve` | `LOGISTICS_MANAGER` | Chỉ khi `PENDING`; `quotedPrice > 0` & có `currency`; ghi `approvedBy`, `approvedAt`; tự sinh `LegalDocument` (`MISSING`) theo `Regulation` nước đến; chuyển `DOC_PROCESSING` (hoặc `READY` nếu không yêu cầu giấy tờ); notify Customer & Specialist |
+| [ ] | Duyệt đơn & Phân công phụ trách | `POST /api/v1/orders/{id}/approve`, `PATCH /api/v1/orders/{id}/assign` | `LOGISTICS_MANAGER` | Chỉ khi `PENDING` (duyệt); `quotedPrice > 0` & có `currency`; ghi `approvedBy`, `approvedAt`; tự sinh `LegalDocument` (`MISSING`) theo `Regulation` nước đến; gán/cập nhật `specialistId` (`TRANSPORT_SPECIALIST` `ACTIVE`) và `coordinatorId` (`FLEET_COORDINATOR` `ACTIVE`) + `assignedAt`; chuyển `DOC_PROCESSING` (hoặc `READY` nếu không yêu cầu giấy tờ); notify Customer, Specialist & Coordinator |
 | [ ] | Từ chối đơn | `POST /api/v1/orders/{id}/reject` | `LOGISTICS_MANAGER` | Chỉ khi `PENDING`; bắt buộc `rejectReason`; notify Customer |
 
 ---
@@ -92,10 +93,10 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 ## P6 — Lập kế hoạch chuyến, Điểm dừng & Phân công (Flow 3)
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Tạo / Sửa / Hủy chuyến | `POST /api/v1/orders/{orderId}/trips`, `PUT /api/v1/trips/{id}`, `POST /api/v1/trips/{id}/cancel` | `LOGISTICS_MANAGER` | Đơn ở `APPROVED`/`DOC_PROCESSING`/`READY`; xe `AVAILABLE`, đủ `capacityHorses`, không trùng lịch; `plannedEnd > plannedStart`, `plannedStart` không ở quá khứ; `coordinator` có role `FLEET_COORDINATOR`; sửa/hủy chỉ khi `PLANNED` |
-| [ ] | Quản lý điểm dừng | `POST/PUT/DELETE /api/v1/trips/{id}/stops`, `PATCH /api/v1/trips/{id}/stops/reorder` | `FLEET_COORDINATOR`, `LOGISTICS_MANAGER` | `sequenceNo` liên tục từ 1; đầu `ORIGIN`, cuối `DESTINATION`; `plannedArrival` tăng dần trong khoảng chuyến; `OTHER` bắt buộc `customTypeName`; tọa độ hợp lệ; quốc tế có ≥ 1 `CUSTOMS`; chỉ sửa khi `PLANNED` |
-| [ ] | Phân công nhân sự | `POST /api/v1/trips/{id}/assignments`, `DELETE /api/v1/trips/{id}/assignments/{id}` | `LOGISTICS_MANAGER` | User `ACTIVE`, role khớp `assignmentRole`; không trùng người/vai trên 1 chuyến; không trùng lịch chuyến khác; đường bộ ≥ 1 `DRIVER`, mọi chuyến ≥ 1 `ESCORT` |
-| [ ] | Xác nhận kế hoạch chuyến | `POST /api/v1/trips/{id}/confirm` | `LOGISTICS_MANAGER` | Đủ điểm dừng + nhân sự tối thiểu; set `confirmed=true`, `confirmedAt`; notify người được phân công |
+| [ ] | Tạo / Sửa / Hủy chuyến | `POST /api/v1/orders/{orderId}/trips`, `PUT /api/v1/trips/{id}`, `POST /api/v1/trips/{id}/cancel` | `FLEET_COORDINATOR` | Đơn ở `APPROVED`/`DOC_PROCESSING`/`READY` và phải được gán cho chính Coordinator đó; xe `AVAILABLE`, đủ `capacityHorses`, không trùng lịch; `plannedEnd > plannedStart`, `plannedStart` không ở quá khứ; ghi `plannedBy = currentCoordinator`; sửa/hủy chỉ khi `PLANNED` |
+| [ ] | Quản lý điểm dừng | `POST/PUT/DELETE /api/v1/trips/{id}/stops`, `PATCH /api/v1/trips/{id}/stops/reorder` | `FLEET_COORDINATOR` | `sequenceNo` liên tục từ 1; đầu `ORIGIN`, cuối `DESTINATION`; `plannedArrival` tăng dần trong khoảng chuyến; `OTHER` bắt buộc `customTypeName`; tọa độ hợp lệ; quốc tế có ≥ 1 `CUSTOMS`; chỉ sửa khi `PLANNED` |
+| [ ] | Phân công Tài xế / Escort | `POST /api/v1/trips/{id}/assignments`, `DELETE /api/v1/trips/{id}/assignments/{id}` | `FLEET_COORDINATOR` | User `ACTIVE`, role khớp `AssignmentRole` (`DRIVER` hoặc `ESCORT`); không trùng người/vai trên 1 chuyến; không trùng lịch chuyến khác; đường bộ ≥ 1 `DRIVER`, mọi chuyến ≥ 1 `ESCORT` |
+| [ ] | Xác nhận kế hoạch chuyến | `POST /api/v1/trips/{id}/confirm` | `FLEET_COORDINATOR` | Đủ điểm dừng + nhân sự tối thiểu (`DRIVER`/`ESCORT`); set `confirmed=true`, `confirmedAt`; notify người được phân công |
 | [ ] | Xem chuyến được phân công | `GET /api/v1/my/trips`, `GET /api/v1/my/trips/{id}` | `DRIVER`, `ESCORT` | Chỉ xem chuyến được phân công; trả lịch trình, điểm dừng, ngựa kèm `stallNumber` |
 
 ---
@@ -108,7 +109,7 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | [ ] | Báo cáo mốc lộ trình | `POST /api/v1/trips/{id}/status-logs` | `DRIVER`, `ESCORT`, `FLEET_COORDINATOR` | Người báo phải được phân công (hoặc Coordinator nhập thay); check thứ tự `stopId`, `CUSTOMS_CLEARED` chỉ tại `CUSTOMS`, `DELIVERED` chỉ tại `DESTINATION`; không trùng trạng thái; `reportedAt` không tương lai (> 5p) & không quá 24h; cập nhật stop + chuyến sang `IN_TRANSIT` |
 | [ ] | Cập nhật tọa độ GPS | `POST /api/v1/trips/{id}/location` | `DRIVER`, `ESCORT` | Chuyến `DEPARTED`/`IN_TRANSIT`; tọa độ hợp lệ; throttle tối thiểu 10 giây/lần; lưu `currentLat`, `currentLng`, `lastLocationAt` |
 | [ ] | Điều chỉnh trạng thái điểm dừng thủ công | `PATCH /api/v1/trips/{id}/stops/{stopId}/status` | `FLEET_COORDINATOR` | Bắt buộc lý do, ghi `TripStatusLog(manual=true)` để truy vết |
-| [ ] | Ghi nhận & xem nhật ký sức khỏe ngựa | `POST/GET /api/v1/trips/{id}/horse-conditions` | `DRIVER`, `ESCORT` (ghi); `CUSTOMER` (đơn mình), Staff (xem) | Ngựa thuộc đơn của chuyến; `NOT_EATING`/`STRESSED` bắt buộc `note`; tối đa 5 ảnh JPG/PNG ≤ 5 MB (`photoUrls`); bất thường → notify Coordinator |
+| [ ] | Ghi nhận & xem nhật ký sức khỏe ngựa | `POST/GET /api/v1/trips/{id}/horse-conditions` | `DRIVER`, `ESCORT` (ghi); `CUSTOMER` (đơn mình), Staff (xem) | Ngựa thuộc đơn của chuyến; chọn `stage` (`PRE_DEPARTURE`, `IN_TRANSIT`, `ON_ARRIVAL`); `NOT_EATING`/`STRESSED` bắt buộc `note`; tối đa 5 ảnh JPG/PNG ≤ 5 MB trên Cloudinary (`photoUrls`); bất thường → notify Coordinator |
 | [ ] | Khách theo dõi lộ trình | `GET /api/v1/orders/{id}/tracking` | `CUSTOMER` (của mình) | Trả điểm dừng, log trạng thái, GPS cuối + `lastLocationAt`, tóm tắt sức khỏe ngựa |
 
 ---
@@ -138,7 +139,7 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | [ ] | Báo cáo doanh thu | `GET /api/v1/reports/revenue?from&to&groupBy` | `LOGISTICS_MANAGER` | `from ≤ to`, tối đa 366 ngày; `groupBy ∈ {month, customer, transportType}`; tổng `quotedPrice` đơn `COMPLETED`, gom theo `currency` |
 | [ ] | Báo cáo chi phí & On-time delivery & Tổng quan | `GET /api/v1/reports/costs`, `/on-time-delivery`, `/summary` | `LOGISTICS_MANAGER` | `actualCost` vs `extraCost`; tỷ lệ `actualEnd ≤ plannedEnd + tolerance`; dashboard tổng quan |
 | [ ] | Xuất file báo cáo (tùy chọn) | `GET /api/v1/reports/*/export` | `LOGISTICS_MANAGER` | CSV / Excel |
-| [ ] | Job nền tự động | `@Scheduled` (`ScheduledJobs`) | Hệ thống | Dọn token hết hạn (ngày); nhắc giấy tờ trước 7 & 3 ngày (ngày); cảnh báo chuyến trễ (15 phút); tự xác nhận bàn giao sau N ngày; nhắc đơn `PENDING` quá N ngày |
+| [ ] | Job nền tự động | `@Scheduled` (`ScheduledJobs`) | Hệ thống | Dọn `refresh_tokens` hết hạn/revoked & `resetToken*` quá hạn (ngày); nhắc giấy tờ trước 7 & 3 ngày (ngày); cảnh báo chuyến trễ (15 phút); tự xác nhận bàn giao sau N ngày; nhắc đơn `PENDING` quá N ngày |
 
 ---
 
@@ -147,6 +148,48 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `3/62` hạng mục (5%)
-- **Thành phần đã có trong code:** `0` Controllers (`0` endpoints), `0` Services, `0` Repositories
+- **Tiến độ checklist:** `22/63` hạng mục (35%)
+- **Thành phần đã có trong code:** `9` Controllers (`37` endpoints), `10` Services, `8` Repositories
+
+### Endpoints đã triển khai
+
+| Controller | Method | Path | Handler |
+|---|---|---|---|
+| `AdminCityController` | `GET` | `/api/v1/admin/cities` | `searchCities()` |
+| `AdminCityController` | `GET` | `/api/v1/admin/cities/{id}` | `getCity()` |
+| `AdminCityController` | `POST` | `/api/v1/admin/cities` | `createCity()` |
+| `AdminCityController` | `PUT` | `/api/v1/admin/cities/{id}` | `updateCity()` |
+| `AdminCityController` | `DELETE` | `/api/v1/admin/cities/{id}` | `deactivateCity()` |
+| `AdminCountryController` | `GET` | `/api/v1/admin/countries` | `searchCountries()` |
+| `AdminCountryController` | `GET` | `/api/v1/admin/countries/{id}` | `getCountry()` |
+| `AdminCountryController` | `POST` | `/api/v1/admin/countries` | `createCountry()` |
+| `AdminCountryController` | `PUT` | `/api/v1/admin/countries/{id}` | `updateCountry()` |
+| `AdminCountryController` | `DELETE` | `/api/v1/admin/countries/{id}` | `deactivateCountry()` |
+| `AuthController` | `POST` | `/api/v1/auth/register` | `register()` |
+| `AuthController` | `POST` | `/api/v1/auth/login` | `login()` |
+| `AuthController` | `POST` | `/api/v1/auth/refresh` | `refresh()` |
+| `AuthController` | `POST` | `/api/v1/auth/logout` | `logout()` |
+| `AuthController` | `POST` | `/api/v1/auth/logout-all` | `logoutAll()` |
+| `AuthController` | `POST` | `/api/v1/auth/change-password` | `changePassword()` |
+| `AuthController` | `POST` | `/api/v1/auth/forgot-password` | `forgotPassword()` |
+| `AuthController` | `POST` | `/api/v1/auth/reset-password` | `resetPassword()` |
+| `CountryController` | `GET` | `/api/v1/countries` | `listCountries()` |
+| `CountryController` | `GET` | `/api/v1/countries/{id}/cities` | `listCities()` |
+| `FileController` | `POST` | `/api/v1/files/upload` | `uploadFile()` |
+| `ProfileController` | `GET` | `/api/v1/profile` | `getProfile()` |
+| `ProfileController` | `PUT` | `/api/v1/profile` | `updateProfile()` |
+| `RegulationController` | `GET` | `/api/v1/regulations` | `searchRegulations()` |
+| `RegulationController` | `GET` | `/api/v1/regulations/{id}` | `getRegulation()` |
+| `RegulationController` | `POST` | `/api/v1/regulations` | `createRegulation()` |
+| `RegulationController` | `PUT` | `/api/v1/regulations/{id}` | `updateRegulation()` |
+| `RegulationController` | `DELETE` | `/api/v1/regulations/{id}` | `deactivateRegulation()` |
+| `UserController` | `POST` | `/api/v1/users` | `createUser()` |
+| `UserController` | `GET` | `/api/v1/users` | `listUsers()` |
+| `UserController` | `GET` | `/api/v1/users/{id}` | `getUser()` |
+| `UserController` | `PATCH` | `/api/v1/users/{id}/status` | `updateUserStatus()` |
+| `VehicleController` | `GET` | `/api/v1/vehicles` | `searchVehicles()` |
+| `VehicleController` | `GET` | `/api/v1/vehicles/{id}` | `getVehicle()` |
+| `VehicleController` | `POST` | `/api/v1/vehicles` | `createVehicle()` |
+| `VehicleController` | `PUT` | `/api/v1/vehicles/{id}` | `updateVehicle()` |
+| `VehicleController` | `DELETE` | `/api/v1/vehicles/{id}` | `deleteVehicle()` |
 <!-- AUTO-GENERATED-PROGRESS:END -->

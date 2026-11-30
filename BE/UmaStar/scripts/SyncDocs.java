@@ -31,10 +31,12 @@ public class SyncDocs {
     private static final Pattern REQUEST_MAPPING_PATTERN = Pattern.compile("@RequestMapping\\s*\\(([^)]*)\\)");
     private static final Pattern MAPPING_PATTERN = Pattern.compile(
             "@(GetMapping|PostMapping|PutMapping|PatchMapping|DeleteMapping|RequestMapping)\\s*(?:\\(([^)]*)\\))?");
-    private static final Pattern OPERATION_PATTERN = Pattern.compile("@Operation\\s*\\([^)]*summary\\s*=\\s*\"([^\"]+)\"");
+    private static final Pattern OPERATION_PATTERN = Pattern.compile("@Operation\\s*\\(.*?summary\\s*=\\s*\"([^\"]+)\"");
     private static final Pattern QUOTED_STRING = Pattern.compile("\"([^\"]*)\"");
     private static final Pattern PUBLIC_METHOD_PATTERN = Pattern.compile(
             "^public\\s+(?:static\\s+)?([\\w<>\\[\\],.?\\s]+?)\\s+(\\w+)\\s*\\(([^)]*)\\)");
+    private static final Pattern ENDPOINT_METHOD_PATTERN = Pattern.compile(
+            "^public\\s+(?:static\\s+)?([\\w<>\\[\\],.?\\s]+?)\\s+(\\w+)\\s*\\(");
     private static final Pattern CHECKBOX_PATTERN = Pattern.compile("(?m)^\\|\\s*\\[([ xX])]\\s*\\|");
 
     public static void main(String[] args) throws IOException {
@@ -425,6 +427,7 @@ public class SyncDocs {
         StringBuilder pendingBlock = new StringBuilder();
         String pendingDoc = "";
         boolean inJavadoc = false;
+        int annParenDepth = 0;
         StringBuilder docBuf = new StringBuilder();
 
         for (int i = classLineIdx + 1; i < ctrl.lines.size(); i++) {
@@ -451,11 +454,13 @@ public class SyncDocs {
                 }
                 continue;
             }
-            if (line.startsWith("@")) {
+            if (annParenDepth > 0 || line.startsWith("@")) {
                 pendingBlock.append(line).append(" ");
+                annParenDepth += parenDeltaOutsideQuotes(line);
+                if (annParenDepth < 0) annParenDepth = 0;
                 continue;
             }
-            Matcher mm = PUBLIC_METHOD_PATTERN.matcher(line);
+            Matcher mm = ENDPOINT_METHOD_PATTERN.matcher(line);
             if (mm.find() && !pendingBlock.isEmpty()) {
                 String block = pendingBlock.toString();
                 Matcher mapM = MAPPING_PATTERN.matcher(block);
@@ -478,6 +483,32 @@ public class SyncDocs {
             }
         }
         return endpoints;
+    }
+
+    private static int parenDeltaOutsideQuotes(String line) {
+        int delta = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (c == '\\') {
+                escaped = true;
+                continue;
+            }
+            if (c == '"') {
+                inString = !inString;
+                continue;
+            }
+            if (!inString) {
+                if (c == '(') delta++;
+                else if (c == ')') delta--;
+            }
+        }
+        return delta;
     }
 
     private static List<MethodInfo> extractPublicMethods(List<String> lines) {
