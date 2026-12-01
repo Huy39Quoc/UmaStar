@@ -1,0 +1,134 @@
+/* ============================================================================
+   UmaStar Design Tokens — Midnight Equestrian Luxury + Operational SaaS (v3)
+   Canonical token source derived from docs/DESIGN.md & docs/v3/README.md.
+   ============================================================================ */
+
+:root {
+  /* 1. Brand Primitives */
+  --uma-obsidian: #080d16;
+  --uma-midnight: #101828;
+  --uma-steel: #24354b;
+  --uma-champagne: #c9b79c;
+  --uma-ivory: #f4f1eb;
+  --uma-white: #ffffff;
+
+  /* 2. Semantic Theme Tokens — Light (Default Operational App) */
+  --background: var(--uma-ivory);
+  --foreground: var(--uma-midnight);
+  --card: var(--uma-white);
+  --card-foreground: var(--uma-midnight);
+  --popover: var(--uma-white);
+  --popover-foreground: var(--uma-midnight);
+  --muted: #e8e4dd;
+  --muted-foreground: #526174;
+  --border: #c9c4bb;
+  --border-subtle: #d8d4cd;
+  --input: #c9c4bb;
+  --primary: var(--uma-midnight);
+  --primary-foreground: var(--uma-ivory);
+  --secondary: var(--uma-steel);
+  --secondary-foreground: var(--uma-white);
+  --accent: var(--uma-champagne);
+  --accent-foreground: var(--uma-obsidian);
+  --accent-text: #806b50;
+  --destructive: #8c2f2f;
+  --destructive-foreground: var(--uma-white);
+  --ring: var(--uma-steel);
+
+  /* Sidebar & Selection */
+  --sidebar: var(--uma-midnight);
+  --sidebar-foreground: var(--uma-ivory);
+  --sidebar-muted: #a8b5c7;
+  --sidebar-border: #24354b;
+  --selection-bg: #e8eef7;
+  --selection-ring: var(--uma-midnight);
+
+  /* Live Journey / Corridor Surface (Always dark per v3 Rule #1) */
+  --journey-surface: var(--uma-midnight);
+  --journey-surface-deep: var(--uma-obsidian);
+  --journey-foreground: var(--uma-ivory);
+  --journey-muted: #a8b5c7;
+  --journey-border: #344359;
+
+  /* 3. Operational Status Tokens (v3 desaturated, accessible pairs) */
+  --status-success-fg: #1f6f4a;
+  --status-success-bg: #eaf3ec;
+  --status-success-border: #b8d9c2;
+
+  --status-info-fg: #2b4c7e;
+  --status-info-bg: #e8eef7;
+  --status-info-border: #bdd0ea;
+
+  --status-warning-fg: #8a5b12;
+  --status-warning-bg: #f7eedd;
+  --status-warning-border: #e4cc9f;
+
+  --status-danger-fg: #8c2f2f;
+  --status-danger-bg: #f7e7e6;
+  --status-danger-border: #e2b9b7;
+
+  --status-inspection-fg: #5b4b8a;
+  --status-inspection-bg: #efebf7;
+  --status-inspection-border: #cfc4e8;
+
+  --status-neutral-fg: #475569;
+  --status-neutral-bg: #f1f5f9;
+  --status-neutral-border: #cbd5e1;
+
+  /* 4. Layout Metrics */
+  --sidebar-width: 248px;
+  --topbar-height: 64px;
+}
+
+/* ============================================================================
+   Dark / Cinematic Scope (Public Site & Live Corridor Panels)
+   ============================================================================ */
+
+[data-theme="dark"],
+[data-theme="cinematic"] {
+  --background: var(--uma-obsidian);
+  --foreground: var(--uma-ivory);
+  --card: var(--uma-midnight);
+  --card-foreground: var(--uma-ivory);
+  --popover: var(--uma-midnight);
+  --popover-foreground: var(--uma-ivory);
+  --muted: var(--uma-steel);
+  --muted-foreground: #a8b5c7;
+  --border: #344359;
+  --border-subtle: #24354b;
+  --input: #344359;
+  --primary: var(--uma-champagne);
+  --primary-foreground: var(--uma-obsidian);
+  --secondary: var(--uma-steel);
+  --secondary-foreground: var(--uma-white);
+  --accent: var(--uma-champagne);
+  --accent-foreground: var(--uma-obsidian);
+  --accent-text: var(--uma-champagne);
+  --destructive: #fca5a5;
+  --destructive-foreground: #450a0a;
+  --ring: var(--uma-champagne);
+
+  --status-success-fg: #86efac;
+  --status-success-bg: #14532d;
+  --status-success-border: #166534;
+
+  --status-info-fg: #bfdbfe;
+  --status-info-bg: #172554;
+  --status-info-border: #1e3a8a;
+
+  --status-warning-fg: #fde68a;
+  --status-warning-bg: #451a03;
+  --status-warning-border: #78350f;
+
+  --status-danger-fg: #fca5a5;
+  --status-danger-bg: #450a0a;
+  --status-danger-border: #7f1d1d;
+
+  --status-inspection-fg: #ddd6fe;
+  --status-inspection-bg: #3b0764;
+  --status-inspection-border: #581c87;
+
+  --status-neutral-fg: #cbd5e1;
+  --status-neutral-bg: #1e293b;
+  --status-neutral-border: #334155;
+}

@@ -1,0 +1,151 @@
+import type {
+  ApprovalStatus,
+  DocType,
+  OrderStatus,
+  RequirementType,
+  Role,
+  TripStatus,
+  UserStatus,
+  VehicleStatus,
+  VehicleType,
+} from "@/types/domain";
+
+export type StatusTone =
+  | "success"
+  | "info"
+  | "warning"
+  | "danger"
+  | "inspection"
+  | "neutral";
+
+export interface StatusDisplay {
+  label: string;
+  code: string;
+  tone: StatusTone;
+}
+
+export const ROLE_LABELS: Record<Role, string> = {
+  LOGISTICS_MANAGER: "Quản lý Điều hành Logistics",
+  TRANSPORT_SPECIALIST: "Chuyên viên Thủ tục & Kiểm dịch",
+  FLEET_COORDINATOR: "Điều phối viên Đội xe & Lộ trình",
+  DRIVER: "Tài xế vận chuyển",
+  ESCORT: "Nhân viên đi kèm chăm sóc ngựa",
+  CUSTOMER: "Khách hàng (CLB / Chủ ngựa)",
+};
+
+export const USER_STATUS_META: Record<UserStatus, StatusDisplay> = {
+  ACTIVE: { label: "Hoạt động", code: "ACTIVE", tone: "success" },
+  INACTIVE: { label: "Vô hiệu hóa", code: "INACTIVE", tone: "neutral" },
+  LOCKED: { label: "Đã khóa", code: "LOCKED", tone: "danger" },
+};
+
+export const ORDER_STATUS_META: Record<OrderStatus, StatusDisplay> = {
+  PENDING: { label: "Chờ duyệt", code: "PENDING", tone: "warning" },
+  APPROVED: { label: "Đã duyệt", code: "APPROVED", tone: "info" },
+  REJECTED: { label: "Từ chối", code: "REJECTED", tone: "danger" },
+  DOC_PROCESSING: {
+    label: "Xử lý hồ sơ",
+    code: "DOC_PROCESSING",
+    tone: "inspection",
+  },
+  READY: { label: "Sẵn sàng", code: "READY", tone: "success" },
+  IN_TRANSIT: { label: "Đang vận chuyển", code: "IN_TRANSIT", tone: "info" },
+  DELIVERED: { label: "Đã giao", code: "DELIVERED", tone: "success" },
+  COMPLETED: { label: "Hoàn tất", code: "COMPLETED", tone: "success" },
+  CANCELLED: { label: "Đã hủy", code: "CANCELLED", tone: "neutral" },
+};
+
+export const TRIP_STATUS_META: Record<TripStatus, StatusDisplay> = {
+  PLANNED: { label: "Đã lập kế hoạch", code: "PLANNED", tone: "neutral" },
+  DEPARTED: { label: "Đã khởi hành", code: "DEPARTED", tone: "info" },
+  IN_TRANSIT: { label: "Đang chạy", code: "IN_TRANSIT", tone: "info" },
+  DELIVERED: { label: "Đã tới đích", code: "DELIVERED", tone: "success" },
+  CANCELLED: { label: "Đã hủy", code: "CANCELLED", tone: "danger" },
+};
+
+export const APPROVAL_STATUS_META: Record<ApprovalStatus, StatusDisplay> = {
+  MISSING: { label: "Thiếu hồ sơ", code: "MISSING", tone: "danger" },
+  SUBMITTED: { label: "Đã nộp", code: "SUBMITTED", tone: "info" },
+  UNDER_REVIEW: {
+    label: "Đang thẩm định",
+    code: "UNDER_REVIEW",
+    tone: "inspection",
+  },
+  APPROVED: { label: "Đã duyệt", code: "APPROVED", tone: "success" },
+  REJECTED: { label: "Cần bổ sung", code: "REJECTED", tone: "warning" },
+};
+
+export const VEHICLE_STATUS_META: Record<VehicleStatus, StatusDisplay> = {
+  AVAILABLE: { label: "Sẵn sàng", code: "AVAILABLE", tone: "success" },
+  IN_USE: { label: "Đang vận hành", code: "IN_USE", tone: "info" },
+  MAINTENANCE: { label: "Bảo trì", code: "MAINTENANCE", tone: "warning" },
+};
+
+export const VEHICLE_TYPE_LABELS: Record<VehicleType, string> = {
+  HORSE_TRUCK: "Xe tải chuyên dụng",
+  AIR_STALL: "Khoang hàng không",
+  CRATE: "Thùng vận chuyển",
+};
+
+export const DOC_TYPE_LABELS: Record<DocType, string> = {
+  VACCINATION_CERT: "Chứng nhận tiêm phòng",
+  HORSE_PASSPORT: "Hộ chiếu ngựa",
+  EXPORT_PERMIT: "Giấy phép xuất cảnh",
+  IMPORT_PERMIT: "Giấy phép nhập cảnh",
+  HEALTH_CERT: "Chứng nhận kiểm dịch y tế",
+  OTHER: "Giấy tờ khác",
+};
+
+export const REQUIREMENT_TYPE_LABELS: Record<RequirementType, string> = {
+  HEALTH: "Y tế",
+  QUARANTINE: "Kiểm dịch",
+  CUSTOMS: "Hải quan",
+};
+
+/** Format currency per v3 convention: $19,600.00 */
+export function formatCurrency(
+  amount: number | string | null | undefined,
+  currency = "USD",
+): string {
+  if (amount === null || amount === undefined || amount === "") return "—";
+  const numeric = typeof amount === "string" ? Number(amount) : amount;
+  if (Number.isNaN(numeric)) return "—";
+
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(numeric);
+}
+
+/** Format ISO/LocalDate to dd/MM/yyyy per v3 convention: 01/12/2026 */
+export function formatDate(value: string | Date | null | undefined): string {
+  if (!value) return "—";
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
+/** Format ISO timestamp to dd/MM/yyyy HH:mm */
+export function formatDateTime(
+  value: string | Date | null | undefined,
+): string {
+  if (!value) return "—";
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+}

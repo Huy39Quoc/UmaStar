@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# UmaStar Frontend
 
-## Getting Started
+Cross-Border Racehorse Transport System (`UmaStar`) — giao diện web xây dựng trên **Next.js 16.4.6** (App Router, Turbopack, Cache Components & Partial Prefetching), **React 19.3**, **Tailwind CSS v4**, **Zustand** và **Three.js / React Three Fiber**.
 
-First, run the development server:
+## Yêu cầu môi trường
+
+- Node.js `>= 20.9.0`
+- Backend Spring Boot chạy mặc định tại `http://localhost:8080/api/v1` (xem `../BE/UmaStar/AUTH_FRONTEND_GUIDE.md`)
+
+## Cài đặt & Chạy local
 
 ```bash
+cp .env.example .env.local
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Mở `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Kiểm tra chất lượng code
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx next typegen
+npx tsc --noEmit
+npm run lint
+npm run build
+```
 
-## Learn More
+## Cấu trúc thư mục
 
-To learn more about Next.js, take a look at the following resources:
+- `app/(public)/`: Trang công khai (`/`) dùng theme `[data-theme="cinematic"]` (Obsidian / Champagne).
+- `app/(auth)/`: Cụm xác thực (`/login`, `/register`, `/forgot-password`, `/reset-password`).
+- `app/(app)/`: Khu vực vận hành đã đăng nhập (`AuthGuard` + `AppShell`, `/dashboard`, `/profile`).
+- `components/ui/`: Bộ UI Primitives dùng chung (`Button`, `Card`, `Input`, `Select`, `Textarea`, `StatusBadge`, `EmptyState`, `Modal`, `ConfirmDialog`, `Toaster`, `Table`, `DataTable`, `loading/*`).
+- `lib/stores/`: Zustand stores (`auth-store.ts` quản lý JWT + Refresh Token, `toast-store.ts`).
+- `lib/api/`: `client.ts` (single-flight refresh lock + chuẩn hóa `ErrorResponse`), `auth.ts`, `files.ts`.
+- `lib/three/`: `token-adapter.ts` đọc CSS custom properties cho Three.js.
+- `styles/tokens.css`: Nguồn CSS tokens theo `../docs/DESIGN.md` & `../docs/v3/README.md`.
+- `types/`: Định nghĩa TypeScript khớp DTO & enum của Backend (`api.ts`, `domain.ts`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Ghi chú cho AI Agent & Developer
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Đọc `AGENTS.md` và tra cứu tài liệu Next.js khớp phiên bản tại `node_modules/next/dist/docs/` trước khi sử dụng API mới của Next.js.
