@@ -4,9 +4,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle } from "lucide-react";
-import { authApi } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/client";
-import { useAuthStore } from "@/lib/stores/auth-store";
+import { ApiError } from "@/api";
+import { authService } from "@/services";
+import { useAuthStore } from "@/stores";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -35,7 +35,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await authApi.login({
+      await authService.login({
         email: email.trim(),
         // Password must NOT be trimmed per AUTH_FRONTEND_GUIDE.md §3.1
         password,

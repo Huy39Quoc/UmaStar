@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Compass, ShieldCheck, UserCheck } from "lucide-react";
-import { authApi } from "@/lib/api/auth";
+import { authService } from "@/services";
 import {
   formatDateTime,
   ORDER_STATUS_META,
   ROLE_LABELS,
   USER_STATUS_META,
 } from "@/lib/format";
-import { useAuthStore } from "@/lib/stores/auth-store";
+import { useAuthStore } from "@/stores";
 import type { UserProfile } from "@/types/domain";
 import {
   Card,
@@ -29,7 +29,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let active = true;
-    authApi
+    authService
       .getProfile()
       .then((data) => {
         if (active) setProfile(data);

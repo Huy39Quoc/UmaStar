@@ -4,8 +4,8 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { authApi } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/client";
+import { ApiError } from "@/api";
+import { authService } from "@/services";
 import type { CustomerType } from "@/types/domain";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,7 +34,7 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const res = await authApi.register({
+      const res = await authService.register({
         fullName: fullName.trim(),
         email: email.trim(),
         password, // Do not trim password per AUTH_FRONTEND_GUIDE.md §3.1

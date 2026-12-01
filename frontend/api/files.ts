@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, apiRequest } from "@/lib/api/client";
+import { ApiError, apiRequest } from "@/api/client";
 import type { FileCategory, FileUploadResponse } from "@/types/api";
 
 const FILE_RULES: Record<
@@ -27,7 +27,10 @@ const FILE_RULES: Record<
   },
 };
 
-export function validateUploadFile(file: File, category: FileCategory): string | null {
+export function validateUploadFile(
+  file: File,
+  category: FileCategory,
+): string | null {
   const rule = FILE_RULES[category];
   if (file.size === 0) {
     return "Tệp tải lên không được rỗng.";
@@ -42,7 +45,7 @@ export function validateUploadFile(file: File, category: FileCategory): string |
 }
 
 export const filesApi = {
-  async upload(
+  upload(
     file: File,
     category: FileCategory = "IMAGE",
   ): Promise<FileUploadResponse> {

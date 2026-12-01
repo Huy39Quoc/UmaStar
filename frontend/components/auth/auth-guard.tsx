@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/lib/stores/auth-store";
+import { useAuthStore } from "@/stores";
 import type { Role } from "@/types/domain";
 import { FullPageLoading } from "@/components/ui/loading";
 

@@ -3,8 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { authApi } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/client";
+import { ApiError } from "@/api";
+import { authService } from "@/services";
 import { formatDateTime, ROLE_LABELS, USER_STATUS_META } from "@/lib/format";
 import type { UserProfile } from "@/types/domain";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     let active = true;
-    authApi
+    authService
       .getProfile()
       .then((data) => {
         if (!active) return;
@@ -73,7 +73,7 @@ export default function ProfilePage() {
     setSavingProfile(true);
 
     try {
-      const updated = await authApi.updateProfile({
+      const updated = await authService.updateProfile({
         fullName: fullName.trim(),
         phone: phone.trim() || null,
       });
@@ -104,7 +104,7 @@ export default function ProfilePage() {
     setSavingPassword(true);
 
     try {
-      await authApi.changePassword({
+      await authService.changePassword({
         currentPassword, // Never trim passwords
         newPassword,
       });
@@ -125,7 +125,7 @@ export default function ProfilePage() {
   }
 
   async function handleLogoutAll() {
-    await authApi.logoutAll();
+    await authService.logoutAll();
     router.replace("/login");
   }
 

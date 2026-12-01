@@ -17,10 +17,10 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { authApi } from "@/lib/api/auth";
+import { authService } from "@/services";
 import { ROLE_LABELS } from "@/lib/format";
 import { getNavForRole, type NavItem } from "@/lib/navigation";
-import { useAuthStore } from "@/lib/stores/auth-store";
+import { useAuthStore } from "@/stores";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -60,7 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   async function handleLogout() {
     setLoggingOut(true);
     try {
-      await authApi.logout();
+      await authService.logout();
       router.replace("/login");
     } finally {
       setLoggingOut(false);

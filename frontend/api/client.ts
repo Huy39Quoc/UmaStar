@@ -1,7 +1,7 @@
 "use client";
 
 import { APP_CONFIG } from "@/lib/config";
-import { useAuthStore } from "@/lib/stores/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
 import type { ErrorResponse } from "@/types/api";
 import type { AuthResponse } from "@/types/domain";
 
@@ -135,7 +135,10 @@ export async function apiRequest<T>(
     const { expiresAt, refreshToken } = useAuthStore.getState();
 
     // Proactively refresh if token is missing or within 10s of expiry
-    if ((!token || (expiresAt && Date.now() >= expiresAt - 10_000)) && refreshToken) {
+    if (
+      (!token || (expiresAt && Date.now() >= expiresAt - 10_000)) &&
+      refreshToken
+    ) {
       token = await refreshAccessTokenSingleFlight();
     }
 

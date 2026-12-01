@@ -14,7 +14,9 @@ export interface ToastItem {
 
 interface ToastState {
   items: ToastItem[];
-  push: (item: Omit<ToastItem, "id" | "durationMs"> & { durationMs?: number }) => string;
+  push: (
+    item: Omit<ToastItem, "id" | "durationMs"> & { durationMs?: number },
+  ) => string;
   dismiss: (id: string) => void;
   clear: () => void;
 }
@@ -53,14 +55,34 @@ export const useToastStore = create<ToastState>((set) => ({
   clear: () => set({ items: [] }),
 }));
 
-/** Imperative toast helpers callable from components, handlers, or API layers */
+/** Imperative toast helpers callable from components, services, or handlers */
 export const toast = {
   success: (title: string, description?: string, durationMs?: number) =>
-    useToastStore.getState().push({ variant: "success", title, description, durationMs }),
+    useToastStore.getState().push({
+      variant: "success",
+      title,
+      description,
+      durationMs,
+    }),
   error: (title: string, description?: string, durationMs?: number) =>
-    useToastStore.getState().push({ variant: "error", title, description, durationMs }),
+    useToastStore.getState().push({
+      variant: "error",
+      title,
+      description,
+      durationMs,
+    }),
   warning: (title: string, description?: string, durationMs?: number) =>
-    useToastStore.getState().push({ variant: "warning", title, description, durationMs }),
+    useToastStore.getState().push({
+      variant: "warning",
+      title,
+      description,
+      durationMs,
+    }),
   info: (title: string, description?: string, durationMs?: number) =>
-    useToastStore.getState().push({ variant: "info", title, description, durationMs }),
+    useToastStore.getState().push({
+      variant: "info",
+      title,
+      description,
+      durationMs,
+    }),
 };

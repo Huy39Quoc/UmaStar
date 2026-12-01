@@ -4,9 +4,9 @@ import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
-import { authApi } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/client";
-import { toast } from "@/lib/stores/toast-store";
+import { ApiError } from "@/api";
+import { authService } from "@/services";
+import { toast } from "@/stores";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ComponentLoading } from "@/components/ui/loading";
@@ -29,7 +29,7 @@ function ResetPasswordForm() {
     setLoading(true);
 
     try {
-      await authApi.resetPassword({
+      await authService.resetPassword({
         token: token.trim(),
         // Password must NOT be trimmed per AUTH_FRONTEND_GUIDE.md §3.1
         newPassword,

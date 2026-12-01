@@ -7,7 +7,7 @@ import {
   Info,
   X,
 } from "lucide-react";
-import { useToastStore, type ToastVariant } from "@/lib/stores/toast-store";
+import { useToastStore, type ToastVariant } from "@/stores";
 import { cn } from "@/lib/utils";
 
 const VARIANT_CLASSES: Record<ToastVariant, string> = {

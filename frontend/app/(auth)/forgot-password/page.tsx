@@ -3,8 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { authApi } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/client";
+import { ApiError } from "@/api";
+import { authService } from "@/services";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -34,7 +34,7 @@ export default function ForgotPasswordPage() {
     setLoading(true);
 
     try {
-      const res = await authApi.forgotPassword({
+      const res = await authService.forgotPassword({
         email: email.trim(),
       });
       setSuccessMessage(res.message);

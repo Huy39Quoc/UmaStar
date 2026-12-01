@@ -6,6 +6,7 @@ Cross-Border Racehorse Transport System (`UmaStar`) — giao diện web xây d�
 
 - Node.js `>= 20.9.0`
 - Backend Spring Boot chạy mặc định tại `http://localhost:8080/api/v1` (xem `../BE/UmaStar/AUTH_FRONTEND_GUIDE.md`)
+- Nếu chưa bật Backend, đặt `NEXT_PUBLIC_USE_MOCK=true` trong `.env.local` để dùng mock data trong `const/`.
 
 ## Cài đặt & Chạy local
 
@@ -26,17 +27,18 @@ npm run lint
 npm run build
 ```
 
-## Cấu trúc thư mục
+## Cấu trúc thư mục (Flat Root)
 
-- `app/(public)/`: Trang công khai (`/`) dùng theme `[data-theme="cinematic"]` (Obsidian / Champagne).
-- `app/(auth)/`: Cụm xác thực (`/login`, `/register`, `/forgot-password`, `/reset-password`).
-- `app/(app)/`: Khu vực vận hành đã đăng nhập (`AuthGuard` + `AppShell`, `/dashboard`, `/profile`).
-- `components/ui/`: Bộ UI Primitives dùng chung (`Button`, `Card`, `Input`, `Select`, `Textarea`, `StatusBadge`, `EmptyState`, `Modal`, `ConfirmDialog`, `Toaster`, `Table`, `DataTable`, `loading/*`).
-- `lib/stores/`: Zustand stores (`auth-store.ts` quản lý JWT + Refresh Token, `toast-store.ts`).
-- `lib/api/`: `client.ts` (single-flight refresh lock + chuẩn hóa `ErrorResponse`), `auth.ts`, `files.ts`.
-- `lib/three/`: `token-adapter.ts` đọc CSS custom properties cho Three.js.
-- `styles/tokens.css`: Nguồn CSS tokens theo `../docs/DESIGN.md` & `../docs/v3/README.md`.
+- `app/`: Next.js App Router (`(public)/`, `(auth)/`, `(app)/`, `error.tsx`, `global-error.tsx`, `not-found.tsx`).
+- `api/`: Tầng HTTP client (`client.ts` với single-flight refresh lock + chuẩn hóa `ErrorResponse`, `auth.ts`, `files.ts`).
+- `services/`: Tầng nghiệp vụ điều phối giữa `api/`, `stores/` và fallback mock `const/` (`auth.service.ts`, `file.service.ts`).
+- `hooks/`: Custom React hooks dùng chung (`use-debounce.ts`, `use-disclosure.ts`, `use-reduced-motion.ts`).
+- `stores/`: Zustand stores (`auth-store.ts`, `toast-store.ts`).
+- `const/`: Dữ liệu mock cho các màn hình khi chưa kết nối Backend (`mock-*.ts`).
+- `components/`: `ui/` (UI Primitives, `Table`, `DataTable`, `loading/*`), `layout/app-shell.tsx`, `auth/auth-guard.tsx`.
 - `types/`: Định nghĩa TypeScript khớp DTO & enum của Backend (`api.ts`, `domain.ts`).
+- `styles/`: Nguồn CSS tokens theo `../docs/DESIGN.md` & `../docs/v3/README.md` (`tokens.css`).
+- `lib/`: Cấu hình & tiện ích thuần (`config.ts`, `format.ts`, `navigation.ts`, `utils.ts`, `three/token-adapter.ts`).
 
 ## Ghi chú cho AI Agent & Developer
 
