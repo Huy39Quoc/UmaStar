@@ -30,7 +30,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "UmaStar — International Equine Transport",
+    default: "UmaStar",
     template: "%s | UmaStar",
   },
   description:

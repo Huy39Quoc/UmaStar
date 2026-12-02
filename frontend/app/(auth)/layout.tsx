@@ -31,10 +31,6 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             Nhân viên đi kèm và Khách hàng.
           </p>
         </div>
-
-        <p className="text-xs text-muted-foreground">
-          Stateless JWT + Refresh Token Rotation · Zustand Session Store
-        </p>
       </div>
 
       {/* Right Operational Form Panel — Pearl Ivory */}
