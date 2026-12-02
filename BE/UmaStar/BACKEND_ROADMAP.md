@@ -51,7 +51,7 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 ## P2 — Customer & Horse (Flow 1 nền)
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Hồ sơ khách hàng | `GET/PUT /api/v1/customers/profile`, `GET /api/v1/customers` | `CUSTOMER`, `LOGISTICS_MANAGER` | `organizationName` bắt buộc; kiểm `taxCode` nếu có, `countryId` tồn tại; Manager xem danh sách có lọc |
+| [x] | Hồ sơ khách hàng | `GET/PUT /api/v1/customers/profile`, `GET /api/v1/customers`, `GET /api/v1/customers/{id}` | `CUSTOMER`, `LOGISTICS_MANAGER` | `organizationName` bắt buộc; kiểm `taxCode` nếu có, `countryId` tồn tại; Manager xem danh sách có lọc & chi tiết |
 | [ ] | CRUD Ngựa đua | `/api/v1/horses` | `CUSTOMER` (của mình), `LOGISTICS_MANAGER` & `TRANSPORT_SPECIALIST` (xem) | `microchipNo` bắt buộc, unique, 15 chữ số; `birthDate` không ở tương lai & tuổi ≤ 40; `weightKg` 100–1000; chỉ sửa ngựa của mình; không xóa khi đang nằm trong đơn hoạt động |
 
 ---
@@ -148,8 +148,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `22/63` hạng mục (35%)
-- **Thành phần đã có trong code:** `9` Controllers (`37` endpoints), `10` Services, `8` Repositories
+- **Tiến độ checklist:** `23/63` hạng mục (37%)
+- **Thành phần đã có trong code:** `10` Controllers (`41` endpoints), `11` Services, `8` Repositories
 
 ### Endpoints đã triển khai
 
@@ -175,6 +175,10 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `AuthController` | `POST` | `/api/v1/auth/reset-password` | `resetPassword()` |
 | `CountryController` | `GET` | `/api/v1/countries` | `listCountries()` |
 | `CountryController` | `GET` | `/api/v1/countries/{id}/cities` | `listCities()` |
+| `CustomerController` | `GET` | `/api/v1/customers/profile` | `getMyProfile()` |
+| `CustomerController` | `PUT` | `/api/v1/customers/profile` | `updateMyProfile()` |
+| `CustomerController` | `GET` | `/api/v1/customers` | `searchCustomers()` |
+| `CustomerController` | `GET` | `/api/v1/customers/{id}` | `getCustomer()` |
 | `FileController` | `POST` | `/api/v1/files/upload` | `uploadFile()` |
 | `ProfileController` | `GET` | `/api/v1/profile` | `getProfile()` |
 | `ProfileController` | `PUT` | `/api/v1/profile` | `updateProfile()` |

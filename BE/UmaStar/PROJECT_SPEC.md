@@ -77,6 +77,7 @@
 | `umastar.controller` | `class` | [`AdminCountryController`](src/main/java/umastar/controller/AdminCountryController.java) | API quản trị danh mục quốc gia (chỉ dành cho Logistics Manager). |
 | `umastar.controller` | `class` | [`AuthController`](src/main/java/umastar/controller/AuthController.java) | API xác thực & tài khoản. Chỉ nhận/trả DTO, mọi nghiệp vụ nằm ở {@link AuthService}. |
 | `umastar.controller` | `class` | [`CountryController`](src/main/java/umastar/controller/CountryController.java) | API danh mục quốc gia và thành phố (mọi người dùng đã đăng nhập đều xem được). |
+| `umastar.controller` | `class` | [`CustomerController`](src/main/java/umastar/controller/CustomerController.java) | API hồ sơ khách hàng: khách tự xem/sửa hồ sơ của mình, Logistics Manager xem danh sách khách hàng. |
 | `umastar.controller` | `class` | [`FileController`](src/main/java/umastar/controller/FileController.java) | API tải ảnh và tài liệu lên hệ thống lưu trữ (Cloudinary hoặc Local). Mọi người dùng đã đăng nhập đều dùng được. |
 | `umastar.controller` | `class` | [`ProfileController`](src/main/java/umastar/controller/ProfileController.java) | API xem và cập nhật hồ sơ cá nhân của người dùng đang đăng nhập. |
 | `umastar.controller` | `class` | [`RegulationController`](src/main/java/umastar/controller/RegulationController.java) | API quản lý quy định kiểm dịch (chỉ dành cho Transport Specialist). |
@@ -95,6 +96,7 @@
 | `umastar.dto.request` | `record` | [`ResetPasswordRequest`](src/main/java/umastar/dto/request/ResetPasswordRequest.java) | Yêu cầu đặt lại mật khẩu bằng token nhận từ email quên mật khẩu. Token được cắt khoảng trắng hai đầu; mật khẩu mới giữ nguyên và bị che khi ghi log. |
 | `umastar.dto.request` | `record` | [`UpdateCityRequest`](src/main/java/umastar/dto/request/UpdateCityRequest.java) | Yêu cầu cập nhật toàn bộ thông tin thành phố ({@code PUT /api/v1/admin/cities/{id}}). Không đổi được quốc gia của thành phố. {@code active} bắt buộc: gửi {@code true} để kích hoạt lại thành phố đã bị vô hiệu hóa (xóa mềm). |
 | `umastar.dto.request` | `record` | [`UpdateCountryRequest`](src/main/java/umastar/dto/request/UpdateCountryRequest.java) | Yêu cầu cập nhật toàn bộ thông tin quốc gia ({@code PUT /api/v1/admin/countries/{id}}). {@code active} bắt buộc: gửi {@code true} để kích hoạt lại một quốc gia đã bị vô hiệu hóa (xóa mềm). |
+| `umastar.dto.request` | `record` | [`UpdateCustomerProfileRequest`](src/main/java/umastar/dto/request/UpdateCustomerProfileRequest.java) | Yêu cầu cập nhật hồ sơ khách hàng ({@code PUT /api/v1/customers/profile}). Thay thế toàn bộ các trường hồ sơ: {@code taxCode}, {@code address} và {@code countryId} để trống nghĩa là xóa giá trị cũ. Họ tên và số điện thoại cá nhân sửa ở {@code PUT /api/v1/profile}; loại khách hàng chọn lúc đăng ký nên không đổi ở đây. Mã số thuế được cắt khoảng trắng và viết hoa; chấp nhận chữ, số, dấu cách, {@code . - /} (4–50 ký tự) vì khách có thể ở nước ngoài. |
 | `umastar.dto.request` | `record` | [`UpdateProfileRequest`](src/main/java/umastar/dto/request/UpdateProfileRequest.java) | Yêu cầu cập nhật hồ sơ cá nhân ({@code PUT /api/v1/profile}). Không chứa {@code email} và {@code role} nên người dùng không thể tự thay đổi hai trường này. |
 | `umastar.dto.request` | `record` | [`UpdateRegulationRequest`](src/main/java/umastar/dto/request/UpdateRegulationRequest.java) | Yêu cầu cập nhật toàn bộ quy định ({@code PUT /api/v1/regulations/{id}}); cùng quy tắc với tạo mới. {@code active} bắt buộc: gửi {@code true} để kích hoạt lại quy định đã bị vô hiệu hóa (xóa mềm). |
 | `umastar.dto.request` | `record` | [`UpdateUserStatusRequest`](src/main/java/umastar/dto/request/UpdateUserStatusRequest.java) | Yêu cầu cập nhật trạng thái tài khoản nhân viên ({@code PATCH /api/v1/users/{id}/status}). |
@@ -104,6 +106,7 @@
 | `umastar.dto.response` | `record` | [`CityResponse`](src/main/java/umastar/dto/response/CityResponse.java) | Thông tin thành phố trả về cho FE khi chọn điểm đi/đến. {@code timezone} là múi giờ IANA (VD: Asia/Ho_Chi_Minh) để hiển thị giờ địa phương. |
 | `umastar.dto.response` | `record` | [`CountryDetailResponse`](src/main/java/umastar/dto/response/CountryDetailResponse.java) | Thông tin đầy đủ của quốc gia dành cho màn hình quản trị (gồm cờ nội bộ và trạng thái hoạt động). |
 | `umastar.dto.response` | `record` | [`CountryResponse`](src/main/java/umastar/dto/response/CountryResponse.java) | Thông tin quốc gia trả về cho FE khi chọn điểm đi/đến (không chứa danh sách thành phố hay cờ nội bộ). |
+| `umastar.dto.response` | `record` | [`CustomerResponse`](src/main/java/umastar/dto/response/CustomerResponse.java) | Hồ sơ khách hàng trả ra cho API: gộp thông tin tài khoản ({@code fullName}, {@code email}, {@code phone}) với thông tin tổ chức. {@code country} là {@code null} khi khách chưa chọn quốc gia. |
 | `umastar.dto.response` | `record` | [`ErrorResponse`](src/main/java/umastar/dto/response/ErrorResponse.java) | - |
 | `umastar.dto.response` | `record` | [`FileUploadResponse`](src/main/java/umastar/dto/response/FileUploadResponse.java) | Kết quả tải tệp / ảnh lên thành công. {@code url} là URL Cloudinary ({@code https://res.cloudinary.com/...}) hoặc đường dẫn lưu nội bộ để gắn vào đơn/hồ sơ/nhật ký. |
 | `umastar.dto.response` | `record` | [`MessageResponse`](src/main/java/umastar/dto/response/MessageResponse.java) | Phản hồi thông báo văn bản thống nhất cho các thao tác không trả dữ liệu chi tiết. |
@@ -164,6 +167,7 @@
 | `umastar.mapper` | `class` | [`AuthMapper`](src/main/java/umastar/mapper/AuthMapper.java) | Chuyển đổi DTO ↔ Entity cho module xác thực & tài khoản ({@code auth}). |
 | `umastar.mapper` | `class` | [`CityMapper`](src/main/java/umastar/mapper/CityMapper.java) | Chuyển đổi Entity ↔ DTO cho danh mục thành phố. |
 | `umastar.mapper` | `class` | [`CountryMapper`](src/main/java/umastar/mapper/CountryMapper.java) | Chuyển đổi Entity ↔ DTO cho danh mục quốc gia. |
+| `umastar.mapper` | `class` | [`CustomerMapper`](src/main/java/umastar/mapper/CustomerMapper.java) | Chuyển đổi Entity ↔ DTO cho hồ sơ khách hàng. |
 | `umastar.mapper` | `class` | [`RegulationMapper`](src/main/java/umastar/mapper/RegulationMapper.java) | Chuyển đổi Entity ↔ DTO cho quy định kiểm dịch. |
 | `umastar.mapper` | `class` | [`UserMapper`](src/main/java/umastar/mapper/UserMapper.java) | Chuyển đổi DTO ↔ Entity cho hồ sơ cá nhân ({@code /profile}) và quản lý người dùng ({@code /users}). |
 | `umastar.mapper` | `class` | [`VehicleMapper`](src/main/java/umastar/mapper/VehicleMapper.java) | Chuyển đổi Entity ↔ DTO cho phương tiện. |
@@ -184,6 +188,7 @@
 | `umastar.service` | `interface` | [`AuthService`](src/main/java/umastar/service/AuthService.java) | Nghiệp vụ xác thực & tài khoản. |
 | `umastar.service` | `interface` | [`CityService`](src/main/java/umastar/service/CityService.java) | Nghiệp vụ danh mục thành phố: đọc cho mọi người dùng và quản trị (CRUD) cho Logistics Manager. |
 | `umastar.service` | `interface` | [`CountryService`](src/main/java/umastar/service/CountryService.java) | Nghiệp vụ danh mục quốc gia: đọc cho mọi người dùng và quản trị (CRUD) cho Logistics Manager. |
+| `umastar.service` | `interface` | [`CustomerService`](src/main/java/umastar/service/CustomerService.java) | Nghiệp vụ hồ sơ khách hàng: khách tự xem/sửa hồ sơ của mình, Logistics Manager xem danh sách. |
 | `umastar.service` | `interface` | [`FileStorageService`](src/main/java/umastar/service/FileStorageService.java) | - |
 | `umastar.service` | `interface` | [`MailService`](src/main/java/umastar/service/MailService.java) | Dịch vụ gửi email thông báo/xác thực. Có thể thay thế triển khai bằng SMTP thật mà không đổi tầng nghiệp vụ. |
 | `umastar.service` | `interface` | [`RegulationService`](src/main/java/umastar/service/RegulationService.java) | Nghiệp vụ quản lý quy định kiểm dịch theo quốc gia / thành phố (Transport Specialist). |
@@ -193,6 +198,7 @@
 | `umastar.service.impl` | `class` | [`CityServiceImpl`](src/main/java/umastar/service/impl/CityServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`CloudinaryFileStorageServiceImpl`](src/main/java/umastar/service/impl/CloudinaryFileStorageServiceImpl.java) | Triển khai {@link FileStorageService} lưu ảnh & tệp lên Cloudinary (kích hoạt khi {@code app.storage.provider=cloudinary}). Dùng Cloudinary Signed Upload REST API với chữ ký SHA-1 từ {@code CLOUDINARY_CLOUD_NAME}, {@code CLOUDINARY_API_KEY}, {@code CLOUDINARY_API_SECRET}; trả về {@code secure_url} để lưu trực tiếp vào DB. |
 | `umastar.service.impl` | `class` | [`CountryServiceImpl`](src/main/java/umastar/service/impl/CountryServiceImpl.java) | `@Service` |
+| `umastar.service.impl` | `class` | [`CustomerServiceImpl`](src/main/java/umastar/service/impl/CustomerServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`LocalFileStorageServiceImpl`](src/main/java/umastar/service/impl/LocalFileStorageServiceImpl.java) | Triển khai {@link FileStorageService} lưu file lên ổ đĩa local (kích hoạt khi {@code app.storage.provider=local} hoặc chưa cấu hình): {@code {UPLOAD_DIR}/{loai}/{nam}/{thang}/{uuid}.{duoi}}. Tên file gốc KHÔNG bao giờ được dùng để đặt tên trên đĩa, nên không thể ghi đè file khác hay thoát khỏi thư mục upload. |
 | `umastar.service.impl` | `class` | [`MailServiceImpl`](src/main/java/umastar/service/impl/MailServiceImpl.java) | Triển khai {@link MailService} cho môi trường phát triển (ghi log thay vì gửi SMTP thật). |
 | `umastar.service.impl` | `class` | [`RegulationServiceImpl`](src/main/java/umastar/service/impl/RegulationServiceImpl.java) | `@Service` |
@@ -239,6 +245,10 @@
 | `AuthController` | `POST` | `/api/v1/auth/reset-password` | `resetPassword()` | [Công khai] Đặt lại mật khẩu |
 | `CountryController` | `GET` | `/api/v1/countries` | `listCountries()` | [Mọi role đã đăng nhập] Danh sách quốc gia theo loại đơn |
 | `CountryController` | `GET` | `/api/v1/countries/{id}/cities` | `listCities()` | [Mọi role đã đăng nhập] Danh sách thành phố của một quốc gia |
+| `CustomerController` | `GET` | `/api/v1/customers/profile` | `getMyProfile()` | [CUSTOMER] Xem hồ sơ khách hàng của tôi |
+| `CustomerController` | `PUT` | `/api/v1/customers/profile` | `updateMyProfile()` | [CUSTOMER] Cập nhật hồ sơ khách hàng của tôi |
+| `CustomerController` | `GET` | `/api/v1/customers` | `searchCustomers()` | [LOGISTICS_MANAGER] Danh sách khách hàng |
+| `CustomerController` | `GET` | `/api/v1/customers/{id}` | `getCustomer()` | [LOGISTICS_MANAGER] Chi tiết khách hàng |
 | `FileController` | `POST` | `/api/v1/files/upload` | `uploadFile()` | [Mọi role đã đăng nhập] Tải ảnh hoặc tài liệu lên |
 | `ProfileController` | `GET` | `/api/v1/profile` | `getProfile()` | [Mọi role đã đăng nhập] Xem hồ sơ cá nhân |
 | `ProfileController` | `PUT` | `/api/v1/profile` | `updateProfile()` | [Mọi role đã đăng nhập] Cập nhật hồ sơ cá nhân |
@@ -287,6 +297,10 @@
   - `createCountry(CreateCountryRequest request)` -> `CountryDetailResponse`: Mã quốc gia phải chưa dùng; chỉ được có MỘT nước sở tại trong toàn hệ thống (tính cả nước đã vô hiệu hóa). Hai yêu cầu tạo cùng mã chạy song song: ràng buộc {@code uk_countries_iso_code} của DB sẽ chặn và {@code GlobalExceptionHandler} đổi thành COUNTRY_CODE_ALREADY_EXISTS.
   - `updateCountry(UUID countryId, UpdateCountryRequest request)` -> `CountryDetailResponse`
   - `deactivateCountry(UUID countryId)` -> `void`
+- **`CustomerServiceImpl`** (`src/main/java/umastar/service/impl/CustomerServiceImpl.java`)
+  - `getMyProfile(UUID userId)` -> `CustomerResponse`
+  - `updateMyProfile(UUID userId, UpdateCustomerProfileRequest request)` -> `CustomerResponse`: Mọi kiểm tra (hồ sơ, quốc gia) chạy TRƯỚC khi gán dữ liệu, nên khi báo lỗi thì hồ sơ không bị đổi dở.
+  - `getCustomer(UUID customerId)` -> `CustomerResponse`
 - **`LocalFileStorageServiceImpl`** (`src/main/java/umastar/service/impl/LocalFileStorageServiceImpl.java`): Triển khai {@link FileStorageService} lưu file lên ổ đĩa local (kích hoạt khi {@code app.storage.provider=local} hoặc chưa cấu hình): {@code {UPLOAD_DIR}/{loai}/{nam}/{thang}/{uuid}.{duoi}}. Tên file gốc KHÔNG bao giờ được dùng để đặt tên trên đĩa, nên không thể ghi đè file khác hay thoát khỏi thư mục upload.
   - `store(MultipartFile file, FileCategory category)` -> `StoredFile`
   - `load(String path)` -> `Resource`
