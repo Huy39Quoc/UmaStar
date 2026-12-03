@@ -51,8 +51,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 ## P2 — Customer & Horse (Flow 1 nền)
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Hồ sơ khách hàng | `GET/PUT /api/v1/customers/profile`, `GET /api/v1/customers` | `CUSTOMER`, `LOGISTICS_MANAGER` | `organizationName` bắt buộc; kiểm `taxCode` nếu có, `countryId` tồn tại; Manager xem danh sách có lọc |
-| [ ] | CRUD Ngựa đua | `/api/v1/horses` | `CUSTOMER` (của mình), `LOGISTICS_MANAGER` & `TRANSPORT_SPECIALIST` (xem) | `microchipNo` bắt buộc, unique, 15 chữ số; `birthDate` không ở tương lai & tuổi ≤ 40; `weightKg` 100–1000; chỉ sửa ngựa của mình; không xóa khi đang nằm trong đơn hoạt động |
+| [x] | Hồ sơ khách hàng | `GET/PUT /api/v1/customers/profile`, `GET /api/v1/customers`, `GET /api/v1/customers/{id}` | `CUSTOMER`, `LOGISTICS_MANAGER` | `organizationName` bắt buộc; kiểm `taxCode` nếu có, `countryId` tồn tại; Manager xem danh sách có lọc & chi tiết |
+| [x] | CRUD Ngựa đua | `/api/v1/horses` | `CUSTOMER` (của mình), `LOGISTICS_MANAGER` & `TRANSPORT_SPECIALIST` (xem) | `microchipNo` bắt buộc, unique, 15 chữ số; `birthDate` không ở tương lai & tuổi ≤ 40; `weightKg` 100–1000; chỉ sửa ngựa của mình; không xóa khi đang nằm trong đơn hoạt động |
 
 ---
 
@@ -148,8 +148,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `22/63` hạng mục (35%)
-- **Thành phần đã có trong code:** `9` Controllers (`37` endpoints), `10` Services, `8` Repositories
+- **Tiến độ checklist:** `24/63` hạng mục (38%)
+- **Thành phần đã có trong code:** `11` Controllers (`46` endpoints), `12` Services, `10` Repositories
 
 ### Endpoints đã triển khai
 
@@ -175,7 +175,16 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `AuthController` | `POST` | `/api/v1/auth/reset-password` | `resetPassword()` |
 | `CountryController` | `GET` | `/api/v1/countries` | `listCountries()` |
 | `CountryController` | `GET` | `/api/v1/countries/{id}/cities` | `listCities()` |
+| `CustomerController` | `GET` | `/api/v1/customers/profile` | `getMyProfile()` |
+| `CustomerController` | `PUT` | `/api/v1/customers/profile` | `updateMyProfile()` |
+| `CustomerController` | `GET` | `/api/v1/customers` | `searchCustomers()` |
+| `CustomerController` | `GET` | `/api/v1/customers/{id}` | `getCustomer()` |
 | `FileController` | `POST` | `/api/v1/files/upload` | `uploadFile()` |
+| `HorseController` | `GET` | `/api/v1/horses` | `searchHorses()` |
+| `HorseController` | `GET` | `/api/v1/horses/{id}` | `getHorse()` |
+| `HorseController` | `POST` | `/api/v1/horses` | `createHorse()` |
+| `HorseController` | `PUT` | `/api/v1/horses/{id}` | `updateHorse()` |
+| `HorseController` | `DELETE` | `/api/v1/horses/{id}` | `deleteHorse()` |
 | `ProfileController` | `GET` | `/api/v1/profile` | `getProfile()` |
 | `ProfileController` | `PUT` | `/api/v1/profile` | `updateProfile()` |
 | `RegulationController` | `GET` | `/api/v1/regulations` | `searchRegulations()` |
