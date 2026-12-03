@@ -1,0 +1,30 @@
+/* ============================================================================
+   UmaStar Auth Brand Panel — Subtle Twinkling Starfield
+   Scoped next to (auth) route per frontend/AGENTS.md.
+   ============================================================================ */
+
+@keyframes uma-star-twinkle {
+  0%,
+  100% {
+    opacity: var(--star-min, 0.18);
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: var(--star-max, 0.72);
+    transform: scale(1.08);
+  }
+}
+
+.uma-auth-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: uma-star-twinkle var(--star-dur, 5.2s) ease-in-out
+    var(--star-delay, 0s) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uma-auth-star {
+    animation: none;
+    opacity: var(--star-max, 0.5);
+  }
+}
