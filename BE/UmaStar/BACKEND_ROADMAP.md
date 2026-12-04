@@ -59,9 +59,9 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 ## P3 — Notification (Nội bộ + API đọc)
 | Done | Chức năng | API / Service | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Service gửi thông báo nội bộ | `NotificationService.notify(...)` | Hệ thống | Gắn `orderId` / `tripId` khi có; dùng chung cho P4–P9 |
-| [ ] | Danh sách & đếm chưa đọc | `GET /api/v1/notifications`, `/unread-count` | Mọi role | Chỉ thấy của chính mình, phân trang, lọc `unreadOnly` |
-| [ ] | Đánh dấu đã đọc | `PATCH /api/v1/notifications/{id}/read`, `/read-all` | Mọi role | Kiểm tra quyền sở hữu thông báo, set `read=true`, `readAt` |
+| [x] | Service gửi thông báo nội bộ | `NotificationService.notify(...)` | Hệ thống | Gắn `orderId` / `tripId` khi có; dùng chung cho P4–P9 |
+| [x] | Danh sách & đếm chưa đọc | `GET /api/v1/notifications`, `/unread-count` | Mọi role | Chỉ thấy của chính mình, phân trang, lọc `unreadOnly` |
+| [x] | Đánh dấu đã đọc | `PATCH /api/v1/notifications/{id}/read`, `/read-all` | Mọi role | Kiểm tra quyền sở hữu thông báo, set `read=true`, `readAt` |
 
 ---
 
@@ -148,8 +148,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `24/63` hạng mục (38%)
-- **Thành phần đã có trong code:** `11` Controllers (`46` endpoints), `12` Services, `10` Repositories
+- **Tiến độ checklist:** `27/63` hạng mục (43%)
+- **Thành phần đã có trong code:** `12` Controllers (`50` endpoints), `13` Services, `11` Repositories
 
 ### Endpoints đã triển khai
 
@@ -185,6 +185,10 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `HorseController` | `POST` | `/api/v1/horses` | `createHorse()` |
 | `HorseController` | `PUT` | `/api/v1/horses/{id}` | `updateHorse()` |
 | `HorseController` | `DELETE` | `/api/v1/horses/{id}` | `deleteHorse()` |
+| `NotificationController` | `GET` | `/api/v1/notifications` | `getMyNotifications()` |
+| `NotificationController` | `GET` | `/api/v1/notifications/unread-count` | `getUnreadCount()` |
+| `NotificationController` | `PATCH` | `/api/v1/notifications/{id}/read` | `markAsRead()` |
+| `NotificationController` | `PATCH` | `/api/v1/notifications/read-all` | `markAllAsRead()` |
 | `ProfileController` | `GET` | `/api/v1/profile` | `getProfile()` |
 | `ProfileController` | `PUT` | `/api/v1/profile` | `updateProfile()` |
 | `RegulationController` | `GET` | `/api/v1/regulations` | `searchRegulations()` |
