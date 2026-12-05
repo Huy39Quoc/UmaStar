@@ -8,8 +8,8 @@ import org.springframework.http.HttpStatus;
  * QUY UOC DAI MA (moi nhom 100 so, khong de trung):
  *   100 AUTH | 200 TOKEN | 300 USER | 400 PASSWORD | 500 FILE | 600 SYSTEM
  *   700 MASTER DATA (Country, City) | 800 VEHICLE | 900 REGULATION
- *   1000 CUSTOMER | 1100 HORSE | 1200 NOTIFICATION
- *   (du kien) 1300 ORDER | 1400 LEGAL_DOCUMENT | 1500 TRIP | 1600 TRIP_STOP, ASSIGNMENT
+ *   1000 CUSTOMER | 1100 HORSE | 1200 NOTIFICATION | 1300 ORDER
+ *   (du kien) 1400 LEGAL_DOCUMENT | 1500 TRIP | 1600 TRIP_STOP, ASSIGNMENT
  *             1700 INCIDENT, ROUTE_CHANGE | 1800 HANDOVER | 1900 REPORT
  *
  * Them loi moi: chon so tiep theo trong dung nhom. ErrorCodeTest se bao loi neu bi trung so.
@@ -93,7 +93,15 @@ public enum ErrorCode {
     HORSE_IN_ACTIVE_ORDER(1102, "Ngựa đang nằm trong đơn vận chuyển chưa hoàn tất", HttpStatus.CONFLICT),
 
     // ========================= NOTIFICATION (1200 - 1299) =========================
-    NOTIFICATION_NOT_FOUND(1200, "Không tìm thấy thông báo", HttpStatus.NOT_FOUND);
+    NOTIFICATION_NOT_FOUND(1200, "Không tìm thấy thông báo", HttpStatus.NOT_FOUND),
+
+    // ========================= ORDER (1300 - 1399) =========================
+    ORDER_INVALID_STATUS_TRANSITION(1300, "Không thể chuyển đơn vận chuyển sang trạng thái này", HttpStatus.CONFLICT),
+    ORDER_INVALID_ROUTE(1301, "Tuyến vận chuyển không hợp lệ", HttpStatus.BAD_REQUEST),
+    ORDER_INVALID_SCHEDULE(1302, "Lịch vận chuyển không hợp lệ", HttpStatus.BAD_REQUEST),
+    ORDER_HORSE_SCHEDULE_CONFLICT(1303, "Ngựa đã nằm trong đơn vận chuyển khác trùng thời gian", HttpStatus.CONFLICT),
+    ORDER_INVALID_PHOTO_URL(1304, "Ảnh minh chứng của ngựa không hợp lệ", HttpStatus.BAD_REQUEST),
+    ORDER_NOT_FOUND(1305, "Không tìm thấy đơn vận chuyển hoặc đơn không thuộc về bạn", HttpStatus.NOT_FOUND);
 
     private final int code;
     private final String message;
