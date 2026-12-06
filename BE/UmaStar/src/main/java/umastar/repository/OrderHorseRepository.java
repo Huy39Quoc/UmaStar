@@ -32,4 +32,20 @@ public interface OrderHorseRepository extends JpaRepository<OrderHorse, UUID> {
                                                  @Param("activeStatuses") Collection<OrderStatus> activeStatuses,
                                                  @Param("start") Instant start,
                                                  @Param("end") Instant end);
+
+    /**
+     * Như {@link #findHorseIdsWithOverlappingOrders} nhưng bỏ qua đơn {@code excludeOrderId}; dùng khi sửa đơn để ngựa của
+     * chính đơn đang sửa không bị tính là trùng lịch với bản thân nó.
+     */
+    @Query("select distinct oh.horse.id from OrderHorse oh "
+            + "where oh.horse.id in :horseIds "
+            + "and oh.order.id <> :excludeOrderId "
+            + "and oh.order.status in :activeStatuses "
+            + "and oh.order.requestedDeparture <= :end "
+            + "and coalesce(oh.order.requestedArrival, oh.order.requestedDeparture) >= :start")
+    List<UUID> findHorseIdsWithOverlappingOrdersExcluding(@Param("horseIds") Collection<UUID> horseIds,
+                                                          @Param("excludeOrderId") UUID excludeOrderId,
+                                                          @Param("activeStatuses") Collection<OrderStatus> activeStatuses,
+                                                          @Param("start") Instant start,
+                                                          @Param("end") Instant end);
 }

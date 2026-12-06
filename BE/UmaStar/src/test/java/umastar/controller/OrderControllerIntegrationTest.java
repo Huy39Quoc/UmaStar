@@ -19,8 +19,10 @@ import umastar.entity.City;
 import umastar.entity.Country;
 import umastar.entity.Customer;
 import umastar.entity.Horse;
+import umastar.entity.TransportOrder;
 import umastar.entity.User;
 import umastar.enums.CustomerType;
+import umastar.enums.OrderStatus;
 import umastar.enums.Role;
 import umastar.enums.UserStatus;
 import umastar.exception.ErrorCode;
@@ -28,6 +30,7 @@ import umastar.repository.CityRepository;
 import umastar.repository.CountryRepository;
 import umastar.repository.CustomerRepository;
 import umastar.repository.HorseRepository;
+import umastar.repository.TransportOrderRepository;
 import umastar.repository.UserRepository;
 
 import java.time.Instant;
@@ -44,6 +47,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -66,6 +70,8 @@ class OrderControllerIntegrationTest {
     private CityRepository cityRepository;
     @Autowired
     private HorseRepository horseRepository;
+    @Autowired
+    private TransportOrderRepository orderRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
     @Autowired
@@ -199,6 +205,82 @@ class OrderControllerIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.horses[0].microchipNo").value("777000000000002"));
+
+        // Customer 1 updates own PENDING order (same horse excluded from self-conflict, switches to INTERNATIONAL)
+        Horse h1b = saveHorse(cust1, "Gold Ship", "777000000000003");
+        mockMvc.perform(put("/api/v1/orders/{id}", domOrderId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderPayload(home.getId(), hcm.getId(), partner.getId(), tokyo.getId(),
+                                dep, arr, h1b.getId(), validPhoto)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transportType").value("INTERNATIONAL"))
+                .andExpect(jsonPath("$.horses[0].horseId").value(h1b.getId().toString()));
+
+        // Customer 2 cannot update Customer 1's order
+        mockMvc.perform(put("/api/v1/orders/{id}", domOrderId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust2Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderPayload(home.getId(), hcm.getId(), home.getId(), hn.getId(),
+                                dep, arr, h2.getId(), validPhoto)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ORDER_NOT_FOUND.getCode()));
+
+        // Non-PENDING order cannot be edited; READY cannot be cancelled by Customer; Manager cancel notifies Customer
+        TransportOrder cust1Order = orderRepository.findById(domOrderId).orElseThrow();
+        cust1Order.setStatus(OrderStatus.READY);
+        orderRepository.saveAndFlush(cust1Order);
+
+        mockMvc.perform(put("/api/v1/orders/{id}", domOrderId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderPayload(home.getId(), hcm.getId(), home.getId(), hn.getId(),
+                                dep, arr, h1b.getId(), validPhoto)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ORDER_NOT_EDITABLE.getCode()));
+
+        mockMvc.perform(post("/api/v1/orders/{id}/cancel", domOrderId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "reason": "Đổi ý" }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ORDER_CANCEL_NOT_ALLOWED.getCode()));
+
+        mockMvc.perform(post("/api/v1/orders/{id}/cancel", domOrderId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "reason": "Tạm hoãn tuyến bay" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelReason").value("Tạm hoãn tuyến bay"));
+
+        mockMvc.perform(get("/api/v1/notifications/unread-count")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1));
+
+        // Cancelling again from terminal CANCELLED returns 409; Customer cancels own PENDING intlOrderId
+        mockMvc.perform(post("/api/v1/orders/{id}/cancel", domOrderId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "reason": "Lần 2" }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ORDER_INVALID_STATUS_TRANSITION.getCode()));
+
+        mockMvc.perform(post("/api/v1/orders/{id}/cancel", intlOrderId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust2Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "reason": "Khách tự hủy" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
     }
 
     private String sampleValidImageUrl() {

@@ -12,6 +12,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import umastar.config.OrderProperties;
+import umastar.dto.request.CancelOrderRequest;
 import umastar.dto.request.CreateOrderHorseRequest;
 import umastar.dto.request.CreateOrderRequest;
 import umastar.dto.response.OrderResponse;
@@ -23,6 +24,7 @@ import umastar.entity.Customer;
 import umastar.entity.Horse;
 import umastar.entity.OrderHorse;
 import umastar.entity.TransportOrder;
+import umastar.enums.NotificationType;
 import umastar.enums.OrderStatus;
 import umastar.enums.Role;
 import umastar.enums.TransportType;
@@ -35,6 +37,8 @@ import umastar.repository.CustomerRepository;
 import umastar.repository.HorseRepository;
 import umastar.repository.OrderHorseRepository;
 import umastar.repository.TransportOrderRepository;
+import umastar.repository.UserRepository;
+import umastar.service.NotificationService;
 import umastar.service.OrderService;
 import umastar.statemachine.OrderStateMachine;
 import umastar.storage.StoredImageUrlPolicy;
@@ -73,6 +77,8 @@ public class OrderServiceImpl implements OrderService {
     private final OrderCodeGenerator orderCodeGenerator;
     private final StoredImageUrlPolicy imageUrlPolicy;
     private final OrderProperties orderProperties;
+    private final NotificationService notificationService;
+    private final UserRepository userRepository;
     private final Clock clock;
 
     @Autowired
@@ -85,9 +91,12 @@ public class OrderServiceImpl implements OrderService {
                             OrderMapper orderMapper,
                             OrderCodeGenerator orderCodeGenerator,
                             StoredImageUrlPolicy imageUrlPolicy,
-                            OrderProperties orderProperties) {
+                            OrderProperties orderProperties,
+                            NotificationService notificationService,
+                            UserRepository userRepository) {
         this(orderRepository, orderHorseRepository, customerRepository, countryRepository, cityRepository,
-                horseRepository, orderMapper, orderCodeGenerator, imageUrlPolicy, orderProperties, Clock.systemUTC());
+                horseRepository, orderMapper, orderCodeGenerator, imageUrlPolicy, orderProperties,
+                notificationService, userRepository, Clock.systemUTC());
     }
 
     OrderServiceImpl(TransportOrderRepository orderRepository,
@@ -100,6 +109,8 @@ public class OrderServiceImpl implements OrderService {
                      OrderCodeGenerator orderCodeGenerator,
                      StoredImageUrlPolicy imageUrlPolicy,
                      OrderProperties orderProperties,
+                     NotificationService notificationService,
+                     UserRepository userRepository,
                      Clock clock) {
         this.orderRepository = orderRepository;
         this.orderHorseRepository = orderHorseRepository;
@@ -111,6 +122,8 @@ public class OrderServiceImpl implements OrderService {
         this.orderCodeGenerator = orderCodeGenerator;
         this.imageUrlPolicy = imageUrlPolicy;
         this.orderProperties = orderProperties;
+        this.notificationService = notificationService;
+        this.userRepository = userRepository;
         this.clock = clock;
     }
 
@@ -124,6 +137,77 @@ public class OrderServiceImpl implements OrderService {
         Customer customer = customerRepository.findByUserId(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.CUSTOMER_NOT_FOUND));
 
+        ResolvedOrder resolved = resolveOrderRequest(customer, request, null);
+
+        TransportOrder order = orderMapper.toNewOrder(request, generateUniqueOrderCode(), resolved.transportType(),
+                customer, resolved.originCountry(), resolved.originCity(), resolved.destCountry(), resolved.destCity());
+        for (CreateOrderHorseRequest horseRequest : request.horses()) {
+            order.getOrderHorses().add(orderMapper.toOrderHorse(order, resolved.horses().get(horseRequest.horseId()), horseRequest));
+        }
+        return orderMapper.toOrderResponse(orderRepository.saveAndFlush(order));
+    }
+
+    /** Chỉ chủ đơn sửa được và chỉ khi còn PENDING; thứ tự kiểm tra: đơn của mình → trạng thái → toàn bộ quy tắc như lúc tạo. */
+    @Override
+    @Transactional
+    public OrderResponse updateOrder(UUID userId, UUID orderId, CreateOrderRequest request) {
+        Customer customer = findCustomerByUser(userId);
+        TransportOrder order = orderRepository.findWithDetailsById(orderId)
+                .filter(found -> found.getCustomer().getId().equals(customer.getId()))
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new AppException(ErrorCode.ORDER_NOT_EDITABLE);
+        }
+
+        ResolvedOrder resolved = resolveOrderRequest(customer, request, orderId);
+
+        orderMapper.updateOrder(order, request, resolved.transportType(), resolved.originCountry(), resolved.originCity(),
+                resolved.destCountry(), resolved.destCity());
+        orderMapper.syncOrderHorses(order, request.horses(), resolved.horses());
+        return orderMapper.toOrderResponse(orderRepository.saveAndFlush(order));
+    }
+
+    /**
+     * Quyền hủy theo role được kiểm tra sau đồ thị trạng thái: từ IN_TRANSIT trở đi ai cũng nhận 409; từ READY khách hàng nhận
+     * 403 còn Manager hủy được. Khi chuyến (P6) ra đời, hủy đơn phải xử lý thêm các chuyến đang gắn với đơn.
+     */
+    @Override
+    @Transactional
+    public OrderResponse cancelOrder(UUID userId, Role role, UUID orderId, CancelOrderRequest request) {
+        TransportOrder order = orderRepository.findWithDetailsById(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+        boolean byCustomer = role == Role.CUSTOMER;
+        if (byCustomer && !order.getCustomer().getId().equals(findCustomerByUser(userId).getId())) {
+            throw new AppException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        OrderStateMachine.requireTransition(order.getStatus(), OrderStatus.CANCELLED);
+        if (byCustomer && order.getStatus() == OrderStatus.READY) {
+            throw new AppException(ErrorCode.ORDER_CANCEL_NOT_ALLOWED);
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setCancelReason(request.reason());
+        order.setCancelledBy(userRepository.getReferenceById(userId));
+        order.setCancelledAt(clock.instant());
+        TransportOrder saved = orderRepository.saveAndFlush(order);
+
+        if (!byCustomer) {
+            notificationService.notify(saved.getCustomer().getUser().getId(), NotificationType.STATUS_UPDATE,
+                    "Đơn " + saved.getOrderCode() + " đã bị hủy", "Lý do: " + request.reason(), saved.getId(), null);
+        }
+        return orderMapper.toOrderResponse(saved);
+    }
+
+    /** Kết quả tra cứu và kiểm tra một yêu cầu tạo/sửa đơn, để service ghi dữ liệu mà không phải tra cứu lại. */
+    private record ResolvedOrder(Country originCountry, City originCity, Country destCountry, City destCity,
+                                 TransportType transportType, Map<UUID, Horse> horses) {
+    }
+
+    /**
+     * Mọi quy tắc dùng chung cho tạo và sửa đơn, chạy trước khi ghi dữ liệu. {@code excludeOrderId} là đơn đang sửa
+     * (null khi tạo mới) để bỏ qua nó khi kiểm tra trùng lịch ngựa.
+     */
+    private ResolvedOrder resolveOrderRequest(Customer customer, CreateOrderRequest request, UUID excludeOrderId) {
         validateSchedule(request.requestedDeparture(), request.requestedArrival());
         validatePhotoUrls(request.horses());
 
@@ -134,14 +218,8 @@ public class OrderServiceImpl implements OrderService {
         TransportType transportType = resolveTransportType(originCountry, originCity, destCountry, destCity);
 
         Map<UUID, Horse> horses = loadOwnedHorses(request.horses(), customer);
-        ensureNoScheduleConflict(horses, request.requestedDeparture(), request.requestedArrival());
-
-        TransportOrder order = orderMapper.toNewOrder(request, generateUniqueOrderCode(), transportType,
-                customer, originCountry, originCity, destCountry, destCity);
-        for (CreateOrderHorseRequest horseRequest : request.horses()) {
-            order.getOrderHorses().add(orderMapper.toOrderHorse(order, horses.get(horseRequest.horseId()), horseRequest));
-        }
-        return orderMapper.toOrderResponse(orderRepository.saveAndFlush(order));
+        ensureNoScheduleConflict(horses, request.requestedDeparture(), request.requestedArrival(), excludeOrderId);
+        return new ResolvedOrder(originCountry, originCity, destCountry, destCity, transportType, horses);
     }
 
     @Override
@@ -302,10 +380,13 @@ public class OrderServiceImpl implements OrderService {
         return horses;
     }
 
-    private void ensureNoScheduleConflict(Map<UUID, Horse> horses, Instant departure, Instant arrival) {
+    private void ensureNoScheduleConflict(Map<UUID, Horse> horses, Instant departure, Instant arrival, UUID excludeOrderId) {
         Instant end = arrival != null ? arrival : departure;
-        List<UUID> conflicts = orderHorseRepository.findHorseIdsWithOverlappingOrders(
-                horses.keySet(), OrderStateMachine.ACTIVE_STATUSES, departure, end);
+        List<UUID> conflicts = excludeOrderId == null
+                ? orderHorseRepository.findHorseIdsWithOverlappingOrders(
+                        horses.keySet(), OrderStateMachine.ACTIVE_STATUSES, departure, end)
+                : orderHorseRepository.findHorseIdsWithOverlappingOrdersExcluding(
+                        horses.keySet(), excludeOrderId, OrderStateMachine.ACTIVE_STATUSES, departure, end);
         if (!conflicts.isEmpty()) {
             String names = conflicts.stream()
                     .map(id -> horses.get(id).getName())

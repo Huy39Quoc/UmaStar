@@ -9,11 +9,13 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import umastar.dto.request.CancelOrderRequest;
 import umastar.dto.request.CreateOrderRequest;
 import umastar.dto.response.OrderResponse;
 import umastar.dto.response.OrderSummaryResponse;
@@ -79,5 +81,25 @@ public class OrderController {
     @GetMapping("/{id}")
     public OrderResponse getOrder(@PathVariable UUID id) {
         return orderService.getOrder(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentRole(), id);
+    }
+
+    /** Sửa đơn của mình khi còn PENDING; dùng cùng nội dung và cùng quy tắc kiểm tra như khi tạo đơn. */
+    @Operation(summary = "[CUSTOMER] Sửa đơn vận chuyển",
+            description = "Quyền truy cập: Chỉ CUSTOMER, chỉ đơn của mình (đơn người khác trả 404) và chỉ khi đơn còn PENDING (khác trả 409). "
+                    + "Body giống POST /api/v1/orders và thay thế toàn bộ nội dung đơn; áp lại mọi quy tắc kiểm tra như lúc tạo.")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @PutMapping("/{id}")
+    public OrderResponse updateOrder(@PathVariable UUID id, @Valid @RequestBody CreateOrderRequest request) {
+        return orderService.updateOrder(SecurityUtils.getCurrentUserId(), id, request);
+    }
+
+    /** Hủy đơn kèm lý do bắt buộc; quyền hủy phụ thuộc role và trạng thái đơn. */
+    @Operation(summary = "[CUSTOMER, LOGISTICS_MANAGER] Hủy đơn vận chuyển",
+            description = "Quyền truy cập: CUSTOMER (chỉ đơn của mình, khi PENDING/APPROVED/DOC_PROCESSING; từ READY trả 403) và "
+                    + "LOGISTICS_MANAGER (mọi đơn chưa vận chuyển; khách hàng nhận thông báo). Từ IN_TRANSIT trở đi trả 409. Bắt buộc có lý do.")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'LOGISTICS_MANAGER')")
+    @PostMapping("/{id}/cancel")
+    public OrderResponse cancelOrder(@PathVariable UUID id, @Valid @RequestBody CancelOrderRequest request) {
+        return orderService.cancelOrder(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentRole(), id, request);
     }
 }

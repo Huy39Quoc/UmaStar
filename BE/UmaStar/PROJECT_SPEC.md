@@ -87,6 +87,7 @@
 | `umastar.controller` | `class` | [`RegulationController`](src/main/java/umastar/controller/RegulationController.java) | API quản lý quy định kiểm dịch (chỉ dành cho Transport Specialist). |
 | `umastar.controller` | `class` | [`UserController`](src/main/java/umastar/controller/UserController.java) | API quản lý tài khoản nhân viên & người dùng (chỉ dành cho Logistics Manager). |
 | `umastar.controller` | `class` | [`VehicleController`](src/main/java/umastar/controller/VehicleController.java) | API quản lý phương tiện vận chuyển (chỉ dành cho Fleet Coordinator). |
+| `umastar.dto.request` | `record` | [`CancelOrderRequest`](src/main/java/umastar/dto/request/CancelOrderRequest.java) | Yêu cầu hủy đơn vận chuyển ({@code POST /api/v1/orders/{id}/cancel}); lý do là bắt buộc. |
 | `umastar.dto.request` | `record` | [`ChangePasswordRequest`](src/main/java/umastar/dto/request/ChangePasswordRequest.java) | Yêu cầu đổi mật khẩu của người đang đăng nhập. Mật khẩu hiện tại chỉ kiểm tra "có nhập" (tài khoản cũ có thể có mật khẩu không theo chính sách mới); mật khẩu mới phải đạt chính sách chung. Cả hai giữ nguyên, không cắt khoảng trắng và không bao giờ được ghi ra log. |
 | `umastar.dto.request` | `record` | [`CreateCityRequest`](src/main/java/umastar/dto/request/CreateCityRequest.java) | Yêu cầu tạo thành phố ({@code POST /api/v1/admin/cities}). {@code timezone} là múi giờ IANA (VD: Asia/Ho_Chi_Minh), được kiểm tra ở tầng service. |
 | `umastar.dto.request` | `record` | [`CreateCountryRequest`](src/main/java/umastar/dto/request/CreateCountryRequest.java) | Yêu cầu tạo quốc gia ({@code POST /api/v1/admin/countries}). Mã quốc gia được cắt khoảng trắng và tự viết hoa trước khi kiểm tra ({@code vn} thành {@code VN}). {@code homeCountry} và {@code partner} mặc định {@code false} nếu không gửi. |
@@ -296,6 +297,8 @@
 | `OrderController` | `POST` | `/api/v1/orders` | `createOrder()` | [CUSTOMER] Tạo đơn vận chuyển |
 | `OrderController` | `GET` | `/api/v1/orders` | `searchOrders()` | [CUSTOMER, LOGISTICS_MANAGER, TRANSPORT_SPECIALIST, FLEET_COORDINATOR] Danh sách đơn vận chuyển |
 | `OrderController` | `GET` | `/api/v1/orders/{id}` | `getOrder()` | [CUSTOMER, LOGISTICS_MANAGER, TRANSPORT_SPECIALIST, FLEET_COORDINATOR] Chi tiết đơn vận chuyển |
+| `OrderController` | `PUT` | `/api/v1/orders/{id}` | `updateOrder()` | [CUSTOMER] Sửa đơn vận chuyển |
+| `OrderController` | `POST` | `/api/v1/orders/{id}/cancel` | `cancelOrder()` | [CUSTOMER, LOGISTICS_MANAGER] Hủy đơn vận chuyển |
 | `ProfileController` | `GET` | `/api/v1/profile` | `getProfile()` | [Mọi role đã đăng nhập] Xem hồ sơ cá nhân |
 | `ProfileController` | `PUT` | `/api/v1/profile` | `updateProfile()` | [Mọi role đã đăng nhập] Cập nhật hồ sơ cá nhân |
 | `RegulationController` | `GET` | `/api/v1/regulations` | `searchRegulations()` | [TRANSPORT_SPECIALIST] Danh sách quy định kiểm dịch |
@@ -366,6 +369,8 @@
   - `markAllAsRead(UUID userId)` -> `MarkAllReadResponse`
 - **`OrderServiceImpl`** (`src/main/java/umastar/service/impl/OrderServiceImpl.java`)
   - `createOrder(UUID userId, CreateOrderRequest request)` -> `OrderResponse`: Mọi kiểm tra chạy trước khi ghi dữ liệu. Hai yêu cầu cùng lúc đặt cùng một con ngựa có thể cùng vượt qua kiểm tra trùng lịch; đây là giới hạn đã biết, nhân viên sẽ thấy khi duyệt đơn.
+  - `updateOrder(UUID userId, UUID orderId, CreateOrderRequest request)` -> `OrderResponse`: Chỉ chủ đơn sửa được và chỉ khi còn PENDING; thứ tự kiểm tra: đơn của mình → trạng thái → toàn bộ quy tắc như lúc tạo.
+  - `cancelOrder(UUID userId, Role role, UUID orderId, CancelOrderRequest request)` -> `OrderResponse`: Quyền hủy theo role được kiểm tra sau đồ thị trạng thái: từ IN_TRANSIT trở đi ai cũng nhận 409; từ READY khách hàng nhận 403 còn Manager hủy được. Khi chuyến (P6) ra đời, hủy đơn phải xử lý thêm các chuyến đang gắn với đơn.
   - `getOrder(UUID userId, Role role, UUID orderId)` -> `OrderResponse`
 - **`RegulationServiceImpl`** (`src/main/java/umastar/service/impl/RegulationServiceImpl.java`)
   - `getRegulation(UUID regulationId)` -> `RegulationResponse`

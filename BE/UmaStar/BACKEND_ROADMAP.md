@@ -71,8 +71,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | [x] | State Machine `OrderStatus` | `OrderStateMachine` | Hệ thống | Kiểm soát chuyển trạng thái tập trung, sai trả `409 Conflict` |
 | [x] | Tạo đơn vận chuyển | `POST /api/v1/orders` | `CUSTOMER` | Tự gán `transportType`; check nước/city/không trùng điểm đi-đến; `requestedArrival > requestedDeparture`; đặt trước tối thiểu N ngày; `horseCount = horses.size() ≥ 1`; ngựa thuộc customer & không trùng lịch đơn khác; mỗi ngựa kèm `preTransportPhotoUrls` (URL Cloudinary, 1–5 ảnh/con) & `preTransportNote`; sinh `orderCode` |
 | [x] | Xem danh sách & chi tiết đơn | `GET /api/v1/orders`, `GET /api/v1/orders/{id}` | `CUSTOMER` (của mình), Nhân viên | Dùng `@EntityGraph`/`JOIN FETCH`; lọc `status`, `transportType`, khoảng ngày, từ khóa |
-| [ ] | Sửa đơn | `PUT /api/v1/orders/{id}` | `CUSTOMER` | Chỉ sửa khi `PENDING`; áp lại toàn bộ validation lúc tạo |
-| [ ] | Hủy đơn | `POST /api/v1/orders/{id}/cancel` | `CUSTOMER`, `LOGISTICS_MANAGER` | Customer hủy khi `PENDING`/`APPROVED`/`DOC_PROCESSING`; từ `READY` chỉ Manager hủy; không hủy từ `IN_TRANSIT`; bắt buộc lý do |
+| [x] | Sửa đơn | `PUT /api/v1/orders/{id}` | `CUSTOMER` | Chỉ sửa khi `PENDING`; áp lại toàn bộ validation lúc tạo |
+| [x] | Hủy đơn | `POST /api/v1/orders/{id}/cancel` | `CUSTOMER`, `LOGISTICS_MANAGER` | Customer hủy khi `PENDING`/`APPROVED`/`DOC_PROCESSING`; từ `READY` chỉ Manager hủy; không hủy từ `IN_TRANSIT`; bắt buộc lý do |
 | [ ] | Duyệt đơn & Phân công phụ trách | `POST /api/v1/orders/{id}/approve`, `PATCH /api/v1/orders/{id}/assign` | `LOGISTICS_MANAGER` | Chỉ khi `PENDING` (duyệt); `quotedPrice > 0` & có `currency`; ghi `approvedBy`, `approvedAt`; tự sinh `LegalDocument` (`MISSING`) theo `Regulation` nước đến; gán/cập nhật `specialistId` (`TRANSPORT_SPECIALIST` `ACTIVE`) và `coordinatorId` (`FLEET_COORDINATOR` `ACTIVE`) + `assignedAt`; chuyển `DOC_PROCESSING` (hoặc `READY` nếu không yêu cầu giấy tờ); notify Customer, Specialist & Coordinator |
 | [ ] | Từ chối đơn | `POST /api/v1/orders/{id}/reject` | `LOGISTICS_MANAGER` | Chỉ khi `PENDING`; bắt buộc `rejectReason`; notify Customer |
 
@@ -148,8 +148,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `30/63` hạng mục (48%)
-- **Thành phần đã có trong code:** `13` Controllers (`53` endpoints), `14` Services, `12` Repositories
+- **Tiến độ checklist:** `32/63` hạng mục (51%)
+- **Thành phần đã có trong code:** `13` Controllers (`55` endpoints), `14` Services, `12` Repositories
 
 ### Endpoints đã triển khai
 
@@ -192,6 +192,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `OrderController` | `POST` | `/api/v1/orders` | `createOrder()` |
 | `OrderController` | `GET` | `/api/v1/orders` | `searchOrders()` |
 | `OrderController` | `GET` | `/api/v1/orders/{id}` | `getOrder()` |
+| `OrderController` | `PUT` | `/api/v1/orders/{id}` | `updateOrder()` |
+| `OrderController` | `POST` | `/api/v1/orders/{id}/cancel` | `cancelOrder()` |
 | `ProfileController` | `GET` | `/api/v1/profile` | `getProfile()` |
 | `ProfileController` | `PUT` | `/api/v1/profile` | `updateProfile()` |
 | `RegulationController` | `GET` | `/api/v1/regulations` | `searchRegulations()` |

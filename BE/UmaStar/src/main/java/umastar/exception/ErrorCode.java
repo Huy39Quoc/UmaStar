@@ -101,7 +101,9 @@ public enum ErrorCode {
     ORDER_INVALID_SCHEDULE(1302, "Lịch vận chuyển không hợp lệ", HttpStatus.BAD_REQUEST),
     ORDER_HORSE_SCHEDULE_CONFLICT(1303, "Ngựa đã nằm trong đơn vận chuyển khác trùng thời gian", HttpStatus.CONFLICT),
     ORDER_INVALID_PHOTO_URL(1304, "Ảnh minh chứng của ngựa không hợp lệ", HttpStatus.BAD_REQUEST),
-    ORDER_NOT_FOUND(1305, "Không tìm thấy đơn vận chuyển hoặc đơn không thuộc về bạn", HttpStatus.NOT_FOUND);
+    ORDER_NOT_FOUND(1305, "Không tìm thấy đơn vận chuyển hoặc đơn không thuộc về bạn", HttpStatus.NOT_FOUND),
+    ORDER_NOT_EDITABLE(1306, "Đơn vận chuyển chỉ được sửa khi đang chờ duyệt", HttpStatus.CONFLICT),
+    ORDER_CANCEL_NOT_ALLOWED(1307, "Bạn không thể hủy đơn ở trạng thái này, vui lòng liên hệ Logistics Manager", HttpStatus.FORBIDDEN);
 
     private final int code;
     private final String message;

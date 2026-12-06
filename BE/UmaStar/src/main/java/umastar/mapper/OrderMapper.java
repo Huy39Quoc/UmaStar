@@ -17,6 +17,11 @@ import umastar.enums.TransportType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Chuyển đổi Entity ↔ DTO cho đơn vận chuyển. Mọi kiểm tra nghiệp vụ do service làm trước khi gọi vào đây. */
 @Component
@@ -41,6 +46,44 @@ public class OrderMapper {
         order.setSpecialRequirements(request.specialRequirements());
         order.setHorseCount(request.horses().size());
         return order;
+    }
+
+    /** Ghi đè tuyến, lịch và yêu cầu đặc biệt của đơn từ yêu cầu sửa; ngựa được đồng bộ riêng bằng {@link #syncOrderHorses}. */
+    public void updateOrder(TransportOrder order, CreateOrderRequest request, TransportType transportType,
+                            Country originCountry, City originCity, Country destCountry, City destCity) {
+        order.setOriginCountry(originCountry);
+        order.setOriginCity(originCity);
+        order.setOriginAddress(request.originAddress());
+        order.setDestCountry(destCountry);
+        order.setDestCity(destCity);
+        order.setDestAddress(request.destAddress());
+        order.setTransportType(transportType);
+        order.setRequestedDeparture(request.requestedDeparture());
+        order.setRequestedArrival(request.requestedArrival());
+        order.setSpecialRequirements(request.specialRequirements());
+    }
+
+    /**
+     * Đồng bộ các dòng ngựa của đơn với danh sách mới: ngựa không còn trong danh sách bị gỡ, ngựa đã có thì cập nhật ghi chú
+     * và ảnh tại chỗ (không xóa rồi tạo lại để khỏi vướng ràng buộc duy nhất đơn–ngựa), ngựa mới thì thêm vào.
+     */
+    public void syncOrderHorses(TransportOrder order, List<CreateOrderHorseRequest> requests, Map<UUID, Horse> horses) {
+        Set<UUID> wanted = requests.stream().map(CreateOrderHorseRequest::horseId).collect(Collectors.toSet());
+        order.getOrderHorses().removeIf(orderHorse -> !wanted.contains(orderHorse.getHorse().getId()));
+        Map<UUID, OrderHorse> existing = order.getOrderHorses().stream()
+                .collect(Collectors.toMap(orderHorse -> orderHorse.getHorse().getId(), Function.identity()));
+        for (CreateOrderHorseRequest request : requests) {
+            OrderHorse current = existing.get(request.horseId());
+            if (current == null) {
+                order.getOrderHorses().add(toOrderHorse(order, horses.get(request.horseId()), request));
+            } else {
+                current.setPreTransportNote(request.preTransportNote());
+                current.setSpecialNote(request.specialNote());
+                current.getPreTransportPhotoUrls().clear();
+                current.getPreTransportPhotoUrls().addAll(request.preTransportPhotoUrls());
+            }
+        }
+        order.setHorseCount(requests.size());
     }
 
     public OrderHorse toOrderHorse(TransportOrder order, Horse horse, CreateOrderHorseRequest request) {

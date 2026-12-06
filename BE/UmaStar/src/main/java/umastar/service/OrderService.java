@@ -1,5 +1,6 @@
 package umastar.service;
 
+import umastar.dto.request.CancelOrderRequest;
 import umastar.dto.request.CreateOrderRequest;
 import umastar.dto.response.OrderResponse;
 import umastar.dto.response.OrderSummaryResponse;
@@ -32,4 +33,17 @@ public interface OrderService {
 
     /** Chi tiết đơn kèm ngựa và ảnh; khách hàng xem đơn của người khác sẽ nhận ORDER_NOT_FOUND. */
     OrderResponse getOrder(UUID userId, Role role, UUID orderId);
+
+    /**
+     * Khách hàng sửa đơn của mình, chỉ khi đơn còn PENDING (ORDER_NOT_EDITABLE nếu khác). Thay thế toàn bộ nội dung đơn
+     * và áp lại mọi kiểm tra như lúc tạo; ngựa của chính đơn này không bị tính là trùng lịch với bản thân nó.
+     */
+    OrderResponse updateOrder(UUID userId, UUID orderId, CreateOrderRequest request);
+
+    /**
+     * Hủy đơn kèm lý do. Khách hàng chỉ hủy được đơn của mình khi đơn ở PENDING/APPROVED/DOC_PROCESSING (từ READY là
+     * ORDER_CANCEL_NOT_ALLOWED); Logistics Manager hủy được mọi đơn chưa vận chuyển và khách hàng sẽ nhận thông báo.
+     * Từ IN_TRANSIT trở đi không ai hủy được (ORDER_INVALID_STATUS_TRANSITION).
+     */
+    OrderResponse cancelOrder(UUID userId, Role role, UUID orderId, CancelOrderRequest request);
 }
