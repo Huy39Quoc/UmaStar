@@ -7,12 +7,14 @@ import umastar.dto.response.OrderHorseResponse;
 import umastar.dto.response.OrderPlaceResponse;
 import umastar.dto.response.OrderResponse;
 import umastar.dto.response.OrderSummaryResponse;
+import umastar.dto.response.UserSummaryResponse;
 import umastar.entity.City;
 import umastar.entity.Country;
 import umastar.entity.Customer;
 import umastar.entity.Horse;
 import umastar.entity.OrderHorse;
 import umastar.entity.TransportOrder;
+import umastar.entity.User;
 import umastar.enums.TransportType;
 
 import java.util.ArrayList;
@@ -115,6 +117,9 @@ public class OrderMapper {
                 order.getRejectReason(),
                 order.getCancelReason(),
                 order.getApprovedAt(),
+                toAssignee(order.getSpecialist()),
+                toAssignee(order.getCoordinator()),
+                order.getAssignedAt(),
                 order.getOrderHorses().stream().map(this::toOrderHorseResponse).toList(),
                 order.getCreatedAt(),
                 order.getUpdatedAt()
@@ -151,6 +156,10 @@ public class OrderMapper {
                 orderHorse.getPreTransportNote(),
                 List.copyOf(orderHorse.getPreTransportPhotoUrls())
         );
+    }
+
+    private UserSummaryResponse toAssignee(User user) {
+        return user == null ? null : new UserSummaryResponse(user.getId(), user.getFullName(), user.getEmail(), user.getRole());
     }
 
     private OrderPlaceResponse toPlace(Country country, City city, String address) {

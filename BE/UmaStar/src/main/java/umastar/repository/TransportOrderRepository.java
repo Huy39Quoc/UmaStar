@@ -26,6 +26,6 @@ public interface TransportOrderRepository extends JpaRepository<TransportOrder, 
 
     /** Chi tiết một đơn: nạp sẵn khách hàng, hai đầu tuyến, các dòng ngựa và ngựa tương ứng. */
     @EntityGraph(attributePaths = {"customer", "originCountry", "originCity", "destCountry", "destCity",
-            "orderHorses", "orderHorses.horse"})
+            "specialist", "coordinator", "orderHorses", "orderHorses.horse"})
     Optional<TransportOrder> findWithDetailsById(UUID id);
 }

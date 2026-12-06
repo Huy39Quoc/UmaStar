@@ -8,7 +8,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Chi tiết đầy đủ của một đơn vận chuyển (gồm danh sách ngựa và ảnh minh chứng). */
+/**
+ * Chi tiết đầy đủ của một đơn vận chuyển (gồm danh sách ngựa và ảnh minh chứng). Các trường báo giá, duyệt, từ chối, hủy và
+ * người phụ trách ({@code specialist}, {@code coordinator}, {@code assignedAt}) là null cho tới khi đơn đi qua bước tương ứng.
+ */
 public record OrderResponse(
         UUID id,
         String orderCode,
@@ -27,6 +30,9 @@ public record OrderResponse(
         String rejectReason,
         String cancelReason,
         Instant approvedAt,
+        UserSummaryResponse specialist,
+        UserSummaryResponse coordinator,
+        Instant assignedAt,
         List<OrderHorseResponse> horses,
         Instant createdAt,
         Instant updatedAt) {

@@ -7,6 +7,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -15,14 +16,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import umastar.dto.request.ApproveOrderRequest;
+import umastar.dto.request.AssignOrderRequest;
 import umastar.dto.request.CancelOrderRequest;
 import umastar.dto.request.CreateOrderRequest;
+import umastar.dto.request.RejectOrderRequest;
 import umastar.dto.response.OrderResponse;
 import umastar.dto.response.OrderSummaryResponse;
 import umastar.dto.response.PageResponse;
 import umastar.enums.OrderStatus;
 import umastar.enums.TransportType;
 import umastar.security.SecurityUtils;
+import umastar.service.OrderApprovalService;
 import umastar.service.OrderService;
 
 import java.time.LocalDate;
@@ -35,9 +40,11 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final OrderApprovalService orderApprovalService;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, OrderApprovalService orderApprovalService) {
         this.orderService = orderService;
+        this.orderApprovalService = orderApprovalService;
     }
 
     /** Tạo đơn vận chuyển mới (trạng thái PENDING); loại đơn và mã đơn do hệ thống tự gán. */
@@ -101,5 +108,36 @@ public class OrderController {
     @PostMapping("/{id}/cancel")
     public OrderResponse cancelOrder(@PathVariable UUID id, @Valid @RequestBody CancelOrderRequest request) {
         return orderService.cancelOrder(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentRole(), id, request);
+    }
+
+    /** Duyệt đơn PENDING: báo giá, phân công Specialist và Coordinator, tự sinh giấy tờ cần nộp. */
+    @Operation(summary = "[LOGISTICS_MANAGER] Duyệt đơn vận chuyển & phân công phụ trách",
+            description = "Quyền truy cập: Chỉ LOGISTICS_MANAGER. Chỉ đơn PENDING (khác trả 409). quotedPrice > 0 kèm currency 3 chữ cái; "
+                    + "specialistId phải là TRANSPORT_SPECIALIST và coordinatorId phải là FLEET_COORDINATOR, cả hai đang ACTIVE. Tự sinh giấy tờ "
+                    + "MISSING cho từng ngựa theo quy định của nước/thành phố đến rồi chuyển đơn sang DOC_PROCESSING (hoặc READY nếu không yêu cầu giấy tờ). "
+                    + "Khách hàng, Specialist và Coordinator đều nhận thông báo.")
+    @PreAuthorize("hasRole('LOGISTICS_MANAGER')")
+    @PostMapping("/{id}/approve")
+    public OrderResponse approveOrder(@PathVariable UUID id, @Valid @RequestBody ApproveOrderRequest request) {
+        return orderApprovalService.approveOrder(SecurityUtils.getCurrentUserId(), id, request);
+    }
+
+    /** Từ chối đơn PENDING kèm lý do bắt buộc. */
+    @Operation(summary = "[LOGISTICS_MANAGER] Từ chối đơn vận chuyển",
+            description = "Quyền truy cập: Chỉ LOGISTICS_MANAGER. Chỉ đơn PENDING (khác trả 409); bắt buộc có lý do; khách hàng nhận thông báo.")
+    @PreAuthorize("hasRole('LOGISTICS_MANAGER')")
+    @PostMapping("/{id}/reject")
+    public OrderResponse rejectOrder(@PathVariable UUID id, @Valid @RequestBody RejectOrderRequest request) {
+        return orderApprovalService.rejectOrder(id, request);
+    }
+
+    /** Phân công lại Specialist và/hoặc Coordinator cho đơn đã duyệt. */
+    @Operation(summary = "[LOGISTICS_MANAGER] Phân công lại người phụ trách đơn",
+            description = "Quyền truy cập: Chỉ LOGISTICS_MANAGER. Chỉ đơn đã duyệt và chưa kết thúc (khác trả 409). Gửi specialistId và/hoặc "
+                    + "coordinatorId (ít nhất một); chỉ người thực sự mới được giao nhận thông báo.")
+    @PreAuthorize("hasRole('LOGISTICS_MANAGER')")
+    @PatchMapping("/{id}/assign")
+    public OrderResponse assignOrder(@PathVariable UUID id, @Valid @RequestBody AssignOrderRequest request) {
+        return orderApprovalService.assignOrder(id, request);
     }
 }
