@@ -8,8 +8,8 @@ import org.springframework.http.HttpStatus;
  * QUY UOC DAI MA (moi nhom 100 so, khong de trung):
  *   100 AUTH | 200 TOKEN | 300 USER | 400 PASSWORD | 500 FILE | 600 SYSTEM
  *   700 MASTER DATA (Country, City) | 800 VEHICLE | 900 REGULATION
- *   1000 CUSTOMER | 1100 HORSE | 1200 NOTIFICATION | 1300 ORDER
- *   (du kien) 1400 LEGAL_DOCUMENT | 1500 TRIP | 1600 TRIP_STOP, ASSIGNMENT
+ *   1000 CUSTOMER | 1100 HORSE | 1200 NOTIFICATION | 1300 ORDER | 1400 LEGAL_DOCUMENT
+ *   (du kien) 1500 TRIP | 1600 TRIP_STOP, ASSIGNMENT
  *             1700 INCIDENT, ROUTE_CHANGE | 1800 HANDOVER | 1900 REPORT
  *
  * Them loi moi: chon so tiep theo trong dung nhom. ErrorCodeTest se bao loi neu bi trung so.
@@ -105,7 +105,10 @@ public enum ErrorCode {
     ORDER_NOT_EDITABLE(1306, "Đơn vận chuyển chỉ được sửa khi đang chờ duyệt", HttpStatus.CONFLICT),
     ORDER_CANCEL_NOT_ALLOWED(1307, "Bạn không thể hủy đơn ở trạng thái này, vui lòng liên hệ Logistics Manager", HttpStatus.FORBIDDEN),
     ORDER_INVALID_ASSIGNEE(1308, "Người được phân công không hợp lệ", HttpStatus.BAD_REQUEST),
-    ORDER_NOT_ASSIGNABLE(1309, "Chỉ phân công được đơn đã duyệt và chưa kết thúc", HttpStatus.CONFLICT);
+    ORDER_NOT_ASSIGNABLE(1309, "Chỉ phân công được đơn đã duyệt và chưa kết thúc", HttpStatus.CONFLICT),
+
+    // ========================= LEGAL_DOCUMENT (1400 - 1499) =========================
+    DOCUMENT_INVALID_STATUS_TRANSITION(1400, "Không thể chuyển giấy tờ sang trạng thái này", HttpStatus.CONFLICT);
 
     private final int code;
     private final String message;

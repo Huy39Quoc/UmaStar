@@ -81,8 +81,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 ## P5 — Hồ sơ Pháp lý & Kiểm dịch (Flow 2)
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | State Machine `ApprovalStatus` | `ApprovalStateMachine` | Hệ thống | `MISSING → SUBMITTED → UNDER_REVIEW → APPROVED/REJECTED`, sai trả `409` |
-| [ ] | Xem checklist giấy tờ của đơn | `GET /api/v1/orders/{id}/documents` | `CUSTOMER` (của mình), `TRANSPORT_SPECIALIST`, `LOGISTICS_MANAGER` | Nhóm theo ngựa, hiển thị `approvalStatus` & giấy tờ thiếu |
+| [x] | State Machine `ApprovalStatus` | `ApprovalStateMachine` | Hệ thống | `MISSING → SUBMITTED → UNDER_REVIEW → APPROVED/REJECTED`, sai trả `409` |
+| [x] | Xem checklist giấy tờ của đơn | `GET /api/v1/orders/{id}/documents` | `CUSTOMER` (của mình), `TRANSPORT_SPECIALIST`, `LOGISTICS_MANAGER` | Nhóm theo ngựa, hiển thị `approvalStatus` & giấy tờ thiếu |
 | [ ] | Tải giấy tờ lên | `POST /api/v1/documents/{id}/upload` | `CUSTOMER`, `TRANSPORT_SPECIALIST` | PDF/JPG/PNG tối đa 10 MB; `docNumber` bắt buộc; `issueDate` không ở tương lai; `expiryDate > issueDate` & còn hạn tới ngày đến dự kiến; `OTHER` bắt buộc `docTypeOther`; chuyển `SUBMITTED`, set `uploadedBy`, `submittedAt` |
 | [ ] | Nộp cơ quan chức năng | `PATCH /api/v1/documents/{id}/submit` | `TRANSPORT_SPECIALIST` | Chuyển `SUBMITTED → UNDER_REVIEW`; `agency` và `agencyRefNo` bắt buộc |
 | [ ] | Cập nhật kết quả duyệt & tự đẩy `READY` | `PATCH /api/v1/documents/{id}/review` | `TRANSPORT_SPECIALIST` | `UNDER_REVIEW → APPROVED` hoặc `REJECTED` (bắt buộc `rejectReason`); ghi `verifiedBy`, `approvedAt`; từ chối thì notify Customer & đưa đơn về `DOC_PROCESSING`; đủ 100% `APPROVED` → đơn sang `READY` + notify `CLEARANCE_DONE` |
@@ -148,8 +148,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `34/63` hạng mục (54%)
-- **Thành phần đã có trong code:** `13` Controllers (`58` endpoints), `15` Services, `13` Repositories
+- **Tiến độ checklist:** `36/63` hạng mục (57%)
+- **Thành phần đã có trong code:** `14` Controllers (`59` endpoints), `16` Services, `13` Repositories
 
 ### Endpoints đã triển khai
 
@@ -185,6 +185,7 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `HorseController` | `POST` | `/api/v1/horses` | `createHorse()` |
 | `HorseController` | `PUT` | `/api/v1/horses/{id}` | `updateHorse()` |
 | `HorseController` | `DELETE` | `/api/v1/horses/{id}` | `deleteHorse()` |
+| `LegalDocumentController` | `GET` | `/api/v1/orders/{id}/documents` | `getOrderDocuments()` |
 | `NotificationController` | `GET` | `/api/v1/notifications` | `getMyNotifications()` |
 | `NotificationController` | `GET` | `/api/v1/notifications/unread-count` | `getUnreadCount()` |
 | `NotificationController` | `PATCH` | `/api/v1/notifications/{id}/read` | `markAsRead()` |
