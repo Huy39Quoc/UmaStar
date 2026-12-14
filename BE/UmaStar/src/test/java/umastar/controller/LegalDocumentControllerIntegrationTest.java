@@ -2,12 +2,16 @@ package umastar.controller;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +40,11 @@ import umastar.repository.LegalDocumentRepository;
 import umastar.repository.TransportOrderRepository;
 import umastar.repository.UserRepository;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
@@ -46,6 +54,8 @@ import java.util.regex.Pattern;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -53,6 +63,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @Transactional
 class LegalDocumentControllerIntegrationTest {
+
+    @TempDir
+    static Path tempUploadDir;
+
+    @DynamicPropertySource
+    static void useIsolatedLocalStorage(DynamicPropertyRegistry registry) {
+        registry.add("app.storage.provider", () -> "local");
+        registry.add("app.upload.dir", () -> tempUploadDir.toString());
+    }
 
     private static final Pattern ACCESS_TOKEN_PATTERN = Pattern.compile("\"accessToken\":\"([^\"]+)\"");
 
@@ -121,6 +140,8 @@ class LegalDocumentControllerIntegrationTest {
         order.setRequestedDeparture(Instant.now().plus(5, ChronoUnit.DAYS));
         order.setHorseCount(2);
         order.setStatus(OrderStatus.DOC_PROCESSING);
+        order.setSpecialist(spec);
+        order.setRequestedArrival(Instant.now().plus(8, ChronoUnit.DAYS));
         for (Horse h : List.of(h1, h2)) {
             OrderHorse oh = new OrderHorse();
             oh.setOrder(order);
@@ -180,6 +201,83 @@ class LegalDocumentControllerIntegrationTest {
                     .andExpect(jsonPath("$.horses", hasSize(2)))
                     .andExpect(jsonPath("$.horses[0].missingDocTypes[0]").value("IMPORT_PERMIT"));
         }
+
+        // Manager cannot upload or submit; other customer sees 404 DOCUMENT_NOT_FOUND
+        MockMultipartFile validPdf = new MockMultipartFile(
+                "file", "permit.pdf", "application/pdf", "%PDF-1.4\nok".getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/api/v1/documents/{id}/upload", doc2.getId())
+                        .file(validPdf)
+                        .param("docNumber", "IMP-2026-01")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(multipart("/api/v1/documents/{id}/upload", doc2.getId())
+                        .file(validPdf)
+                        .param("docNumber", "IMP-2026-01")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust2Token))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.DOCUMENT_NOT_FOUND.getCode()));
+
+        // Validation: expiryDate before arrivalDate rejected with 400 DOCUMENT_INVALID_DATES
+        LocalDate tomorrowUtc = LocalDate.now(ZoneOffset.UTC).plusDays(1);
+        mockMvc.perform(multipart("/api/v1/documents/{id}/upload", doc2.getId())
+                        .file(validPdf)
+                        .param("docNumber", "IMP-2026-01")
+                        .param("expiryDate", tomorrowUtc.toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust1Token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.DOCUMENT_INVALID_DATES.getCode()));
+
+        // Customer uploads valid MISSING document -> SUBMITTED + notifies Specialist
+        LocalDate validIssue = LocalDate.now(ZoneOffset.UTC);
+        LocalDate validExpiry = LocalDate.now(ZoneOffset.UTC).plusDays(30);
+        mockMvc.perform(multipart("/api/v1/documents/{id}/upload", doc2.getId())
+                        .file(validPdf)
+                        .param("docNumber", "IMP-2026-01")
+                        .param("issueDate", validIssue.toString())
+                        .param("expiryDate", validExpiry.toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approvalStatus").value("SUBMITTED"))
+                .andExpect(jsonPath("$.docNumber").value("IMP-2026-01"))
+                .andExpect(jsonPath("$.uploadedByName").value("CLB Hồ Sơ Một"))
+                .andExpect(jsonPath("$.submittedAt").isNotEmpty());
+
+        mockMvc.perform(get("/api/v1/notifications/unread-count")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1));
+
+        // Customer cannot submit to agency; Specialist submits SUBMITTED -> UNDER_REVIEW
+        mockMvc.perform(patch("/api/v1/documents/{id}/submit", doc2.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "agency": "CUSTOMS", "agencyRefNo": "HQ-999" }
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/v1/documents/{id}/submit", doc2.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "agency": "QUARANTINE_UNIT", "agencyRefNo": "KD-2026-888" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approvalStatus").value("UNDER_REVIEW"))
+                .andExpect(jsonPath("$.agency").value("QUARANTINE_UNIT"))
+                .andExpect(jsonPath("$.agencyRefNo").value("KD-2026-888"));
+
+        // Specialist cannot re-submit an UNDER_REVIEW document -> 409
+        mockMvc.perform(patch("/api/v1/documents/{id}/submit", doc2.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "agency": "CUSTOMS", "agencyRefNo": "HQ-1000" }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(ErrorCode.DOCUMENT_INVALID_STATUS_TRANSITION.getCode()));
     }
 
     private Customer saveCustomer(String email, String orgName) {

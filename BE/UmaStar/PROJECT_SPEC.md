@@ -106,6 +106,7 @@
 | `umastar.dto.request` | `record` | [`RegisterRequest`](src/main/java/umastar/dto/request/RegisterRequest.java) | Yêu cầu đăng ký tài khoản khách hàng (CLB hoặc cá nhân chủ ngựa). Dữ liệu được chuẩn hóa ngay khi tạo đối tượng: cắt khoảng trắng hai đầu, email viết thường, số điện thoại rỗng thành {@code null}. Riêng mật khẩu giữ nguyên, không bao giờ bị cắt hay ghi ra log. |
 | `umastar.dto.request` | `record` | [`RejectOrderRequest`](src/main/java/umastar/dto/request/RejectOrderRequest.java) | Yêu cầu từ chối đơn ({@code POST /api/v1/orders/{id}/reject}); lý do là bắt buộc để khách hàng biết vì sao. |
 | `umastar.dto.request` | `record` | [`ResetPasswordRequest`](src/main/java/umastar/dto/request/ResetPasswordRequest.java) | Yêu cầu đặt lại mật khẩu bằng token nhận từ email quên mật khẩu. Token được cắt khoảng trắng hai đầu; mật khẩu mới giữ nguyên và bị che khi ghi log. |
+| `umastar.dto.request` | `record` | [`SubmitDocumentRequest`](src/main/java/umastar/dto/request/SubmitDocumentRequest.java) | Yêu cầu nộp giấy tờ lên cơ quan chức năng ({@code PATCH /api/v1/documents/{id}/submit}): bắt buộc cơ quan và mã hồ sơ do cơ quan cấp. |
 | `umastar.dto.request` | `record` | [`UpdateCityRequest`](src/main/java/umastar/dto/request/UpdateCityRequest.java) | Yêu cầu cập nhật toàn bộ thông tin thành phố ({@code PUT /api/v1/admin/cities/{id}}). Không đổi được quốc gia của thành phố. {@code active} bắt buộc: gửi {@code true} để kích hoạt lại thành phố đã bị vô hiệu hóa (xóa mềm). |
 | `umastar.dto.request` | `record` | [`UpdateCountryRequest`](src/main/java/umastar/dto/request/UpdateCountryRequest.java) | Yêu cầu cập nhật toàn bộ thông tin quốc gia ({@code PUT /api/v1/admin/countries/{id}}). {@code active} bắt buộc: gửi {@code true} để kích hoạt lại một quốc gia đã bị vô hiệu hóa (xóa mềm). |
 | `umastar.dto.request` | `record` | [`UpdateCustomerProfileRequest`](src/main/java/umastar/dto/request/UpdateCustomerProfileRequest.java) | Yêu cầu cập nhật hồ sơ khách hàng ({@code PUT /api/v1/customers/profile}). Thay thế toàn bộ các trường hồ sơ: {@code taxCode}, {@code address} và {@code countryId} để trống nghĩa là xóa giá trị cũ. Họ tên và số điện thoại cá nhân sửa ở {@code PUT /api/v1/profile}; loại khách hàng chọn lúc đăng ký nên không đổi ở đây. Mã số thuế được cắt khoảng trắng và viết hoa; chấp nhận chữ, số, dấu cách, {@code . - /} (4–50 ký tự) vì khách có thể ở nước ngoài. |
@@ -114,6 +115,7 @@
 | `umastar.dto.request` | `record` | [`UpdateRegulationRequest`](src/main/java/umastar/dto/request/UpdateRegulationRequest.java) | Yêu cầu cập nhật toàn bộ quy định ({@code PUT /api/v1/regulations/{id}}); cùng quy tắc với tạo mới. {@code active} bắt buộc: gửi {@code true} để kích hoạt lại quy định đã bị vô hiệu hóa (xóa mềm). |
 | `umastar.dto.request` | `record` | [`UpdateUserStatusRequest`](src/main/java/umastar/dto/request/UpdateUserStatusRequest.java) | Yêu cầu cập nhật trạng thái tài khoản nhân viên ({@code PATCH /api/v1/users/{id}/status}). |
 | `umastar.dto.request` | `record` | [`UpdateVehicleRequest`](src/main/java/umastar/dto/request/UpdateVehicleRequest.java) | Yêu cầu cập nhật toàn bộ thông tin phương tiện ({@code PUT /api/v1/vehicles/{id}}). {@code status} chỉ được đổi qua lại giữa {@code AVAILABLE} và {@code MAINTENANCE}; {@code IN_USE} do hệ thống tự cập nhật theo chuyến nên không được đặt thủ công (kiểm tra ở tầng service). |
+| `umastar.dto.request` | `record` | [`UploadDocumentRequest`](src/main/java/umastar/dto/request/UploadDocumentRequest.java) | Các trường văn bản gửi kèm file khi tải giấy tờ lên ({@code POST /api/v1/documents/{id}/upload}, multipart/form-data; file ở phần {@code file}). Ngày theo định dạng {@code yyyy-MM-dd}. Các quy tắc cần ngữ cảnh (ngày cấp không ở tương lai, hết hạn sau ngày cấp và còn hạn tới ngày đến dự kiến, giấy tờ {@code OTHER} phải có mô tả) do service kiểm tra. |
 | `umastar.dto.response` | `record` | [`AuthResponse`](src/main/java/umastar/dto/response/AuthResponse.java) | Bộ token trả về sau khi đăng nhập (và sau này khi làm mới token). {@code expiresIn} là thời gian sống của accessToken tính bằng giây. refreshToken chỉ xuất hiện ĐÚNG MỘT LẦN ở đây: DB chỉ lưu hash nên hệ thống không thể cấp lại bản gốc. |
 | `umastar.dto.response` | `record` | [`CityDetailResponse`](src/main/java/umastar/dto/response/CityDetailResponse.java) | Thông tin đầy đủ của thành phố dành cho màn hình quản trị (gồm quốc gia và trạng thái hoạt động). |
 | `umastar.dto.response` | `record` | [`CityResponse`](src/main/java/umastar/dto/response/CityResponse.java) | Thông tin thành phố trả về cho FE khi chọn điểm đi/đến. {@code timezone} là múi giờ IANA (VD: Asia/Ho_Chi_Minh) để hiển thị giờ địa phương. |
@@ -305,6 +307,8 @@
 | `HorseController` | `PUT` | `/api/v1/horses/{id}` | `updateHorse()` | [CUSTOMER] Cập nhật ngựa |
 | `HorseController` | `DELETE` | `/api/v1/horses/{id}` | `deleteHorse()` | [CUSTOMER] Xóa ngựa |
 | `LegalDocumentController` | `GET` | `/api/v1/orders/{id}/documents` | `getOrderDocuments()` | [CUSTOMER, TRANSPORT_SPECIALIST, LOGISTICS_MANAGER] Checklist giấy tờ của đơn |
+| `LegalDocumentController` | `POST` | `/api/v1/documents/{id}/upload` | `uploadDocument()` | [CUSTOMER, TRANSPORT_SPECIALIST] Tải giấy tờ lên |
+| `LegalDocumentController` | `PATCH` | `/api/v1/documents/{id}/submit` | `submitToAgency()` | [TRANSPORT_SPECIALIST] Nộp giấy tờ lên cơ quan chức năng |
 | `NotificationController` | `GET` | `/api/v1/notifications` | `getMyNotifications()` | Danh sách thông báo của tôi |
 | `NotificationController` | `GET` | `/api/v1/notifications/unread-count` | `getUnreadCount()` | Đếm thông báo chưa đọc |
 | `NotificationController` | `PATCH` | `/api/v1/notifications/{id}/read` | `markAsRead()` | Đánh dấu một thông báo đã đọc |
@@ -375,6 +379,8 @@
   - `deleteHorse(UUID userId, UUID horseId)` -> `void`
 - **`LegalDocumentServiceImpl`** (`src/main/java/umastar/service/impl/LegalDocumentServiceImpl.java`)
   - `getOrderDocuments(UUID userId, Role role, UUID orderId)` -> `OrderDocumentChecklistResponse`
+  - `submitToAgency(UUID documentId, SubmitDocumentRequest request)` -> `LegalDocumentResponse`
+  - `afterCommit()` -> `void`
 - **`LocalFileStorageServiceImpl`** (`src/main/java/umastar/service/impl/LocalFileStorageServiceImpl.java`): Triển khai {@link FileStorageService} lưu file lên ổ đĩa local (kích hoạt khi {@code app.storage.provider=local} hoặc chưa cấu hình): {@code {UPLOAD_DIR}/{loai}/{nam}/{thang}/{uuid}.{duoi}}. Tên file gốc KHÔNG bao giờ được dùng để đặt tên trên đĩa, nên không thể ghi đè file khác hay thoát khỏi thư mục upload.
   - `store(MultipartFile file, FileCategory category)` -> `StoredFile`
   - `load(String path)` -> `Resource`

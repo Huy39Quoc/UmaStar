@@ -108,7 +108,11 @@ public enum ErrorCode {
     ORDER_NOT_ASSIGNABLE(1309, "Chỉ phân công được đơn đã duyệt và chưa kết thúc", HttpStatus.CONFLICT),
 
     // ========================= LEGAL_DOCUMENT (1400 - 1499) =========================
-    DOCUMENT_INVALID_STATUS_TRANSITION(1400, "Không thể chuyển giấy tờ sang trạng thái này", HttpStatus.CONFLICT);
+    DOCUMENT_INVALID_STATUS_TRANSITION(1400, "Không thể chuyển giấy tờ sang trạng thái này", HttpStatus.CONFLICT),
+    DOCUMENT_NOT_FOUND(1401, "Không tìm thấy giấy tờ hoặc giấy tờ không thuộc về bạn", HttpStatus.NOT_FOUND),
+    DOCUMENT_ORDER_NOT_PROCESSING(1402, "Chỉ tải giấy tờ lên khi đơn đang xử lý giấy tờ", HttpStatus.CONFLICT),
+    DOCUMENT_INVALID_DATES(1403, "Ngày cấp hoặc ngày hết hạn của giấy tờ không hợp lệ", HttpStatus.BAD_REQUEST),
+    DOCUMENT_OTHER_DESCRIPTION_REQUIRED(1404, "Giấy tờ loại OTHER cần mô tả loại giấy tờ", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;
