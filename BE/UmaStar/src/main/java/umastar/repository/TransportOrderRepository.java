@@ -6,6 +6,10 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
 import umastar.entity.TransportOrder;
 
 import java.util.Optional;
@@ -28,4 +32,12 @@ public interface TransportOrderRepository extends JpaRepository<TransportOrder, 
     @EntityGraph(attributePaths = {"customer", "originCountry", "originCity", "destCountry", "destCity",
             "specialist", "coordinator", "orderHorses", "orderHorses.horse"})
     Optional<TransportOrder> findWithDetailsById(UUID id);
+
+    /**
+     * Khóa dòng đơn (SELECT ... FOR UPDATE) cho tới hết giao dịch. Dùng khi duyệt giấy tờ để hai Specialist duyệt hai giấy tờ cuối
+     * cùng cùng lúc không cùng thấy "vẫn còn giấy tờ chưa duyệt" và để đơn kẹt ở DOC_PROCESSING.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from TransportOrder o where o.id = :id")
+    Optional<TransportOrder> lockById(@Param("id") UUID id);
 }

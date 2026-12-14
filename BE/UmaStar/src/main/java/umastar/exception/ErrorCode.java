@@ -8,8 +8,8 @@ import org.springframework.http.HttpStatus;
  * QUY UOC DAI MA (moi nhom 100 so, khong de trung):
  *   100 AUTH | 200 TOKEN | 300 USER | 400 PASSWORD | 500 FILE | 600 SYSTEM
  *   700 MASTER DATA (Country, City) | 800 VEHICLE | 900 REGULATION
- *   1000 CUSTOMER | 1100 HORSE | 1200 NOTIFICATION | 1300 ORDER
- *   (du kien) 1400 LEGAL_DOCUMENT | 1500 TRIP | 1600 TRIP_STOP, ASSIGNMENT
+ *   1000 CUSTOMER | 1100 HORSE | 1200 NOTIFICATION | 1300 ORDER | 1400 LEGAL_DOCUMENT
+ *   (du kien) 1500 TRIP | 1600 TRIP_STOP, ASSIGNMENT
  *             1700 INCIDENT, ROUTE_CHANGE | 1800 HANDOVER | 1900 REPORT
  *
  * Them loi moi: chon so tiep theo trong dung nhom. ErrorCodeTest se bao loi neu bi trung so.
@@ -105,7 +105,17 @@ public enum ErrorCode {
     ORDER_NOT_EDITABLE(1306, "Đơn vận chuyển chỉ được sửa khi đang chờ duyệt", HttpStatus.CONFLICT),
     ORDER_CANCEL_NOT_ALLOWED(1307, "Bạn không thể hủy đơn ở trạng thái này, vui lòng liên hệ Logistics Manager", HttpStatus.FORBIDDEN),
     ORDER_INVALID_ASSIGNEE(1308, "Người được phân công không hợp lệ", HttpStatus.BAD_REQUEST),
-    ORDER_NOT_ASSIGNABLE(1309, "Chỉ phân công được đơn đã duyệt và chưa kết thúc", HttpStatus.CONFLICT);
+    ORDER_NOT_ASSIGNABLE(1309, "Chỉ phân công được đơn đã duyệt và chưa kết thúc", HttpStatus.CONFLICT),
+
+    // ========================= LEGAL_DOCUMENT (1400 - 1499) =========================
+    DOCUMENT_INVALID_STATUS_TRANSITION(1400, "Không thể chuyển giấy tờ sang trạng thái này", HttpStatus.CONFLICT),
+    DOCUMENT_NOT_FOUND(1401, "Không tìm thấy giấy tờ hoặc giấy tờ không thuộc về bạn", HttpStatus.NOT_FOUND),
+    DOCUMENT_ORDER_NOT_PROCESSING(1402, "Chỉ tải giấy tờ lên khi đơn đang xử lý giấy tờ", HttpStatus.CONFLICT),
+    DOCUMENT_INVALID_DATES(1403, "Ngày cấp hoặc ngày hết hạn của giấy tờ không hợp lệ", HttpStatus.BAD_REQUEST),
+    DOCUMENT_OTHER_DESCRIPTION_REQUIRED(1404, "Giấy tờ loại OTHER cần mô tả loại giấy tờ", HttpStatus.BAD_REQUEST),
+    DOCUMENT_REJECT_REASON_REQUIRED(1405, "Vui lòng nhập lý do từ chối giấy tờ", HttpStatus.BAD_REQUEST),
+    DOCUMENT_NOTHING_TO_REMIND(1406, "Đơn không còn giấy tờ nào cần khách hàng bổ sung", HttpStatus.CONFLICT),
+    DOCUMENT_REMINDER_TOO_SOON(1407, "Đơn này đã được nhắc bổ sung giấy tờ trong vòng 24 giờ qua", HttpStatus.TOO_MANY_REQUESTS);
 
     private final int code;
     private final String message;

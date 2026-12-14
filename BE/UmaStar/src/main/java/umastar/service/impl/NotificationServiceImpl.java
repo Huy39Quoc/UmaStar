@@ -80,6 +80,12 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean existsSince(UUID orderId, NotificationType type, String titlePrefix, Instant since) {
+        return notificationRepository.existsByOrderIdAndTypeAndTitleStartingWithAndCreatedAtAfter(orderId, type, titlePrefix, since);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public PageResponse<NotificationResponse> getMyNotifications(UUID userId, boolean unreadOnly,
                                                                  Integer page, Integer size) {
         Pageable pageable = PageableFactory.of(page, size, null, Set.of(),

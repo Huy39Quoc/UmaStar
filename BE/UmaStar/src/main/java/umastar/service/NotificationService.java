@@ -5,6 +5,7 @@ import umastar.dto.response.NotificationResponse;
 import umastar.dto.response.PageResponse;
 import umastar.enums.NotificationType;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.UUID;
 
@@ -41,4 +42,10 @@ public interface NotificationService {
 
     /** Đánh dấu đã đọc toàn bộ thông báo chưa đọc của người dùng. */
     MarkAllReadResponse markAllAsRead(UUID userId);
+
+    /**
+     * Đơn {@code orderId} đã có thông báo loại {@code type} với tiêu đề bắt đầu bằng {@code titlePrefix} từ thời điểm {@code since}
+     * trở lại đây chưa. Dùng để giới hạn tần suất các thông báo nhắc nhở.
+     */
+    boolean existsSince(UUID orderId, NotificationType type, String titlePrefix, Instant since);
 }
