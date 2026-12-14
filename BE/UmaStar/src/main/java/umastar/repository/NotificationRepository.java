@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import umastar.entity.Notification;
+import umastar.enums.NotificationType;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -28,4 +29,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     @Query("update Notification n set n.read = true, n.readAt = :now, n.updatedAt = :now "
             + "where n.user.id = :userId and n.read = false")
     int markAllRead(@Param("userId") UUID userId, @Param("now") Instant now);
+
+    /** Đơn đã có thông báo loại {@code type} với tiêu đề bắt đầu bằng {@code titlePrefix} được tạo sau thời điểm {@code since} chưa. */
+    boolean existsByOrderIdAndTypeAndTitleStartingWithAndCreatedAtAfter(UUID orderId, NotificationType type,
+                                                                        String titlePrefix, Instant since);
 }

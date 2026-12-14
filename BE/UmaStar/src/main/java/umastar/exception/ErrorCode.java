@@ -112,7 +112,10 @@ public enum ErrorCode {
     DOCUMENT_NOT_FOUND(1401, "Không tìm thấy giấy tờ hoặc giấy tờ không thuộc về bạn", HttpStatus.NOT_FOUND),
     DOCUMENT_ORDER_NOT_PROCESSING(1402, "Chỉ tải giấy tờ lên khi đơn đang xử lý giấy tờ", HttpStatus.CONFLICT),
     DOCUMENT_INVALID_DATES(1403, "Ngày cấp hoặc ngày hết hạn của giấy tờ không hợp lệ", HttpStatus.BAD_REQUEST),
-    DOCUMENT_OTHER_DESCRIPTION_REQUIRED(1404, "Giấy tờ loại OTHER cần mô tả loại giấy tờ", HttpStatus.BAD_REQUEST);
+    DOCUMENT_OTHER_DESCRIPTION_REQUIRED(1404, "Giấy tờ loại OTHER cần mô tả loại giấy tờ", HttpStatus.BAD_REQUEST),
+    DOCUMENT_REJECT_REASON_REQUIRED(1405, "Vui lòng nhập lý do từ chối giấy tờ", HttpStatus.BAD_REQUEST),
+    DOCUMENT_NOTHING_TO_REMIND(1406, "Đơn không còn giấy tờ nào cần khách hàng bổ sung", HttpStatus.CONFLICT),
+    DOCUMENT_REMINDER_TOO_SOON(1407, "Đơn này đã được nhắc bổ sung giấy tờ trong vòng 24 giờ qua", HttpStatus.TOO_MANY_REQUESTS);
 
     private final int code;
     private final String message;

@@ -30,19 +30,19 @@
 - Quản lý danh sách phương tiện chuyên dụng (xe tải chở ngựa, khoang máy bay, thùng vận chuyển - Stalls).
 - Tiếp nhận đơn được Manager giao, tạo chuyến vận chuyển (`Trip`), chọn phương tiện và xây dựng lộ trình gồm các điểm dừng nghỉ, trạm kiểm dịch và trạm tiếp nhiên liệu (`TripStop`).
 - Phân công Tài xế (`DRIVER`) và Nhân viên đi kèm (`ESCORT`) thực hiện từng chuyến đi (`TripAssignment`) và xác nhận kế hoạch chuyến.
-- Cập nhật thủ công hoặc theo dõi trạng thái tiến độ chuyến đi theo từng chặng (Khởi hành, Đến điểm dừng, Đã thông quan, Đã giao).
+- Cập nhật thủ công hoặc theo dõi trạng thái tiến độ và vị trí GPS của chuyến đi theo từng chặng (Khởi hành, Đến điểm dừng, Đã thông quan, Đã giao); tiếp nhận cảnh báo tự động khi lệch tuyến, dừng bất thường, mất tín hiệu GPS hoặc trễ lịch.
 - Điều chỉnh lịch trình, xử lý sự cố và gửi đề xuất đổi lộ trình/chi phí phát sinh lên Manager duyệt khi có tình huống khẩn cấp.
 
 ### 4. Vehicle Driver / Escort (Tài xế / Nhân viên đi kèm)
 - Xem lịch trình chuyến đi, danh sách ngựa phụ trách và danh sách điểm dừng nghỉ được phân công.
 - Báo cáo trạng thái chuyến đi thủ công tại mỗi điểm mốc (Đã xuất phát, Đã tới điểm dừng, Đã hoàn thành thông quan).
 - Ghi nhận nhật ký trạng thái của ngựa trong suốt chuyến đi (Sức khỏe ổn định, Bỏ ăn, Căng thẳng, Khí hậu thay đổi) bằng văn bản và hình ảnh.
-- Gửi báo cáo sự cố khẩn cấp (Hỏng xe, Kẹt xe kéo dài, Sự cố y tế của ngựa) về trung tâm điều hành.
+- Gửi báo cáo sự cố khẩn cấp (Hỏng xe, Kẹt xe kéo dài, Sự cố y tế của ngựa) về trung tâm điều hành và phát tọa độ GPS định kỳ trong quá trình di chuyển.
 
 ### 5. Customer (Khách hàng - CLB / Chủ ngựa)
 - Tạo yêu cầu đặt dịch vụ vận chuyển ngựa đua (Địa điểm đi/đến, Thời gian, Số lượng ngựa, Yêu cầu đặc biệt) kèm ảnh minh chứng tình trạng khỏe mạnh của **từng con ngựa** trước khi vận chuyển (lưu qua Cloudinary).
 - Tải lên các giấy tờ lý lịch và hồ sơ y tế của ngựa theo yêu cầu của đơn vị vận chuyển.
-- Theo dõi tiến độ vị trí chuyến đi và trạng thái cập nhật theo từng chặng thời gian thực.
+- Theo dõi tiến độ vị trí GPS (lịch sử di chuyển trên bản đồ) và trạng thái cập nhật theo từng chặng thời gian thực; nhận cảnh báo khi có sự cố nghiêm trọng hoặc trễ giờ bàn giao.
 - Nhận thông báo khi ngựa hoàn tất thông quan hoặc đã tới địa điểm bàn giao an toàn.
 
 ---
@@ -106,6 +106,7 @@
 | `umastar.dto.request` | `record` | [`RegisterRequest`](src/main/java/umastar/dto/request/RegisterRequest.java) | Yêu cầu đăng ký tài khoản khách hàng (CLB hoặc cá nhân chủ ngựa). Dữ liệu được chuẩn hóa ngay khi tạo đối tượng: cắt khoảng trắng hai đầu, email viết thường, số điện thoại rỗng thành {@code null}. Riêng mật khẩu giữ nguyên, không bao giờ bị cắt hay ghi ra log. |
 | `umastar.dto.request` | `record` | [`RejectOrderRequest`](src/main/java/umastar/dto/request/RejectOrderRequest.java) | Yêu cầu từ chối đơn ({@code POST /api/v1/orders/{id}/reject}); lý do là bắt buộc để khách hàng biết vì sao. |
 | `umastar.dto.request` | `record` | [`ResetPasswordRequest`](src/main/java/umastar/dto/request/ResetPasswordRequest.java) | Yêu cầu đặt lại mật khẩu bằng token nhận từ email quên mật khẩu. Token được cắt khoảng trắng hai đầu; mật khẩu mới giữ nguyên và bị che khi ghi log. |
+| `umastar.dto.request` | `record` | [`ReviewDocumentRequest`](src/main/java/umastar/dto/request/ReviewDocumentRequest.java) | Yêu cầu cập nhật kết quả duyệt giấy tờ ({@code PATCH /api/v1/documents/{id}/review}). {@code rejectReason} bắt buộc khi {@code decision = REJECTED} (kiểm tra ở service) và bị bỏ qua khi duyệt. |
 | `umastar.dto.request` | `record` | [`SubmitDocumentRequest`](src/main/java/umastar/dto/request/SubmitDocumentRequest.java) | Yêu cầu nộp giấy tờ lên cơ quan chức năng ({@code PATCH /api/v1/documents/{id}/submit}): bắt buộc cơ quan và mã hồ sơ do cơ quan cấp. |
 | `umastar.dto.request` | `record` | [`UpdateCityRequest`](src/main/java/umastar/dto/request/UpdateCityRequest.java) | Yêu cầu cập nhật toàn bộ thông tin thành phố ({@code PUT /api/v1/admin/cities/{id}}). Không đổi được quốc gia của thành phố. {@code active} bắt buộc: gửi {@code true} để kích hoạt lại thành phố đã bị vô hiệu hóa (xóa mềm). |
 | `umastar.dto.request` | `record` | [`UpdateCountryRequest`](src/main/java/umastar/dto/request/UpdateCountryRequest.java) | Yêu cầu cập nhật toàn bộ thông tin quốc gia ({@code PUT /api/v1/admin/countries/{id}}). {@code active} bắt buộc: gửi {@code true} để kích hoạt lại một quốc gia đã bị vô hiệu hóa (xóa mềm). |
@@ -122,6 +123,8 @@
 | `umastar.dto.response` | `record` | [`CountryDetailResponse`](src/main/java/umastar/dto/response/CountryDetailResponse.java) | Thông tin đầy đủ của quốc gia dành cho màn hình quản trị (gồm cờ nội bộ và trạng thái hoạt động). |
 | `umastar.dto.response` | `record` | [`CountryResponse`](src/main/java/umastar/dto/response/CountryResponse.java) | Thông tin quốc gia trả về cho FE khi chọn điểm đi/đến (không chứa danh sách thành phố hay cờ nội bộ). |
 | `umastar.dto.response` | `record` | [`CustomerResponse`](src/main/java/umastar/dto/response/CustomerResponse.java) | Hồ sơ khách hàng trả ra cho API: gộp thông tin tài khoản ({@code fullName}, {@code email}, {@code phone}) với thông tin tổ chức. {@code country} là {@code null} khi khách chưa chọn quốc gia. |
+| `umastar.dto.response` | `record` | [`DocumentReminderResponse`](src/main/java/umastar/dto/response/DocumentReminderResponse.java) | Kết quả nhắc khách bổ sung giấy tờ: số giấy tờ chưa nộp ({@code missingCount}) và bị từ chối chờ nộp lại ({@code rejectedCount}) đã được nhắc. |
+| `umastar.dto.response` | `record` | [`DocumentReviewResponse`](src/main/java/umastar/dto/response/DocumentReviewResponse.java) | Kết quả duyệt một giấy tờ, kèm trạng thái hiện tại của đơn để giao diện biết đơn đã tự chuyển sang READY (đủ 100% giấy tờ được duyệt) hay vẫn đang DOC_PROCESSING. |
 | `umastar.dto.response` | `record` | [`ErrorResponse`](src/main/java/umastar/dto/response/ErrorResponse.java) | - |
 | `umastar.dto.response` | `record` | [`FileUploadResponse`](src/main/java/umastar/dto/response/FileUploadResponse.java) | Kết quả tải tệp / ảnh lên thành công. {@code url} là URL Cloudinary ({@code https://res.cloudinary.com/...}) hoặc đường dẫn lưu nội bộ để gắn vào đơn/hồ sơ/nhật ký. |
 | `umastar.dto.response` | `record` | [`HorseDocumentsResponse`](src/main/java/umastar/dto/response/HorseDocumentsResponse.java) | Checklist giấy tờ của một con ngựa trong đơn. {@code missingDocTypes} là các loại giấy tờ còn {@code MISSING} (chưa nộp lần nào); giấy tờ bị từ chối vẫn nằm trong {@code documents} với {@code approvalStatus = REJECTED} và {@code rejectReason}. {@code complete} là {@code true} khi mọi giấy tờ đã được duyệt (hoặc ngựa không cần giấy tờ nào). |
@@ -177,6 +180,7 @@
 | `umastar.enums` | `enum` | [`NotificationType`](src/main/java/umastar/enums/NotificationType.java) | - |
 | `umastar.enums` | `enum` | [`OrderStatus`](src/main/java/umastar/enums/OrderStatus.java) | - |
 | `umastar.enums` | `enum` | [`RequirementType`](src/main/java/umastar/enums/RequirementType.java) | - |
+| `umastar.enums` | `enum` | [`ReviewDecision`](src/main/java/umastar/enums/ReviewDecision.java) | Kết quả Specialist đưa ra khi xem xét một giấy tờ đã nộp cơ quan chức năng (tương ứng APPROVED / REJECTED của {@link ApprovalStatus}). |
 | `umastar.enums` | `enum` | [`Role`](src/main/java/umastar/enums/Role.java) | - |
 | `umastar.enums` | `enum` | [`Severity`](src/main/java/umastar/enums/Severity.java) | - |
 | `umastar.enums` | `enum` | [`StopStatus`](src/main/java/umastar/enums/StopStatus.java) | - |
@@ -309,6 +313,8 @@
 | `LegalDocumentController` | `GET` | `/api/v1/orders/{id}/documents` | `getOrderDocuments()` | [CUSTOMER, TRANSPORT_SPECIALIST, LOGISTICS_MANAGER] Checklist giấy tờ của đơn |
 | `LegalDocumentController` | `POST` | `/api/v1/documents/{id}/upload` | `uploadDocument()` | [CUSTOMER, TRANSPORT_SPECIALIST] Tải giấy tờ lên |
 | `LegalDocumentController` | `PATCH` | `/api/v1/documents/{id}/submit` | `submitToAgency()` | [TRANSPORT_SPECIALIST] Nộp giấy tờ lên cơ quan chức năng |
+| `LegalDocumentController` | `PATCH` | `/api/v1/documents/{id}/review` | `reviewDocument()` | [TRANSPORT_SPECIALIST] Cập nhật kết quả duyệt giấy tờ |
+| `LegalDocumentController` | `POST` | `/api/v1/orders/{id}/documents/remind` | `remindMissingDocuments()` | [TRANSPORT_SPECIALIST] Nhắc khách bổ sung giấy tờ |
 | `NotificationController` | `GET` | `/api/v1/notifications` | `getMyNotifications()` | Danh sách thông báo của tôi |
 | `NotificationController` | `GET` | `/api/v1/notifications/unread-count` | `getUnreadCount()` | Đếm thông báo chưa đọc |
 | `NotificationController` | `PATCH` | `/api/v1/notifications/{id}/read` | `markAsRead()` | Đánh dấu một thông báo đã đọc |
@@ -380,6 +386,8 @@
 - **`LegalDocumentServiceImpl`** (`src/main/java/umastar/service/impl/LegalDocumentServiceImpl.java`)
   - `getOrderDocuments(UUID userId, Role role, UUID orderId)` -> `OrderDocumentChecklistResponse`
   - `submitToAgency(UUID documentId, SubmitDocumentRequest request)` -> `LegalDocumentResponse`
+  - `reviewDocument(UUID specialistId, UUID documentId, ReviewDocumentRequest request)` -> `DocumentReviewResponse`: Khóa đơn trước khi kiểm tra "đã đủ giấy tờ chưa" để duyệt đồng thời không bỏ sót việc đẩy đơn sang READY. Mọi kiểm tra (đơn, đồ thị trạng thái, lý do từ chối) chạy TRƯỚC khi ghi dữ liệu.
+  - `remindMissingDocuments(UUID orderId)` -> `DocumentReminderResponse`
   - `afterCommit()` -> `void`
 - **`LocalFileStorageServiceImpl`** (`src/main/java/umastar/service/impl/LocalFileStorageServiceImpl.java`): Triển khai {@link FileStorageService} lưu file lên ổ đĩa local (kích hoạt khi {@code app.storage.provider=local} hoặc chưa cấu hình): {@code {UPLOAD_DIR}/{loai}/{nam}/{thang}/{uuid}.{duoi}}. Tên file gốc KHÔNG bao giờ được dùng để đặt tên trên đĩa, nên không thể ghi đè file khác hay thoát khỏi thư mục upload.
   - `store(MultipartFile file, FileCategory category)` -> `StoredFile`
@@ -390,6 +398,7 @@
 - **`NotificationServiceImpl`** (`src/main/java/umastar/service/impl/NotificationServiceImpl.java`)
   - `notify(UUID userId, NotificationType type, String title, String message)` -> `void`
   - `notify(UUID userId, NotificationType type, String title, String message, UUID orderId, UUID tripId)` -> `void`
+  - `existsSince(UUID orderId, NotificationType type, String titlePrefix, Instant since)` -> `boolean`
   - `countMyUnread(UUID userId)` -> `long`
   - `markAsRead(UUID userId, UUID notificationId)` -> `NotificationResponse`
   - `markAllAsRead(UUID userId)` -> `MarkAllReadResponse`

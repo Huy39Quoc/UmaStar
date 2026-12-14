@@ -141,6 +141,7 @@ class LegalDocumentControllerIntegrationTest {
         order.setHorseCount(2);
         order.setStatus(OrderStatus.DOC_PROCESSING);
         order.setSpecialist(spec);
+        order.setCoordinator(coord);
         order.setRequestedArrival(Instant.now().plus(8, ChronoUnit.DAYS));
         for (Horse h : List.of(h1, h2)) {
             OrderHorse oh = new OrderHorse();
@@ -278,6 +279,106 @@ class LegalDocumentControllerIntegrationTest {
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(ErrorCode.DOCUMENT_INVALID_STATUS_TRANSITION.getCode()));
+
+        // Specialist reminds Customer while doc3 is REJECTED; repeat within 24h returns 429
+        mockMvc.perform(post("/api/v1/orders/{id}/documents/remind", order.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.missingCount").value(0))
+                .andExpect(jsonPath("$.rejectedCount").value(1));
+
+        mockMvc.perform(post("/api/v1/orders/{id}/documents/remind", order.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value(ErrorCode.DOCUMENT_REMINDER_TOO_SOON.getCode()));
+
+        // Customer cannot review; REJECTED requires rejectReason -> 400
+        mockMvc.perform(patch("/api/v1/documents/{id}/review", doc2.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "decision": "APPROVED" }
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/v1/documents/{id}/review", doc2.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "decision": "REJECTED", "rejectReason": "  " }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.DOCUMENT_REJECT_REASON_REQUIRED.getCode()));
+
+        // Reject doc2 -> REJECTED + order stays DOC_PROCESSING; re-upload clears old agency/agencyRefNo
+        mockMvc.perform(patch("/api/v1/documents/{id}/review", doc2.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "decision": "REJECTED", "rejectReason": "Thiếu bản công chứng" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.document.approvalStatus").value("REJECTED"))
+                .andExpect(jsonPath("$.orderStatus").value("DOC_PROCESSING"));
+
+        mockMvc.perform(multipart("/api/v1/documents/{id}/upload", doc2.getId())
+                        .file(validPdf)
+                        .param("docNumber", "IMP-2026-02")
+                        .param("issueDate", validIssue.toString())
+                        .param("expiryDate", validExpiry.toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cust1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approvalStatus").value("SUBMITTED"))
+                .andExpect(jsonPath("$.agency").isEmpty())
+                .andExpect(jsonPath("$.agencyRefNo").isEmpty());
+
+        mockMvc.perform(multipart("/api/v1/documents/{id}/upload", doc3.getId())
+                        .file(validPdf)
+                        .param("docNumber", "HC-2026-02")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approvalStatus").value("SUBMITTED"));
+
+        for (UUID docId : List.of(doc2.getId(), doc3.getId())) {
+            mockMvc.perform(patch("/api/v1/documents/{id}/submit", docId)
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    { "agency": "CUSTOMS", "agencyRefNo": "HQ-FINAL" }
+                                    """))
+                    .andExpect(status().isOk());
+        }
+
+        // Approve doc2 -> still DOC_PROCESSING; approve final doc3 -> READY + notifies Coordinator
+        mockMvc.perform(patch("/api/v1/documents/{id}/review", doc2.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "decision": "APPROVED" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.document.approvalStatus").value("APPROVED"))
+                .andExpect(jsonPath("$.orderStatus").value("DOC_PROCESSING"));
+
+        mockMvc.perform(patch("/api/v1/documents/{id}/review", doc3.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "decision": "APPROVED" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.document.approvalStatus").value("APPROVED"))
+                .andExpect(jsonPath("$.orderStatus").value("READY"));
+
+        mockMvc.perform(get("/api/v1/notifications/unread-count")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1));
+
+        mockMvc.perform(post("/api/v1/orders/{id}/documents/remind", order.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(ErrorCode.DOCUMENT_ORDER_NOT_PROCESSING.getCode()));
     }
 
     private Customer saveCustomer(String email, String orgName) {

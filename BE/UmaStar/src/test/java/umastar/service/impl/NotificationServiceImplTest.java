@@ -179,6 +179,12 @@ class NotificationServiceImplTest {
         when(notificationRepository.markAllRead(eq(userId), any(Instant.class))).thenReturn(4);
         MarkAllReadResponse allRes = service().markAllAsRead(userId);
         assertEquals(4, allRes.updatedCount());
+
+        UUID orderId = UUID.randomUUID();
+        Instant since = Instant.parse("2026-12-13T10:00:00Z");
+        when(notificationRepository.existsByOrderIdAndTypeAndTitleStartingWithAndCreatedAtAfter(
+                orderId, NotificationType.DOC_REQUIRED, "Nhắc", since)).thenReturn(true);
+        assertTrue(service().existsSince(orderId, NotificationType.DOC_REQUIRED, "Nhắc", since));
     }
 }
 

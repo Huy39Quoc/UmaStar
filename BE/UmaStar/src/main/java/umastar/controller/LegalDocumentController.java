@@ -15,8 +15,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import umastar.dto.request.ReviewDocumentRequest;
 import umastar.dto.request.SubmitDocumentRequest;
 import umastar.dto.request.UploadDocumentRequest;
+import umastar.dto.response.DocumentReminderResponse;
+import umastar.dto.response.DocumentReviewResponse;
 import umastar.dto.response.LegalDocumentResponse;
 import umastar.dto.response.OrderDocumentChecklistResponse;
 import umastar.security.SecurityUtils;
@@ -68,5 +71,26 @@ public class LegalDocumentController {
     @PatchMapping("/documents/{id}/submit")
     public LegalDocumentResponse submitToAgency(@PathVariable UUID id, @Valid @RequestBody SubmitDocumentRequest request) {
         return legalDocumentService.submitToAgency(id, request);
+    }
+
+    /** Cập nhật kết quả duyệt giấy tờ; đủ 100% giấy tờ được duyệt thì đơn tự chuyển sang READY. */
+    @Operation(summary = "[TRANSPORT_SPECIALIST] Cập nhật kết quả duyệt giấy tờ",
+            description = "Quyền truy cập: Chỉ TRANSPORT_SPECIALIST. decision = APPROVED hoặc REJECTED (REJECTED bắt buộc rejectReason). Chỉ giấy tờ UNDER_REVIEW "
+                    + "của đơn đang DOC_PROCESSING (khác trả 409). Duyệt giấy tờ cuối cùng thì đơn sang READY và khách hàng, Coordinator nhận thông báo "
+                    + "CLEARANCE_DONE; từ chối thì khách hàng nhận thông báo DOC_REQUIRED để tải lại. Response kèm trạng thái hiện tại của đơn.")
+    @PreAuthorize("hasRole('TRANSPORT_SPECIALIST')")
+    @PatchMapping("/documents/{id}/review")
+    public DocumentReviewResponse reviewDocument(@PathVariable UUID id, @Valid @RequestBody ReviewDocumentRequest request) {
+        return legalDocumentService.reviewDocument(SecurityUtils.getCurrentUserId(), id, request);
+    }
+
+    /** Nhắc khách hàng bổ sung các giấy tờ còn thiếu hoặc bị từ chối của đơn. */
+    @Operation(summary = "[TRANSPORT_SPECIALIST] Nhắc khách bổ sung giấy tờ",
+            description = "Quyền truy cập: Chỉ TRANSPORT_SPECIALIST. Chỉ khi đơn đang DOC_PROCESSING và còn giấy tờ MISSING/REJECTED (không còn trả 409). "
+                    + "Tối đa 1 lần mỗi 24 giờ cho mỗi đơn (quá sớm trả 429). Khách hàng nhận thông báo DOC_REQUIRED liệt kê giấy tờ cần bổ sung.")
+    @PreAuthorize("hasRole('TRANSPORT_SPECIALIST')")
+    @PostMapping("/orders/{id}/documents/remind")
+    public DocumentReminderResponse remindMissingDocuments(@PathVariable UUID id) {
+        return legalDocumentService.remindMissingDocuments(id);
     }
 }
