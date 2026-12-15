@@ -93,7 +93,7 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 ## P6 — Lập kế hoạch chuyến, Điểm dừng & Phân công (Flow 3)
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Tạo / Sửa / Hủy chuyến | `POST /api/v1/orders/{orderId}/trips`, `PUT /api/v1/trips/{id}`, `POST /api/v1/trips/{id}/cancel` | `FLEET_COORDINATOR` | Đơn ở `APPROVED`/`DOC_PROCESSING`/`READY` và phải được gán cho chính Coordinator đó; xe `AVAILABLE`, đủ `capacityHorses`, không trùng lịch; `plannedEnd > plannedStart`, `plannedStart` không ở quá khứ; ghi `plannedBy = currentCoordinator`; sửa/hủy chỉ khi `PLANNED` |
+| [x] | Tạo / Sửa / Hủy chuyến | `POST /api/v1/orders/{orderId}/trips`, `PUT /api/v1/trips/{id}`, `POST /api/v1/trips/{id}/cancel` | `FLEET_COORDINATOR` | Đơn ở `APPROVED`/`DOC_PROCESSING`/`READY` và phải được gán cho chính Coordinator đó; xe `AVAILABLE`, đủ `capacityHorses`, không trùng lịch; `plannedEnd > plannedStart`, `plannedStart` không ở quá khứ; ghi `plannedBy = currentCoordinator`; sửa/hủy chỉ khi `PLANNED` |
 | [ ] | Quản lý điểm dừng | `POST/PUT/DELETE /api/v1/trips/{id}/stops`, `PATCH /api/v1/trips/{id}/stops/reorder` | `FLEET_COORDINATOR` | `sequenceNo` liên tục từ 1; đầu `ORIGIN`, cuối `DESTINATION`; `plannedArrival` tăng dần trong khoảng chuyến; `OTHER` bắt buộc `customTypeName`; tọa độ hợp lệ; quốc tế có ≥ 1 `CUSTOMS`; chỉ sửa khi `PLANNED` |
 | [ ] | Phân công Tài xế / Escort | `POST /api/v1/trips/{id}/assignments`, `DELETE /api/v1/trips/{id}/assignments/{id}` | `FLEET_COORDINATOR` | User `ACTIVE`, role khớp `AssignmentRole` (`DRIVER` hoặc `ESCORT`); không trùng người/vai trên 1 chuyến; không trùng lịch chuyến khác; đường bộ ≥ 1 `DRIVER`, mọi chuyến ≥ 1 `ESCORT` |
 | [ ] | Xác nhận kế hoạch chuyến | `POST /api/v1/trips/{id}/confirm` | `FLEET_COORDINATOR` | Đủ điểm dừng + nhân sự tối thiểu (`DRIVER`/`ESCORT`); set `confirmed=true`, `confirmedAt`; notify người được phân công |
@@ -148,8 +148,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `40/63` hạng mục (63%)
-- **Thành phần đã có trong code:** `14` Controllers (`63` endpoints), `16` Services, `13` Repositories
+- **Tiến độ checklist:** `41/63` hạng mục (65%)
+- **Thành phần đã có trong code:** `15` Controllers (`66` endpoints), `17` Services, `13` Repositories
 
 ### Endpoints đã triển khai
 
@@ -209,6 +209,9 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `RegulationController` | `POST` | `/api/v1/regulations` | `createRegulation()` |
 | `RegulationController` | `PUT` | `/api/v1/regulations/{id}` | `updateRegulation()` |
 | `RegulationController` | `DELETE` | `/api/v1/regulations/{id}` | `deactivateRegulation()` |
+| `TripController` | `POST` | `/api/v1/orders/{orderId}/trips` | `createTrip()` |
+| `TripController` | `PUT` | `/api/v1/trips/{id}` | `updateTrip()` |
+| `TripController` | `POST` | `/api/v1/trips/{id}/cancel` | `cancelTrip()` |
 | `UserController` | `POST` | `/api/v1/users` | `createUser()` |
 | `UserController` | `GET` | `/api/v1/users` | `listUsers()` |
 | `UserController` | `GET` | `/api/v1/users/{id}` | `getUser()` |
