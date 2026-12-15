@@ -98,13 +98,11 @@ public class TripServiceImpl implements TripService {
         requirePlannedTrip(trip);
         requirePlannableOrder(trip.getOrder());
         validateSchedule(request);
+        requireStopsWithinSchedule(trip, request);
         Vehicle vehicle = requireUsableVehicle(request, trip.getOrder(), tripId);
 
         tripMapper.applySchedule(trip, request, vehicle);
-        if (trip.isConfirmed()) {
-            trip.setConfirmed(false);
-            trip.setConfirmedAt(null);
-        }
+        clearConfirmation(trip);
         return tripMapper.toTripResponse(tripRepository.saveAndFlush(trip));
     }
 
@@ -133,7 +131,7 @@ public class TripServiceImpl implements TripService {
     }
 
     /** Chỉ Coordinator được gán cho đơn mới lập kế hoạch chuyến cho đơn đó. */
-    private static void requireAssignedCoordinator(TransportOrder order, UUID coordinatorId) {
+    static void requireAssignedCoordinator(TransportOrder order, UUID coordinatorId) {
         if (order.getCoordinator() == null || !order.getCoordinator().getId().equals(coordinatorId)) {
             throw new AppException(ErrorCode.TRIP_NOT_ASSIGNED_COORDINATOR);
         }
@@ -145,9 +143,17 @@ public class TripServiceImpl implements TripService {
         }
     }
 
-    private static void requirePlannedTrip(Trip trip) {
+    static void requirePlannedTrip(Trip trip) {
         if (trip.getStatus() != TripStatus.PLANNED) {
             throw new AppException(ErrorCode.TRIP_NOT_EDITABLE);
+        }
+    }
+
+    /** Hủy trạng thái đã xác nhận khi kế hoạch hoặc danh sách điểm dừng của chuyến thay đổi. */
+    static void clearConfirmation(Trip trip) {
+        if (trip.isConfirmed()) {
+            trip.setConfirmed(false);
+            trip.setConfirmedAt(null);
         }
     }
 
@@ -158,6 +164,19 @@ public class TripServiceImpl implements TripService {
         Instant now = clock.instant();
         if (request.plannedStart().isBefore(now)) {
             throw new AppException(ErrorCode.TRIP_INVALID_SCHEDULE, "Thời gian xuất phát không được ở quá khứ");
+        }
+    }
+
+    /** Đổi lịch chuyến không được làm điểm dừng đã có rơi ra ngoài khoảng thời gian mới. */
+    private static void requireStopsWithinSchedule(Trip trip, CreateTripRequest request) {
+        boolean outside = trip.getStops().stream().anyMatch(stop ->
+                (stop.getPlannedArrival() != null
+                        && (stop.getPlannedArrival().isBefore(request.plannedStart())
+                        || stop.getPlannedArrival().isAfter(request.plannedEnd())))
+                || (stop.getPlannedDeparture() != null && stop.getPlannedDeparture().isAfter(request.plannedEnd())));
+        if (outside) {
+            throw new AppException(ErrorCode.TRIP_INVALID_SCHEDULE,
+                    "Lịch mới làm một số điểm dừng nằm ngoài khoảng thời gian của chuyến, hãy chỉnh điểm dừng trước");
         }
     }
 

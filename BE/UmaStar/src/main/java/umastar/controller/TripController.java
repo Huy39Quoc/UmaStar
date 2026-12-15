@@ -5,6 +5,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -14,10 +16,15 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import umastar.dto.request.CancelTripRequest;
 import umastar.dto.request.CreateTripRequest;
+import umastar.dto.request.ReorderStopsRequest;
+import umastar.dto.request.TripStopRequest;
 import umastar.dto.response.TripResponse;
+import umastar.dto.response.TripStopResponse;
 import umastar.security.SecurityUtils;
 import umastar.service.TripService;
+import umastar.service.TripStopService;
 
+import java.util.List;
 import java.util.UUID;
 
 /** API lập kế hoạch chuyến vận chuyển (Flow 3). Gốc {@code /api/v1} vì có cả API theo đơn ({@code /orders/{orderId}/trips}) lẫn theo chuyến ({@code /trips/{id}}). */
@@ -27,9 +34,11 @@ import java.util.UUID;
 public class TripController {
 
     private final TripService tripService;
+    private final TripStopService tripStopService;
 
-    public TripController(TripService tripService) {
+    public TripController(TripService tripService, TripStopService tripStopService) {
         this.tripService = tripService;
+        this.tripStopService = tripStopService;
     }
 
     /** Tạo chuyến cho đơn đã duyệt do chính mình phụ trách. */
@@ -62,5 +71,49 @@ public class TripController {
     @PostMapping("/trips/{id}/cancel")
     public TripResponse cancelTrip(@PathVariable UUID id, @Valid @RequestBody CancelTripRequest request) {
         return tripService.cancelTrip(SecurityUtils.getCurrentUserId(), id, request);
+    }
+
+    /** Thêm điểm dừng; trả về toàn bộ danh sách điểm dừng của chuyến sau khi thêm. */
+    @Operation(summary = "[FLEET_COORDINATOR] Thêm điểm dừng",
+            description = "Quyền truy cập: Chỉ FLEET_COORDINATOR được phân công cho đơn, chỉ chuyến PLANNED. sequenceNo (tùy chọn) là vị trí chèn; không gửi thì "
+                    + "ORIGIN vào đầu, DESTINATION vào cuối, loại khác vào cuối (hoặc ngay trước DESTINATION). ORIGIN chỉ một điểm và ở đầu, DESTINATION chỉ một "
+                    + "điểm và ở cuối; plannedArrival nằm trong khoảng chuyến và tăng dần; OTHER bắt buộc customTypeName; latitude/longitude gửi cùng nhau. "
+                    + "Trả về toàn bộ danh sách điểm dừng (sequenceNo liên tục từ 1).")
+    @PreAuthorize("hasRole('FLEET_COORDINATOR')")
+    @PostMapping("/trips/{id}/stops")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<TripStopResponse> addStop(@PathVariable UUID id, @Valid @RequestBody TripStopRequest request) {
+        return tripStopService.addStop(SecurityUtils.getCurrentUserId(), id, request);
+    }
+
+    /** Sửa nội dung một điểm dừng (thay thế toàn bộ; vị trí đổi bằng reorder). */
+    @Operation(summary = "[FLEET_COORDINATOR] Sửa điểm dừng",
+            description = "Quyền truy cập: Chỉ FLEET_COORDINATOR được phân công cho đơn, chỉ chuyến PLANNED. Thay thế toàn bộ nội dung điểm dừng và áp lại mọi quy tắc; "
+                    + "sequenceNo trong body bị bỏ qua (dùng PATCH .../stops/reorder để đổi vị trí). Trả về toàn bộ danh sách điểm dừng.")
+    @PreAuthorize("hasRole('FLEET_COORDINATOR')")
+    @PutMapping("/trips/{id}/stops/{stopId}")
+    public List<TripStopResponse> updateStop(@PathVariable UUID id, @PathVariable UUID stopId, @Valid @RequestBody TripStopRequest request) {
+        return tripStopService.updateStop(SecurityUtils.getCurrentUserId(), id, stopId, request);
+    }
+
+    /** Xóa một điểm dừng; các điểm còn lại được đánh số lại liên tục từ 1. */
+    @Operation(summary = "[FLEET_COORDINATOR] Xóa điểm dừng",
+            description = "Quyền truy cập: Chỉ FLEET_COORDINATOR được phân công cho đơn, chỉ chuyến PLANNED. Các điểm còn lại được đánh số lại liên tục từ 1; "
+                    + "trả về danh sách điểm dừng còn lại.")
+    @PreAuthorize("hasRole('FLEET_COORDINATOR')")
+    @DeleteMapping("/trips/{id}/stops/{stopId}")
+    public List<TripStopResponse> deleteStop(@PathVariable UUID id, @PathVariable UUID stopId) {
+        return tripStopService.deleteStop(SecurityUtils.getCurrentUserId(), id, stopId);
+    }
+
+    /** Sắp xếp lại thứ tự điểm dừng. */
+    @Operation(summary = "[FLEET_COORDINATOR] Sắp xếp lại điểm dừng",
+            description = "Quyền truy cập: Chỉ FLEET_COORDINATOR được phân công cho đơn, chỉ chuyến PLANNED. stopIds phải liệt kê đúng một lần mọi điểm dừng theo "
+                    + "thứ tự mới, mỗi phần tử có thể kèm plannedArrival/plannedDeparture mới (bỏ trống thì giữ giờ cũ); thứ tự mới vẫn phải thỏa ORIGIN ở đầu, "
+                    + "DESTINATION ở cuối và giờ đến tăng dần. Trả về danh sách điểm dừng theo thứ tự mới.")
+    @PreAuthorize("hasRole('FLEET_COORDINATOR')")
+    @PatchMapping("/trips/{id}/stops/reorder")
+    public List<TripStopResponse> reorderStops(@PathVariable UUID id, @Valid @RequestBody ReorderStopsRequest request) {
+        return tripStopService.reorderStops(SecurityUtils.getCurrentUserId(), id, request);
     }
 }

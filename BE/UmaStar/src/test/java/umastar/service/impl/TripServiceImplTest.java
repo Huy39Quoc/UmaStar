@@ -193,6 +193,45 @@ class TripServiceImplTest {
                         .getErrorCode());
     }
 
+    @Test
+    void updateTripRejectsScheduleLeavingStopsOutsideWindow() {
+        UUID coordId = UUID.randomUUID();
+        User coord = user(coordId, "Điều Phối A");
+        TransportOrder order = order(UUID.randomUUID(), coord, OrderStatus.APPROVED, 2);
+        Vehicle truck = vehicle(UUID.randomUUID(), VehicleStatus.AVAILABLE, 4);
+
+        Trip trip = new Trip();
+        trip.setId(UUID.randomUUID());
+        trip.setOrder(order);
+        trip.setVehicle(truck);
+        trip.setSequenceNo(1);
+        trip.setStatus(TripStatus.PLANNED);
+        trip.setPlannedBy(coord);
+
+        umastar.entity.TripStop stop = new umastar.entity.TripStop();
+        stop.setTrip(trip);
+        stop.setSequenceNo(1);
+        stop.setPlannedArrival(NOW.plus(2, ChronoUnit.DAYS).plus(2, ChronoUnit.HOURS));
+        stop.setPlannedDeparture(NOW.plus(2, ChronoUnit.DAYS).plus(6, ChronoUnit.HOURS));
+        trip.getStops().add(stop);
+
+        when(tripRepository.findWithDetailsById(trip.getId())).thenReturn(Optional.of(trip));
+
+        // New window ends before stop.plannedDeparture
+        CreateTripRequest tooShort = new CreateTripRequest(
+                truck.getId(), null, NOW.plus(2, ChronoUnit.DAYS), NOW.plus(2, ChronoUnit.DAYS).plus(4, ChronoUnit.HOURS));
+        assertEquals(ErrorCode.TRIP_INVALID_SCHEDULE,
+                assertThrows(AppException.class, () -> service().updateTrip(coordId, trip.getId(), tooShort))
+                        .getErrorCode());
+
+        // New window starts after stop.plannedArrival
+        CreateTripRequest tooLate = new CreateTripRequest(
+                truck.getId(), null, NOW.plus(2, ChronoUnit.DAYS).plus(3, ChronoUnit.HOURS), NOW.plus(3, ChronoUnit.DAYS));
+        assertEquals(ErrorCode.TRIP_INVALID_SCHEDULE,
+                assertThrows(AppException.class, () -> service().updateTrip(coordId, trip.getId(), tooLate))
+                        .getErrorCode());
+    }
+
     private static User user(UUID id, String fullName) {
         User u = new User();
         u.setId(id);

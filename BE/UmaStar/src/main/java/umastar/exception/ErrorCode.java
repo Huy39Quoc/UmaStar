@@ -9,7 +9,7 @@ import org.springframework.http.HttpStatus;
  *   100 AUTH | 200 TOKEN | 300 USER | 400 PASSWORD | 500 FILE | 600 SYSTEM
  *   700 MASTER DATA (Country, City) | 800 VEHICLE | 900 REGULATION
  *   1000 CUSTOMER | 1100 HORSE | 1200 NOTIFICATION | 1300 ORDER | 1400 LEGAL_DOCUMENT | 1500 TRIP
- *   (du kien) 1600 TRIP_STOP, ASSIGNMENT
+ *   1600 TRIP_STOP, ASSIGNMENT
  *             1700 INCIDENT, ROUTE_CHANGE | 1800 HANDOVER | 1900 REPORT
  *
  * Them loi moi: chon so tiep theo trong dung nhom. ErrorCodeTest se bao loi neu bi trung so.
@@ -125,7 +125,11 @@ public enum ErrorCode {
     TRIP_VEHICLE_CAPACITY_EXCEEDED(1504, "Phương tiện không đủ sức chứa cho số ngựa của đơn", HttpStatus.BAD_REQUEST),
     TRIP_VEHICLE_SCHEDULE_CONFLICT(1505, "Phương tiện đã có chuyến khác trùng thời gian", HttpStatus.CONFLICT),
     TRIP_INVALID_SCHEDULE(1506, "Lịch trình của chuyến không hợp lệ", HttpStatus.BAD_REQUEST),
-    TRIP_NOT_EDITABLE(1507, "Chỉ sửa hoặc hủy được chuyến đang ở trạng thái đã lên kế hoạch", HttpStatus.CONFLICT);
+    TRIP_NOT_EDITABLE(1507, "Chỉ sửa hoặc hủy được chuyến đang ở trạng thái đã lên kế hoạch", HttpStatus.CONFLICT),
+
+    // ========================= TRIP_STOP, ASSIGNMENT (1600 - 1699) =========================
+    TRIP_STOP_NOT_FOUND(1600, "Không tìm thấy điểm dừng của chuyến", HttpStatus.NOT_FOUND),
+    TRIP_STOP_INVALID(1601, "Điểm dừng của chuyến không hợp lệ", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;
