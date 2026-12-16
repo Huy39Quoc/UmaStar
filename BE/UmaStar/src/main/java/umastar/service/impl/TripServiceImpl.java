@@ -9,11 +9,17 @@ import umastar.dto.response.TripResponse;
 import umastar.entity.TransportOrder;
 import umastar.entity.Trip;
 import umastar.entity.TripAssignment;
+import umastar.entity.User;
 import umastar.entity.Vehicle;
+import umastar.enums.AssignmentRole;
 import umastar.enums.NotificationType;
 import umastar.enums.OrderStatus;
+import umastar.enums.StopType;
+import umastar.enums.TransportType;
 import umastar.enums.TripStatus;
+import umastar.enums.UserStatus;
 import umastar.enums.VehicleStatus;
+import umastar.enums.VehicleType;
 import umastar.exception.AppException;
 import umastar.exception.ErrorCode;
 import umastar.mapper.TripMapper;
@@ -27,6 +33,7 @@ import umastar.service.TripService;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -111,6 +118,80 @@ public class TripServiceImpl implements TripService {
         tripMapper.applySchedule(trip, request, vehicle);
         clearConfirmation(trip);
         return tripMapper.toTripResponse(tripRepository.saveAndFlush(trip));
+    }
+
+    /** Thứ tự kiểm tra: chuyến → đúng Coordinator → còn PLANNED → đơn còn lập kế hoạch → chưa xác nhận → đủ điều kiện (gom mọi điểm thiếu vào một lỗi). */
+    @Override
+    @Transactional
+    public TripResponse confirmTrip(UUID coordinatorId, UUID tripId) {
+        Trip trip = findTrip(tripId);
+        requireAssignedCoordinator(trip.getOrder(), coordinatorId);
+        requirePlannedTrip(trip);
+        requirePlannableOrder(trip.getOrder());
+        if (trip.isConfirmed()) {
+            throw new AppException(ErrorCode.TRIP_ALREADY_CONFIRMED);
+        }
+        Instant now = clock.instant();
+        List<String> problems = confirmationProblems(trip, now);
+        if (!problems.isEmpty()) {
+            throw new AppException(ErrorCode.TRIP_NOT_CONFIRMABLE, "Kế hoạch chuyến chưa đủ điều kiện xác nhận: " + String.join("; ", problems));
+        }
+
+        trip.setConfirmed(true);
+        trip.setConfirmedAt(now);
+        Trip saved = tripRepository.saveAndFlush(trip);
+
+        List<UUID> assignees = saved.getAssignments().stream().map(TripAssignment::getUser).map(u -> u.getId()).distinct().toList();
+        notificationService.notifyUsers(assignees, NotificationType.ORDER_UPDATE,
+                "Bạn được phân công chuyến " + saved.getSequenceNo() + " của đơn " + saved.getOrder().getOrderCode(),
+                "Kế hoạch chuyến đã được xác nhận. Xuất phát dự kiến: " + saved.getPlannedStart() + ".",
+                saved.getOrder().getId(), saved.getId());
+        return tripMapper.toTripResponse(saved);
+    }
+
+    /** Mọi điều kiện còn thiếu để xác nhận chuyến; danh sách rỗng nghĩa là xác nhận được. */
+    static List<String> confirmationProblems(Trip trip, Instant now) {
+        List<String> problems = new ArrayList<>();
+        if (trip.getPlannedStart() == null || trip.getPlannedStart().isBefore(now)) {
+            problems.add("giờ xuất phát dự kiến đã ở quá khứ, hãy sửa lịch chuyến");
+        }
+        Vehicle vehicle = trip.getVehicle();
+        if (vehicle.getStatus() != VehicleStatus.AVAILABLE) {
+            problems.add("phương tiện " + vehicle.getCodeOrPlate() + " hiện không sẵn sàng");
+        }
+        if (vehicle.getCapacityHorses() < trip.getOrder().getHorseCount()) {
+            problems.add("phương tiện " + vehicle.getCodeOrPlate() + " không còn đủ sức chứa cho "
+                    + trip.getOrder().getHorseCount() + " ngựa");
+        }
+
+        boolean hasOrigin = trip.getStops().stream().anyMatch(s -> s.getStopType() == StopType.ORIGIN);
+        boolean hasDestination = trip.getStops().stream().anyMatch(s -> s.getStopType() == StopType.DESTINATION);
+        if (!hasOrigin) {
+            problems.add("thiếu điểm xuất phát (ORIGIN)");
+        }
+        if (!hasDestination) {
+            problems.add("thiếu điểm đến (DESTINATION)");
+        }
+        if (trip.getOrder().getTransportType() == TransportType.INTERNATIONAL
+                && trip.getStops().stream().noneMatch(s -> s.getStopType() == StopType.CUSTOMS)) {
+            problems.add("đơn quốc tế cần ít nhất một điểm dừng hải quan (CUSTOMS)");
+        }
+
+        boolean hasEscort = trip.getAssignments().stream().anyMatch(a -> a.getAssignmentRole() == AssignmentRole.ESCORT);
+        boolean hasDriver = trip.getAssignments().stream().anyMatch(a -> a.getAssignmentRole() == AssignmentRole.DRIVER);
+        if (!hasEscort) {
+            problems.add("cần ít nhất một nhân viên đi kèm (ESCORT)");
+        }
+        if (!hasDriver && vehicle.getVehicleType() != VehicleType.AIR_STALL) {
+            problems.add("chuyến đường bộ cần ít nhất một tài xế (DRIVER)");
+        }
+        trip.getAssignments().stream()
+                .map(TripAssignment::getUser)
+                .filter(u -> u.getStatus() != UserStatus.ACTIVE)
+                .map(User::getFullName)
+                .distinct()
+                .forEach(name -> problems.add("người được phân công " + name + " không còn hoạt động"));
+        return problems;
     }
 
     @Override

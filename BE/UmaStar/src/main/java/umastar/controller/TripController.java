@@ -68,6 +68,18 @@ public class TripController {
         return tripService.updateTrip(SecurityUtils.getCurrentUserId(), id, request);
     }
 
+    /** Xác nhận kế hoạch chuyến khi đã đủ điểm dừng và nhân sự. */
+    @Operation(summary = "[FLEET_COORDINATOR] Xác nhận kế hoạch chuyến",
+            description = "Quyền truy cập: Chỉ FLEET_COORDINATOR được phân công cho đơn của chuyến. Chỉ chuyến PLANNED chưa xác nhận (đã xác nhận trả 409). "
+                    + "Điều kiện (thiếu thì trả 409 kèm mọi điểm còn thiếu): giờ xuất phát chưa ở quá khứ; phương tiện AVAILABLE; có điểm dừng ORIGIN và DESTINATION, "
+                    + "đơn quốc tế có CUSTOMS; ít nhất một ESCORT và một DRIVER (trừ xe AIR_STALL); mọi người được phân công còn ACTIVE. "
+                    + "Thành công: confirmed=true, confirmedAt, và người được phân công nhận thông báo.")
+    @PreAuthorize("hasRole('FLEET_COORDINATOR')")
+    @PostMapping("/trips/{id}/confirm")
+    public TripResponse confirmTrip(@PathVariable UUID id) {
+        return tripService.confirmTrip(SecurityUtils.getCurrentUserId(), id);
+    }
+
     /** Hủy chuyến PLANNED kèm lý do bắt buộc. */
     @Operation(summary = "[FLEET_COORDINATOR] Hủy chuyến",
             description = "Quyền truy cập: Chỉ FLEET_COORDINATOR được phân công cho đơn của chuyến. Chỉ chuyến PLANNED (khác trả 409); bắt buộc có lý do; "

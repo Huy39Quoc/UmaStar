@@ -25,6 +25,7 @@ import umastar.enums.AssignmentRole;
 import umastar.enums.CustomerType;
 import umastar.enums.OrderStatus;
 import umastar.enums.Role;
+import umastar.enums.StopType;
 import umastar.enums.TransportType;
 import umastar.enums.TripStatus;
 import umastar.enums.UserStatus;
@@ -233,6 +234,119 @@ class TripControllerIntegrationTest {
                         .content(tripPayload(bigTruck.getId(), null, start, end)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.sequenceNo").value(2));
+    }
+
+    @Test
+    void confirmTripEnforcesCompletenessInternationalCustomsNotificationsAndReconfirm() throws Exception {
+        mockMvc.perform(post("/api/v1/trips/{id}/confirm", UUID.randomUUID()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.getCode()));
+
+        User coord1 = saveUser("cfm-coord1@umastar.test", "Coord Confirm 1", Role.FLEET_COORDINATOR);
+        User coord2 = saveUser("cfm-coord2@umastar.test", "Coord Confirm 2", Role.FLEET_COORDINATOR);
+        User driver = saveUser("cfm-driver@umastar.test", "Tài Xế Confirm", Role.DRIVER);
+        User escort = saveUser("cfm-escort@umastar.test", "Escort Confirm", Role.ESCORT);
+        Customer customer = saveCustomer("cfm-cust@umastar.test", "CLB Confirm");
+        Country jp = saveCountry("ZC", "ConfirmLand");
+        City tokyo = saveCity(jp, "Tokyo");
+        Vehicle truck = saveVehicle("51C-88888", 4);
+
+        TransportOrder intlOrder = saveOrder(customer, jp, tokyo, coord1, "ORD-CFM-01", OrderStatus.READY, 2);
+        intlOrder.setTransportType(TransportType.INTERNATIONAL);
+        orderRepository.saveAndFlush(intlOrder);
+
+        Instant start = Instant.now().plus(2, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        Instant end = start.plus(12, ChronoUnit.HOURS);
+
+        String tripJson = mockMvc.perform(post("/api/v1/orders/{orderId}/trips", intlOrder.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coord1Token(coord1))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(tripPayload(truck.getId(), null, start, end)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID tripId = extractId(tripJson);
+
+        String coord1Token = login(coord1.getEmail());
+        String coord2Token = login(coord2.getEmail());
+        String driverToken = login(driver.getEmail());
+
+        // Wrong role / unassigned coordinator -> 403
+        mockMvc.perform(post("/api/v1/trips/{id}/confirm", tripId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + driverToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/trips/{id}/confirm", tripId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coord2Token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.TRIP_NOT_ASSIGNED_COORDINATOR.getCode()));
+
+        // Missing stops & assignments -> 409 TRIP_NOT_CONFIRMABLE
+        mockMvc.perform(post("/api/v1/trips/{id}/confirm", tripId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coord1Token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(ErrorCode.TRIP_NOT_CONFIRMABLE.getCode()));
+
+        // Add ORIGIN + DESTINATION + DRIVER + ESCORT (still missing CUSTOMS for INTERNATIONAL) -> 409 TRIP_NOT_CONFIRMABLE
+        addStop(coord1Token, tripId, StopType.ORIGIN, "Chuồng A", start);
+        addStop(coord1Token, tripId, StopType.DESTINATION, "Trường đua B", end);
+        addAssignment(coord1Token, tripId, driver.getId(), AssignmentRole.DRIVER);
+        addAssignment(coord1Token, tripId, escort.getId(), AssignmentRole.ESCORT);
+
+        mockMvc.perform(post("/api/v1/trips/{id}/confirm", tripId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coord1Token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(ErrorCode.TRIP_NOT_CONFIRMABLE.getCode()));
+
+        // Add CUSTOMS -> confirm succeeds -> 200 OK, confirmed=true, assignees notified
+        addStop(coord1Token, tripId, StopType.CUSTOMS, "Cửa khẩu Narita", start.plus(6, ChronoUnit.HOURS));
+
+        mockMvc.perform(post("/api/v1/trips/{id}/confirm", tripId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coord1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.confirmed").value(true))
+                .andExpect(jsonPath("$.confirmedAt").isNotEmpty());
+
+        mockMvc.perform(get("/api/v1/notifications/unread-count")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + driverToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1));
+
+        // Duplicate confirm -> 409 TRIP_ALREADY_CONFIRMED
+        mockMvc.perform(post("/api/v1/trips/{id}/confirm", tripId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coord1Token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(ErrorCode.TRIP_ALREADY_CONFIRMED.getCode()));
+    }
+
+    private String coord1Token(User coord) throws Exception {
+        return login(coord.getEmail());
+    }
+
+    private void addStop(String token, UUID tripId, StopType type, String location, Instant arrival) throws Exception {
+        mockMvc.perform(post("/api/v1/trips/{id}/stops", tripId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "stopType": "%s",
+                                  "locationName": "%s",
+                                  "plannedArrival": "%s"
+                                }
+                                """.formatted(type.name(), location, arrival)))
+                .andExpect(status().isCreated());
+    }
+
+    private void addAssignment(String token, UUID tripId, UUID userId, AssignmentRole role) throws Exception {
+        mockMvc.perform(post("/api/v1/trips/{id}/assignments", tripId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "userId": "%s",
+                                  "assignmentRole": "%s"
+                                }
+                                """.formatted(userId, role.name())))
+                .andExpect(status().isCreated());
     }
 
     private static String tripPayload(UUID vehicleId, String flightNumber, Instant start, Instant end) {

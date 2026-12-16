@@ -126,6 +126,8 @@ public enum ErrorCode {
     TRIP_VEHICLE_SCHEDULE_CONFLICT(1505, "Phương tiện đã có chuyến khác trùng thời gian", HttpStatus.CONFLICT),
     TRIP_INVALID_SCHEDULE(1506, "Lịch trình của chuyến không hợp lệ", HttpStatus.BAD_REQUEST),
     TRIP_NOT_EDITABLE(1507, "Chỉ sửa hoặc hủy được chuyến đang ở trạng thái đã lên kế hoạch", HttpStatus.CONFLICT),
+    TRIP_ALREADY_CONFIRMED(1508, "Chuyến đã được xác nhận", HttpStatus.CONFLICT),
+    TRIP_NOT_CONFIRMABLE(1509, "Kế hoạch chuyến chưa đủ điều kiện xác nhận", HttpStatus.CONFLICT),
 
     // ========================= TRIP_STOP, ASSIGNMENT (1600 - 1699) =========================
     TRIP_STOP_NOT_FOUND(1600, "Không tìm thấy điểm dừng của chuyến", HttpStatus.NOT_FOUND),

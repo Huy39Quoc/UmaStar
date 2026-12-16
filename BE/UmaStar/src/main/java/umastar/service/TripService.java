@@ -22,6 +22,15 @@ public interface TripService {
      */
     TripResponse updateTrip(UUID coordinatorId, UUID tripId, CreateTripRequest request);
 
+    /**
+     * Xác nhận kế hoạch chuyến (chốt để tài xế/escort thực hiện). Chỉ chuyến PLANNED chưa xác nhận của đơn còn lập kế hoạch được
+     * (TRIP_ALREADY_CONFIRMED nếu đã xác nhận). Kế hoạch phải đủ điều kiện (TRIP_NOT_CONFIRMABLE, thông báo liệt kê mọi điểm còn thiếu):
+     * giờ xuất phát chưa ở quá khứ; phương tiện còn AVAILABLE; có điểm dừng ORIGIN và DESTINATION, đơn quốc tế có thêm CUSTOMS;
+     * ít nhất một ESCORT, và ít nhất một DRIVER trừ khi phương tiện là AIR_STALL; mọi người được phân công vẫn ACTIVE.
+     * Thành công thì đặt confirmed và confirmedAt, đồng thời thông báo cho những người được phân công.
+     */
+    TripResponse confirmTrip(UUID coordinatorId, UUID tripId);
+
     /** Hủy chuyến PLANNED kèm lý do; những người đã được phân công cho chuyến nhận thông báo. */
     TripResponse cancelTrip(UUID coordinatorId, UUID tripId, CancelTripRequest request);
 }

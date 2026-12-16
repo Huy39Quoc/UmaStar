@@ -356,6 +356,7 @@
 | `RegulationController` | `DELETE` | `/api/v1/regulations/{id}` | `deactivateRegulation()` | [TRANSPORT_SPECIALIST] Vô hiệu hóa quy định kiểm dịch (xóa mềm) |
 | `TripController` | `POST` | `/api/v1/orders/{orderId}/trips` | `createTrip()` | [FLEET_COORDINATOR] Tạo chuyến cho đơn |
 | `TripController` | `PUT` | `/api/v1/trips/{id}` | `updateTrip()` | [FLEET_COORDINATOR] Sửa chuyến |
+| `TripController` | `POST` | `/api/v1/trips/{id}/confirm` | `confirmTrip()` | [FLEET_COORDINATOR] Xác nhận kế hoạch chuyến |
 | `TripController` | `POST` | `/api/v1/trips/{id}/cancel` | `cancelTrip()` | [FLEET_COORDINATOR] Hủy chuyến |
 | `TripController` | `POST` | `/api/v1/trips/{id}/stops` | `addStop()` | [FLEET_COORDINATOR] Thêm điểm dừng |
 | `TripController` | `PUT` | `/api/v1/trips/{id}/stops/{stopId}` | `updateStop()` | [FLEET_COORDINATOR] Sửa điểm dừng |
@@ -451,6 +452,7 @@
 - **`TripServiceImpl`** (`src/main/java/umastar/service/impl/TripServiceImpl.java`)
   - `createTrip(UUID coordinatorId, UUID orderId, CreateTripRequest request)` -> `TripResponse`: Thứ tự kiểm tra: đơn → đúng Coordinator → đơn còn lập chuyến được → lịch → phương tiện; mọi kiểm tra chạy trước khi ghi dữ liệu.
   - `updateTrip(UUID coordinatorId, UUID tripId, CreateTripRequest request)` -> `TripResponse`
+  - `confirmTrip(UUID coordinatorId, UUID tripId)` -> `TripResponse`: Thứ tự kiểm tra: chuyến → đúng Coordinator → còn PLANNED → đơn còn lập kế hoạch → chưa xác nhận → đủ điều kiện (gom mọi điểm thiếu vào một lỗi).
   - `cancelTrip(UUID coordinatorId, UUID tripId, CancelTripRequest request)` -> `TripResponse`
 - **`TripStopServiceImpl`** (`src/main/java/umastar/service/impl/TripStopServiceImpl.java`)
   - `addStop(UUID coordinatorId, UUID tripId, TripStopRequest request)` -> `List<TripStopResponse>`

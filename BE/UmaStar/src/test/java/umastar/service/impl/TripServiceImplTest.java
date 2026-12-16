@@ -10,11 +10,16 @@ import umastar.dto.response.TripResponse;
 import umastar.entity.TransportOrder;
 import umastar.entity.Trip;
 import umastar.entity.TripAssignment;
+import umastar.entity.TripStop;
 import umastar.entity.User;
 import umastar.entity.Vehicle;
+import umastar.enums.AssignmentRole;
 import umastar.enums.NotificationType;
 import umastar.enums.OrderStatus;
+import umastar.enums.StopType;
+import umastar.enums.TransportType;
 import umastar.enums.TripStatus;
+import umastar.enums.UserStatus;
 import umastar.enums.VehicleStatus;
 import umastar.enums.VehicleType;
 import umastar.exception.AppException;
@@ -39,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -268,6 +274,90 @@ class TripServiceImplTest {
         assertEquals(ErrorCode.TRIP_ASSIGNEE_SCHEDULE_CONFLICT,
                 assertThrows(AppException.class, () -> service().updateTrip(coordId, trip.getId(), req))
                         .getErrorCode());
+    }
+
+    @Test
+    void confirmTripAggregatesProblemsAllowsAirStallWithoutDriverAndNotifiesAssignees() {
+        UUID coordId = UUID.randomUUID();
+        User coord = user(coordId, "Điều Phối A");
+        TransportOrder order = order(UUID.randomUUID(), coord, OrderStatus.DOC_PROCESSING, 2);
+        order.setTransportType(TransportType.INTERNATIONAL);
+        Vehicle truck = vehicle(UUID.randomUUID(), VehicleStatus.MAINTENANCE, 1);
+
+        Trip trip = new Trip();
+        trip.setId(UUID.randomUUID());
+        trip.setOrder(order);
+        trip.setVehicle(truck);
+        trip.setSequenceNo(1);
+        trip.setStatus(TripStatus.PLANNED);
+        trip.setPlannedBy(coord);
+        trip.setPlannedStart(NOW.minus(1, ChronoUnit.HOURS));
+        trip.setPlannedEnd(NOW.plus(1, ChronoUnit.DAYS));
+
+        User inactiveUser = user(UUID.randomUUID(), "Nhân Sự Cũ");
+        inactiveUser.setStatus(UserStatus.INACTIVE);
+        TripAssignment inactiveAsn = new TripAssignment();
+        inactiveAsn.setTrip(trip);
+        inactiveAsn.setUser(inactiveUser);
+        inactiveAsn.setAssignmentRole(AssignmentRole.DRIVER);
+        trip.getAssignments().add(inactiveAsn);
+
+        when(tripRepository.findWithDetailsById(trip.getId())).thenReturn(Optional.of(trip));
+
+        // Aggregates all problems into TRIP_NOT_CONFIRMABLE (409)
+        AppException problemEx = assertThrows(AppException.class,
+                () -> service().confirmTrip(coordId, trip.getId()));
+        assertEquals(ErrorCode.TRIP_NOT_CONFIRMABLE, problemEx.getErrorCode());
+        assertTrue(problemEx.getMessage().contains("quá khứ"));
+        assertTrue(problemEx.getMessage().contains("không sẵn sàng"));
+        assertTrue(problemEx.getMessage().contains("sức chứa"));
+        assertTrue(problemEx.getMessage().contains("ORIGIN"));
+        assertTrue(problemEx.getMessage().contains("DESTINATION"));
+        assertTrue(problemEx.getMessage().contains("CUSTOMS"));
+        assertTrue(problemEx.getMessage().contains("ESCORT"));
+        assertTrue(problemEx.getMessage().contains("Nhân Sự Cũ"));
+
+        // Fix to valid AIR_STALL international trip with only ESCORT (no DRIVER required for AIR_STALL)
+        truck.setVehicleType(VehicleType.AIR_STALL);
+        truck.setStatus(VehicleStatus.AVAILABLE);
+        truck.setCapacityHorses(4);
+        trip.setPlannedStart(NOW.plus(1, ChronoUnit.DAYS));
+        trip.setPlannedEnd(NOW.plus(2, ChronoUnit.DAYS));
+
+        trip.getStops().add(stop(trip, 1, StopType.ORIGIN));
+        trip.getStops().add(stop(trip, 2, StopType.CUSTOMS));
+        trip.getStops().add(stop(trip, 3, StopType.DESTINATION));
+
+        trip.getAssignments().clear();
+        UUID escortId = UUID.randomUUID();
+        User escort = user(escortId, "Escort Active");
+        escort.setStatus(UserStatus.ACTIVE);
+        TripAssignment escortAsn = new TripAssignment();
+        escortAsn.setTrip(trip);
+        escortAsn.setUser(escort);
+        escortAsn.setAssignmentRole(AssignmentRole.ESCORT);
+        trip.getAssignments().add(escortAsn);
+
+        when(tripRepository.saveAndFlush(trip)).thenReturn(trip);
+
+        TripResponse confirmed = service().confirmTrip(coordId, trip.getId());
+        assertTrue(confirmed.confirmed());
+        assertEquals(NOW, confirmed.confirmedAt());
+        verify(notificationService).notifyUsers(eq(List.of(escortId)), eq(NotificationType.ORDER_UPDATE),
+                anyString(), anyString(), eq(order.getId()), eq(trip.getId()));
+
+        // Duplicate confirm -> 409 TRIP_ALREADY_CONFIRMED
+        assertEquals(ErrorCode.TRIP_ALREADY_CONFIRMED,
+                assertThrows(AppException.class, () -> service().confirmTrip(coordId, trip.getId()))
+                        .getErrorCode());
+    }
+
+    private static TripStop stop(Trip trip, int seq, StopType type) {
+        TripStop s = new TripStop();
+        s.setTrip(trip);
+        s.setSequenceNo(seq);
+        s.setStopType(type);
+        return s;
     }
 
     private static User user(UUID id, String fullName) {
