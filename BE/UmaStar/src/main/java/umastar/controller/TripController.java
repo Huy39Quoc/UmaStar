@@ -15,12 +15,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import umastar.dto.request.CancelTripRequest;
+import umastar.dto.request.CreateTripAssignmentRequest;
 import umastar.dto.request.CreateTripRequest;
 import umastar.dto.request.ReorderStopsRequest;
 import umastar.dto.request.TripStopRequest;
+import umastar.dto.response.TripAssignmentResponse;
 import umastar.dto.response.TripResponse;
 import umastar.dto.response.TripStopResponse;
 import umastar.security.SecurityUtils;
+import umastar.service.TripAssignmentService;
 import umastar.service.TripService;
 import umastar.service.TripStopService;
 
@@ -35,10 +38,12 @@ public class TripController {
 
     private final TripService tripService;
     private final TripStopService tripStopService;
+    private final TripAssignmentService tripAssignmentService;
 
-    public TripController(TripService tripService, TripStopService tripStopService) {
+    public TripController(TripService tripService, TripStopService tripStopService, TripAssignmentService tripAssignmentService) {
         this.tripService = tripService;
         this.tripStopService = tripStopService;
+        this.tripAssignmentService = tripAssignmentService;
     }
 
     /** Tạo chuyến cho đơn đã duyệt do chính mình phụ trách. */
@@ -115,5 +120,28 @@ public class TripController {
     @PatchMapping("/trips/{id}/stops/reorder")
     public List<TripStopResponse> reorderStops(@PathVariable UUID id, @Valid @RequestBody ReorderStopsRequest request) {
         return tripStopService.reorderStops(SecurityUtils.getCurrentUserId(), id, request);
+    }
+
+    /** Phân công Tài xế hoặc Escort vào chuyến; trả về toàn bộ danh sách phân công của chuyến sau khi thêm. */
+    @Operation(summary = "[FLEET_COORDINATOR] Phân công Tài xế / Escort",
+            description = "Quyền truy cập: Chỉ FLEET_COORDINATOR được phân công cho đơn, chỉ chuyến PLANNED (khác trả 409). userId phải là tài khoản ACTIVE có role "
+                    + "trùng assignmentRole (DRIVER hoặc ESCORT; sai trả 400), chưa được phân công đúng vai trò đó trên chuyến (trả 409) và không có chuyến "
+                    + "PLANNED/DEPARTED/IN_TRANSIT khác trùng thời gian, kể cả chạm mốc (trả 409). Thay đổi nhân sự hủy trạng thái đã xác nhận của chuyến. "
+                    + "Trả về toàn bộ danh sách phân công (tài xế trước, escort sau).")
+    @PreAuthorize("hasRole('FLEET_COORDINATOR')")
+    @PostMapping("/trips/{id}/assignments")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<TripAssignmentResponse> addAssignment(@PathVariable UUID id, @Valid @RequestBody CreateTripAssignmentRequest request) {
+        return tripAssignmentService.addAssignment(SecurityUtils.getCurrentUserId(), id, request);
+    }
+
+    /** Gỡ một phân công khỏi chuyến; trả về danh sách phân công còn lại. */
+    @Operation(summary = "[FLEET_COORDINATOR] Gỡ phân công Tài xế / Escort",
+            description = "Quyền truy cập: Chỉ FLEET_COORDINATOR được phân công cho đơn, chỉ chuyến PLANNED (khác trả 409). Phân công không thuộc chuyến trả 404. "
+                    + "Gỡ nhân sự hủy trạng thái đã xác nhận của chuyến; nếu chuyến đang được xác nhận, người bị gỡ nhận thông báo. Trả về danh sách phân công còn lại.")
+    @PreAuthorize("hasRole('FLEET_COORDINATOR')")
+    @DeleteMapping("/trips/{id}/assignments/{assignmentId}")
+    public List<TripAssignmentResponse> deleteAssignment(@PathVariable UUID id, @PathVariable UUID assignmentId) {
+        return tripAssignmentService.deleteAssignment(SecurityUtils.getCurrentUserId(), id, assignmentId);
     }
 }

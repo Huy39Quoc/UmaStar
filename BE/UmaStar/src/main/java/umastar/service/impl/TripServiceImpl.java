@@ -18,6 +18,7 @@ import umastar.exception.AppException;
 import umastar.exception.ErrorCode;
 import umastar.mapper.TripMapper;
 import umastar.repository.TransportOrderRepository;
+import umastar.repository.TripAssignmentRepository;
 import umastar.repository.TripRepository;
 import umastar.repository.UserRepository;
 import umastar.repository.VehicleRepository;
@@ -41,6 +42,7 @@ public class TripServiceImpl implements TripService {
     static final Set<OrderStatus> PLANNABLE_ORDER_STATUSES = EnumSet.of(OrderStatus.APPROVED, OrderStatus.DOC_PROCESSING, OrderStatus.READY);
 
     private final TripRepository tripRepository;
+    private final TripAssignmentRepository assignmentRepository;
     private final TransportOrderRepository orderRepository;
     private final VehicleRepository vehicleRepository;
     private final UserRepository userRepository;
@@ -50,15 +52,18 @@ public class TripServiceImpl implements TripService {
 
     @Autowired
     public TripServiceImpl(TripRepository tripRepository,
+                           TripAssignmentRepository assignmentRepository,
                            TransportOrderRepository orderRepository,
                            VehicleRepository vehicleRepository,
                            UserRepository userRepository,
                            TripMapper tripMapper,
                            NotificationService notificationService) {
-        this(tripRepository, orderRepository, vehicleRepository, userRepository, tripMapper, notificationService, Clock.systemUTC());
+        this(tripRepository, assignmentRepository, orderRepository, vehicleRepository, userRepository, tripMapper,
+                notificationService, Clock.systemUTC());
     }
 
     TripServiceImpl(TripRepository tripRepository,
+                    TripAssignmentRepository assignmentRepository,
                     TransportOrderRepository orderRepository,
                     VehicleRepository vehicleRepository,
                     UserRepository userRepository,
@@ -66,6 +71,7 @@ public class TripServiceImpl implements TripService {
                     NotificationService notificationService,
                     Clock clock) {
         this.tripRepository = tripRepository;
+        this.assignmentRepository = assignmentRepository;
         this.orderRepository = orderRepository;
         this.vehicleRepository = vehicleRepository;
         this.userRepository = userRepository;
@@ -99,6 +105,7 @@ public class TripServiceImpl implements TripService {
         requirePlannableOrder(trip.getOrder());
         validateSchedule(request);
         requireStopsWithinSchedule(trip, request);
+        requireAssigneesAvailableForSchedule(trip, request);
         Vehicle vehicle = requireUsableVehicle(request, trip.getOrder(), tripId);
 
         tripMapper.applySchedule(trip, request, vehicle);
@@ -149,7 +156,7 @@ public class TripServiceImpl implements TripService {
         }
     }
 
-    /** Hủy trạng thái đã xác nhận khi kế hoạch hoặc danh sách điểm dừng của chuyến thay đổi. */
+    /** Hủy trạng thái đã xác nhận khi kế hoạch, điểm dừng hoặc phân công nhân sự của chuyến thay đổi. */
     static void clearConfirmation(Trip trip) {
         if (trip.isConfirmed()) {
             trip.setConfirmed(false);
@@ -200,5 +207,21 @@ public class TripServiceImpl implements TripService {
             throw new AppException(ErrorCode.TRIP_VEHICLE_SCHEDULE_CONFLICT);
         }
         return vehicle;
+    }
+
+    /** Đổi lịch chuyến không được làm nhân sự đã phân công rơi vào trùng lịch với chuyến khác. */
+    private void requireAssigneesAvailableForSchedule(Trip trip, CreateTripRequest request) {
+        List<UUID> assigneeIds = trip.getAssignments().stream()
+                .map(TripAssignment::getUser)
+                .map(u -> u.getId())
+                .distinct()
+                .toList();
+        for (UUID assigneeId : assigneeIds) {
+            if (assignmentRepository.existsUserAssignmentOverlapping(assigneeId, trip.getId(),
+                    ACTIVE_TRIP_STATUSES, request.plannedStart(), request.plannedEnd())) {
+                throw new AppException(ErrorCode.TRIP_ASSIGNEE_SCHEDULE_CONFLICT,
+                        "Lịch mới làm nhân sự đã phân công bị trùng với chuyến khác");
+            }
+        }
     }
 }

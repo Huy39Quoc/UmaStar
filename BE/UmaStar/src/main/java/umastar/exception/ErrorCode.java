@@ -129,7 +129,13 @@ public enum ErrorCode {
 
     // ========================= TRIP_STOP, ASSIGNMENT (1600 - 1699) =========================
     TRIP_STOP_NOT_FOUND(1600, "Không tìm thấy điểm dừng của chuyến", HttpStatus.NOT_FOUND),
-    TRIP_STOP_INVALID(1601, "Điểm dừng của chuyến không hợp lệ", HttpStatus.BAD_REQUEST);
+    TRIP_STOP_INVALID(1601, "Điểm dừng của chuyến không hợp lệ", HttpStatus.BAD_REQUEST),
+
+    // Phân công Tài xế / Escort cho chuyến (dải 1610 - 1619; 1602 - 1609 dành cho điểm dừng)
+    TRIP_ASSIGNMENT_NOT_FOUND(1610, "Không tìm thấy phân công của chuyến", HttpStatus.NOT_FOUND),
+    TRIP_ASSIGNEE_INVALID(1611, "Người được phân công cho chuyến không hợp lệ", HttpStatus.BAD_REQUEST),
+    TRIP_ASSIGNEE_ALREADY_ASSIGNED(1612, "Người này đã được phân công vai trò này trên chuyến", HttpStatus.CONFLICT),
+    TRIP_ASSIGNEE_SCHEDULE_CONFLICT(1613, "Người này đã được phân công cho chuyến khác trùng thời gian", HttpStatus.CONFLICT);
 
     private final int code;
     private final String message;

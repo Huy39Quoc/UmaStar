@@ -23,7 +23,7 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     List<Trip> findByOrderIdAndStatus(UUID orderId, TripStatus status);
 
     /** Chuyến kèm đơn, Coordinator phụ trách đơn, phương tiện, người lập kế hoạch và phân công để xử lý/dựng response không phát sinh thêm truy vấn. */
-    @EntityGraph(attributePaths = {"order", "order.coordinator", "vehicle", "plannedBy", "assignments", "assignments.user"})
+    @EntityGraph(attributePaths = {"order", "order.coordinator", "vehicle", "plannedBy", "assignments", "assignments.user", "assignments.assignedBy"})
     Optional<Trip> findWithDetailsById(UUID id);
 
     /** Số thứ tự lớn nhất đang dùng trong đơn (kể cả chuyến đã hủy để số thứ tự không bao giờ bị dùng lại); 0 nếu đơn chưa có chuyến. */

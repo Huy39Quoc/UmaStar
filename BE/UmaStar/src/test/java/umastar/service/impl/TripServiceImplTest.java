@@ -21,6 +21,7 @@ import umastar.exception.AppException;
 import umastar.exception.ErrorCode;
 import umastar.mapper.TripMapper;
 import umastar.repository.TransportOrderRepository;
+import umastar.repository.TripAssignmentRepository;
 import umastar.repository.TripRepository;
 import umastar.repository.UserRepository;
 import umastar.repository.VehicleRepository;
@@ -52,6 +53,8 @@ class TripServiceImplTest {
     @Mock
     private TripRepository tripRepository;
     @Mock
+    private TripAssignmentRepository assignmentRepository;
+    @Mock
     private TransportOrderRepository orderRepository;
     @Mock
     private VehicleRepository vehicleRepository;
@@ -61,7 +64,7 @@ class TripServiceImplTest {
     private NotificationService notificationService;
 
     private TripServiceImpl service() {
-        return new TripServiceImpl(tripRepository, orderRepository, vehicleRepository, userRepository,
+        return new TripServiceImpl(tripRepository, assignmentRepository, orderRepository, vehicleRepository, userRepository,
                 new TripMapper(), notificationService, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -229,6 +232,41 @@ class TripServiceImplTest {
                 truck.getId(), null, NOW.plus(2, ChronoUnit.DAYS).plus(3, ChronoUnit.HOURS), NOW.plus(3, ChronoUnit.DAYS));
         assertEquals(ErrorCode.TRIP_INVALID_SCHEDULE,
                 assertThrows(AppException.class, () -> service().updateTrip(coordId, trip.getId(), tooLate))
+                        .getErrorCode());
+    }
+
+    @Test
+    void updateTripRejectsScheduleConflictingWithAssignedStaff() {
+        UUID coordId = UUID.randomUUID();
+        User coord = user(coordId, "Điều Phối A");
+        TransportOrder order = order(UUID.randomUUID(), coord, OrderStatus.APPROVED, 2);
+        Vehicle truck = vehicle(UUID.randomUUID(), VehicleStatus.AVAILABLE, 4);
+
+        Trip trip = new Trip();
+        trip.setId(UUID.randomUUID());
+        trip.setOrder(order);
+        trip.setVehicle(truck);
+        trip.setSequenceNo(1);
+        trip.setStatus(TripStatus.PLANNED);
+        trip.setPlannedBy(coord);
+
+        UUID driverId = UUID.randomUUID();
+        TripAssignment assignment = new TripAssignment();
+        assignment.setTrip(trip);
+        assignment.setUser(user(driverId, "Tài Xế Bận"));
+        trip.getAssignments().add(assignment);
+
+        Instant newStart = NOW.plus(4, ChronoUnit.DAYS);
+        Instant newEnd = NOW.plus(5, ChronoUnit.DAYS);
+        CreateTripRequest req = new CreateTripRequest(truck.getId(), null, newStart, newEnd);
+
+        when(tripRepository.findWithDetailsById(trip.getId())).thenReturn(Optional.of(trip));
+        when(assignmentRepository.existsUserAssignmentOverlapping(
+                driverId, trip.getId(), TripServiceImpl.ACTIVE_TRIP_STATUSES, newStart, newEnd))
+                .thenReturn(true);
+
+        assertEquals(ErrorCode.TRIP_ASSIGNEE_SCHEDULE_CONFLICT,
+                assertThrows(AppException.class, () -> service().updateTrip(coordId, trip.getId(), req))
                         .getErrorCode());
     }
 
