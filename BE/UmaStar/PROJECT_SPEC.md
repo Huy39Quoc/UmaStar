@@ -88,6 +88,7 @@
 | `umastar.controller` | `class` | [`ProfileController`](src/main/java/umastar/controller/ProfileController.java) | API xem và cập nhật hồ sơ cá nhân của người dùng đang đăng nhập. |
 | `umastar.controller` | `class` | [`RegulationController`](src/main/java/umastar/controller/RegulationController.java) | API quản lý quy định kiểm dịch (chỉ dành cho Transport Specialist). |
 | `umastar.controller` | `class` | [`TripController`](src/main/java/umastar/controller/TripController.java) | API lập kế hoạch chuyến vận chuyển (Flow 3). Gốc {@code /api/v1} vì có cả API theo đơn ({@code /orders/{orderId}/trips}) lẫn theo chuyến ({@code /trips/{id}}). |
+| `umastar.controller` | `class` | [`TripExecutionController`](src/main/java/umastar/controller/TripExecutionController.java) | Thực hiện chuyến trên đường (Flow 4): thao tác của Tài xế / Escort được phân công. Gốc {@code /api/v1} vì các API đều theo chuyến. |
 | `umastar.controller` | `class` | [`UserController`](src/main/java/umastar/controller/UserController.java) | API quản lý tài khoản nhân viên & người dùng (chỉ dành cho Logistics Manager). |
 | `umastar.controller` | `class` | [`VehicleController`](src/main/java/umastar/controller/VehicleController.java) | API quản lý phương tiện vận chuyển (chỉ dành cho Fleet Coordinator). |
 | `umastar.dto.request` | `record` | [`ApproveOrderRequest`](src/main/java/umastar/dto/request/ApproveOrderRequest.java) | Yêu cầu duyệt đơn ({@code POST /api/v1/orders/{id}/approve}): báo giá (lớn hơn 0, tối đa 2 chữ số thập phân) kèm mã tiền tệ 3 chữ cái (được cắt khoảng trắng và viết hoa), và hai người phụ trách. Vai trò và trạng thái của hai người này do service kiểm tra. |
@@ -103,6 +104,7 @@
 | `umastar.dto.request` | `record` | [`CreateRegulationRequest`](src/main/java/umastar/dto/request/CreateRegulationRequest.java) | Yêu cầu tạo quy định kiểm dịch ({@code POST /api/v1/regulations}). {@code cityId} để trống nghĩa là quy định áp dụng toàn quốc. {@code requiredDocTypes} phải có ít nhất một loại (kiểm tra ở tầng service để trả mã lỗi riêng REGULATION_DOCS_REQUIRED). {@code quarantineDays} và {@code effectiveDate} là tùy chọn; ngày sai định dạng hoặc không có thật (VD 2026-02-30) bị từ chối ngay khi đọc JSON. |
 | `umastar.dto.request` | `record` | [`CreateTripAssignmentRequest`](src/main/java/umastar/dto/request/CreateTripAssignmentRequest.java) | Yêu cầu phân công một người vào chuyến ({@code POST /api/v1/trips/{id}/assignments}). Vai trò phân công phải khớp với vai trò tài khoản của người được chọn: {@code DRIVER} cần tài khoản {@code DRIVER}, {@code ESCORT} cần tài khoản {@code ESCORT}. |
 | `umastar.dto.request` | `record` | [`CreateTripRequest`](src/main/java/umastar/dto/request/CreateTripRequest.java) | Yêu cầu tạo chuyến cho một đơn ({@code POST /api/v1/orders/{orderId}/trips}); cũng là nội dung của {@code PUT /api/v1/trips/{id}} (thay thế toàn bộ). {@code flightNumber} chỉ dành cho chặng đường không. Các quy tắc cần ngữ cảnh (xe sẵn sàng, đủ sức chứa, không trùng lịch, thời gian không ở quá khứ, {@code plannedEnd > plannedStart}) do service kiểm tra. |
+| `umastar.dto.request` | `record` | [`CreateTripStatusLogRequest`](src/main/java/umastar/dto/request/CreateTripStatusLogRequest.java) | Báo cáo một mốc lộ trình ({@code POST /api/v1/trips/{id}/status-logs}). Chỉ nhận {@code ARRIVED_STOP} (đã đến điểm dừng) và {@code CUSTOMS_CLEARED} (đã thông quan tại điểm dừng hải quan); {@code DEPARTED} do API bắt đầu chuyến ghi, {@code DELIVERED} do bàn giao ghi. {@code reportedAt} bỏ trống nghĩa là báo tại thời điểm hiện tại. Tọa độ tùy chọn nhưng phải đi cùng nhau. |
 | `umastar.dto.request` | `record` | [`CreateUserRequest`](src/main/java/umastar/dto/request/CreateUserRequest.java) | Yêu cầu tạo tài khoản nhân viên do Logistics Manager thực hiện ({@code POST /api/v1/users}). |
 | `umastar.dto.request` | `record` | [`CreateVehicleRequest`](src/main/java/umastar/dto/request/CreateVehicleRequest.java) | Yêu cầu tạo phương tiện ({@code POST /api/v1/vehicles}). Phương tiện mới luôn ở trạng thái {@code AVAILABLE}. Biển số / mã được cắt khoảng trắng và viết hoa để việc kiểm tra trùng không phụ thuộc hoa thường. |
 | `umastar.dto.request` | `record` | [`ForgotPasswordRequest`](src/main/java/umastar/dto/request/ForgotPasswordRequest.java) | Yêu cầu gửi hướng dẫn đặt lại mật khẩu qua email. Email được cắt khoảng trắng và viết thường. |
@@ -153,6 +155,7 @@
 | `umastar.dto.response` | `record` | [`TripAssignmentResponse`](src/main/java/umastar/dto/response/TripAssignmentResponse.java) | Một phân công Tài xế / Escort trên chuyến. {@code assignedByName} là null nếu không xác định được người phân công. |
 | `umastar.dto.response` | `record` | [`TripHorseResponse`](src/main/java/umastar/dto/response/TripHorseResponse.java) | Con ngựa mà đội vận chuyển cần chăm sóc trên chuyến, kèm số chuồng và các ghi chú chăm sóc của đơn. |
 | `umastar.dto.response` | `record` | [`TripResponse`](src/main/java/umastar/dto/response/TripResponse.java) | Một chuyến của đơn vận chuyển. Các trường thực tế ({@code actualStart}, {@code actualEnd}), xác nhận và hủy là null cho tới khi chuyến đi qua bước tương ứng. |
+| `umastar.dto.response` | `record` | [`TripStatusLogResponse`](src/main/java/umastar/dto/response/TripStatusLogResponse.java) | Một mốc lộ trình đã ghi, kèm trạng thái mới của điểm dừng và của chuyến sau khi báo cáo ({@code manual=true} nghĩa là Coordinator nhập thay người thực hiện). |
 | `umastar.dto.response` | `record` | [`TripStopResponse`](src/main/java/umastar/dto/response/TripStopResponse.java) | Một điểm dừng của chuyến, theo thứ tự {@code sequenceNo} (liên tục từ 1). Các mốc thực tế là null cho tới khi chuyến chạy tới điểm dừng này. |
 | `umastar.dto.response` | `record` | [`TripTeammateResponse`](src/main/java/umastar/dto/response/TripTeammateResponse.java) | Đồng đội cùng được phân công trên chuyến (để Tài xế / Escort liên lạc với nhau). |
 | `umastar.dto.response` | `record` | [`TripVehicleResponse`](src/main/java/umastar/dto/response/TripVehicleResponse.java) | Tóm tắt phương tiện của một chuyến. |
@@ -221,6 +224,7 @@
 | `umastar.mapper` | `class` | [`RegulationMapper`](src/main/java/umastar/mapper/RegulationMapper.java) | Chuyển đổi Entity ↔ DTO cho quy định kiểm dịch. |
 | `umastar.mapper` | `class` | [`TripAssignmentMapper`](src/main/java/umastar/mapper/TripAssignmentMapper.java) | Chuyển đổi Entity ↔ DTO cho phân công Tài xế / Escort. Mọi kiểm tra nghiệp vụ do service làm trước khi gọi vào đây. |
 | `umastar.mapper` | `class` | [`TripMapper`](src/main/java/umastar/mapper/TripMapper.java) | Chuyển đổi Entity ↔ DTO cho chuyến vận chuyển. Mọi kiểm tra nghiệp vụ do service làm trước khi gọi vào đây. |
+| `umastar.mapper` | `class` | [`TripStatusLogMapper`](src/main/java/umastar/mapper/TripStatusLogMapper.java) | Chuyển đổi Entity ↔ DTO cho nhật ký mốc lộ trình. Mọi kiểm tra nghiệp vụ do service làm trước khi gọi vào đây. |
 | `umastar.mapper` | `class` | [`TripStopMapper`](src/main/java/umastar/mapper/TripStopMapper.java) | Chuyển đổi Entity ↔ DTO cho điểm dừng của chuyến. |
 | `umastar.mapper` | `class` | [`UserMapper`](src/main/java/umastar/mapper/UserMapper.java) | Chuyển đổi DTO ↔ Entity cho hồ sơ cá nhân ({@code /profile}) và quản lý người dùng ({@code /users}). |
 | `umastar.mapper` | `class` | [`VehicleMapper`](src/main/java/umastar/mapper/VehicleMapper.java) | Chuyển đổi Entity ↔ DTO cho phương tiện. |
@@ -236,6 +240,7 @@
 | `umastar.repository` | `interface` | [`TransportOrderRepository`](src/main/java/umastar/repository/TransportOrderRepository.java) | - |
 | `umastar.repository` | `interface` | [`TripAssignmentRepository`](src/main/java/umastar/repository/TripAssignmentRepository.java) | - |
 | `umastar.repository` | `interface` | [`TripRepository`](src/main/java/umastar/repository/TripRepository.java) | - |
+| `umastar.repository` | `interface` | [`TripStatusLogRepository`](src/main/java/umastar/repository/TripStatusLogRepository.java) | Nhật ký các mốc trạng thái của chuyến (xuất phát, đến điểm dừng, thông quan, giao hàng). |
 | `umastar.repository` | `interface` | [`UserRepository`](src/main/java/umastar/repository/UserRepository.java) | - |
 | `umastar.repository` | `interface` | [`VehicleRepository`](src/main/java/umastar/repository/VehicleRepository.java) | - |
 | `umastar.security` | `record` | [`AccessTokenClaims`](src/main/java/umastar/security/AccessTokenClaims.java) | Noi dung da xac thuc cua access token. |
@@ -258,6 +263,7 @@
 | `umastar.service` | `interface` | [`OrderService`](src/main/java/umastar/service/OrderService.java) | Nghiệp vụ đơn vận chuyển (Flow 1). Quyền theo role do controller kiểm tra, service lo phạm vi dữ liệu và quy tắc nghiệp vụ. |
 | `umastar.service` | `interface` | [`RegulationService`](src/main/java/umastar/service/RegulationService.java) | Nghiệp vụ quản lý quy định kiểm dịch theo quốc gia / thành phố (Transport Specialist). |
 | `umastar.service` | `interface` | [`TripAssignmentService`](src/main/java/umastar/service/TripAssignmentService.java) | Phân công Tài xế ({@code DRIVER}) và nhân viên đi kèm ({@code ESCORT}) cho chuyến (Flow 3). Chỉ Coordinator được phân công cho đơn của chuyến, và chỉ khi chuyến còn PLANNED. Mọi phương thức trả về toàn bộ danh sách phân công của chuyến sau thay đổi (tài xế trước, rồi escort, theo thời điểm phân công). <p>Thay đổi nhân sự làm chuyến mất trạng thái đã xác nhận để Coordinator xác nhận lại (việc kiểm tra đủ nhân sự tối thiểu và thông báo cho người được phân công thuộc bước xác nhận kế hoạch chuyến). |
+| `umastar.service` | `interface` | [`TripExecutionService`](src/main/java/umastar/service/TripExecutionService.java) | Thực hiện chuyến trên đường (Flow 4): thao tác của Tài xế / Escort được phân công làm chuyến đổi trạng thái theo {@link umastar.statemachine.TripStateMachine}. |
 | `umastar.service` | `interface` | [`TripService`](src/main/java/umastar/service/TripService.java) | Nghiệp vụ lập kế hoạch chuyến vận chuyển (Flow 3), dành cho Fleet Coordinator được phân công đơn. |
 | `umastar.service` | `interface` | [`TripStopService`](src/main/java/umastar/service/TripStopService.java) | Quản lý điểm dừng của chuyến (Flow 3). Chỉ Coordinator được phân công cho đơn của chuyến, và chỉ khi chuyến còn PLANNED. Mọi phương thức trả về toàn bộ danh sách điểm dừng sau thay đổi, theo thứ tự {@code sequenceNo} (luôn liên tục từ 1). Mỗi lần thay đổi đảm bảo: ORIGIN (nếu có) ở đầu và DESTINATION (nếu có) ở cuối, mỗi loại tối đa một điểm; giờ đến dự kiến tăng dần và nằm trong khoảng của chuyến; OTHER có tên loại; tọa độ hợp lệ. Việc chuyến đã đủ ORIGIN/DESTINATION và (đơn quốc tế) có CUSTOMS được kiểm tra khi xác nhận kế hoạch chuyến. |
 | `umastar.service` | `interface` | [`UserService`](src/main/java/umastar/service/UserService.java) | Nghiệp vụ hồ sơ cá nhân (/profile) và quản lý người dùng (/users). |
@@ -277,12 +283,14 @@
 | `umastar.service.impl` | `class` | [`OrderServiceImpl`](src/main/java/umastar/service/impl/OrderServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`RegulationServiceImpl`](src/main/java/umastar/service/impl/RegulationServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripAssignmentServiceImpl`](src/main/java/umastar/service/impl/TripAssignmentServiceImpl.java) | `@Service` |
+| `umastar.service.impl` | `class` | [`TripExecutionServiceImpl`](src/main/java/umastar/service/impl/TripExecutionServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripServiceImpl`](src/main/java/umastar/service/impl/TripServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripStopServiceImpl`](src/main/java/umastar/service/impl/TripStopServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`UserServiceImpl`](src/main/java/umastar/service/impl/UserServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`VehicleServiceImpl`](src/main/java/umastar/service/impl/VehicleServiceImpl.java) | `@Service` |
 | `umastar.statemachine` | `class` | [`ApprovalStateMachine`](src/main/java/umastar/statemachine/ApprovalStateMachine.java) | Máy trạng thái tập trung cho {@link ApprovalStatus} của giấy tờ pháp lý; mọi chuyển trạng thái không hợp lệ đều trả 409 Conflict. <pre> MISSING ──► SUBMITTED ──► UNDER_REVIEW ──► APPROVED ▲ │ └── REJECTED ◄──┘ </pre> {@code REJECTED → SUBMITTED} cho phép tải giấy tờ khác lên sau khi bị từ chối (nếu không giấy tờ sẽ kẹt vĩnh viễn); {@code APPROVED} là trạng thái cuối. Không được bỏ bước: ví dụ không thể duyệt giấy tờ chưa qua nộp cơ quan chức năng. |
 | `umastar.statemachine` | `class` | [`OrderStateMachine`](src/main/java/umastar/statemachine/OrderStateMachine.java) | Máy trạng thái tập trung cho {@link OrderStatus}; mọi chuyển trạng thái không hợp lệ đều trả 409 Conflict. |
+| `umastar.statemachine` | `class` | [`TripStateMachine`](src/main/java/umastar/statemachine/TripStateMachine.java) | Máy trạng thái tập trung cho {@link TripStatus}: {@code PLANNED → DEPARTED → IN_TRANSIT → DELIVERED}, và chỉ chuyến {@code PLANNED} mới hủy được ({@code CANCELLED}). DELIVERED và CANCELLED là trạng thái cuối. Mọi chuyển trạng thái không hợp lệ đều trả 409 Conflict. |
 | `umastar.storage` | `enum` | [`AllowedFileType`](src/main/java/umastar/storage/AllowedFileType.java) | Cac dinh dang file duoc phep. Kiem tra 3 lop: duoi file, MIME khai bao, va quan trong nhat la "chu ky" (magic bytes) o dau file, vi duoi va MIME do client tu khai bao nen co the gia mao. |
 | `umastar.storage` | `enum` | [`FileCategory`](src/main/java/umastar/storage/FileCategory.java) | Loai file nghiep vu: quyet dinh thu muc luu, dung luong toi da va dinh dang cho phep. Gioi han o day KHONG duoc lon hon MAX_FILE_SIZE trong .env (Spring chan truoc khi toi day). |
 | `umastar.storage` | `class` | [`FileValidator`](src/main/java/umastar/storage/FileValidator.java) | Kiểm tra tệp tải lên dùng chung cho mọi backend lưu trữ (local và Cloudinary): kiểm tra rỗng, giới hạn dung lượng theo {@link FileCategory}, tên file, đuôi, MIME và magic bytes. |
@@ -374,6 +382,8 @@
 | `TripController` | `PATCH` | `/api/v1/trips/{id}/stops/reorder` | `reorderStops()` | [FLEET_COORDINATOR] Sắp xếp lại điểm dừng |
 | `TripController` | `POST` | `/api/v1/trips/{id}/assignments` | `addAssignment()` | [FLEET_COORDINATOR] Phân công Tài xế / Escort |
 | `TripController` | `DELETE` | `/api/v1/trips/{id}/assignments/{assignmentId}` | `deleteAssignment()` | [FLEET_COORDINATOR] Gỡ phân công Tài xế / Escort |
+| `TripExecutionController` | `POST` | `/api/v1/trips/{id}/start` | `startTrip()` | [DRIVER, ESCORT] Bắt đầu chuyến |
+| `TripExecutionController` | `POST` | `/api/v1/trips/{id}/status-logs` | `reportStatusLog()` | [DRIVER, ESCORT, FLEET_COORDINATOR] Báo cáo mốc lộ trình |
 | `UserController` | `POST` | `/api/v1/users` | `createUser()` | [LOGISTICS_MANAGER] Tạo tài khoản nhân viên |
 | `UserController` | `GET` | `/api/v1/users` | `listUsers()` | [LOGISTICS_MANAGER] Danh sách người dùng |
 | `UserController` | `GET` | `/api/v1/users/{id}` | `getUser()` | [LOGISTICS_MANAGER] Chi tiết người dùng |
@@ -462,6 +472,9 @@
 - **`TripAssignmentServiceImpl`** (`src/main/java/umastar/service/impl/TripAssignmentServiceImpl.java`)
   - `addAssignment(UUID coordinatorId, UUID tripId, CreateTripAssignmentRequest request)` -> `List<TripAssignmentResponse>`: Thứ tự kiểm tra: chuyến → đúng Coordinator → chuyến còn PLANNED → người được chọn → trùng phân công → trùng lịch; mọi kiểm tra chạy trước khi ghi.
   - `deleteAssignment(UUID coordinatorId, UUID tripId, UUID assignmentId)` -> `List<TripAssignmentResponse>`
+- **`TripExecutionServiceImpl`** (`src/main/java/umastar/service/impl/TripExecutionServiceImpl.java`)
+  - `startTrip(UUID userId, UUID tripId)` -> `TripResponse`: Thứ tự kiểm tra: chuyến → người gọi được phân công → chuyển trạng thái hợp lệ → đã xác nhận → đơn sẵn sàng → xe sẵn sàng; chỉ ghi sau khi mọi kiểm tra qua.
+  - `reportStatusLog(UUID userId, Role role, UUID tripId, CreateTripStatusLogRequest request)` -> `TripStatusLogResponse`: Thứ tự kiểm tra: chuyến → người báo → chuyến đang chạy → loại mốc → điểm dừng → giờ/tọa độ/ảnh → trạng thái & thứ tự điểm dừng; chỉ ghi khi mọi kiểm tra qua.
 - **`TripServiceImpl`** (`src/main/java/umastar/service/impl/TripServiceImpl.java`)
   - `createTrip(UUID coordinatorId, UUID orderId, CreateTripRequest request)` -> `TripResponse`: Thứ tự kiểm tra: đơn → đúng Coordinator → đơn còn lập chuyến được → lịch → phương tiện; mọi kiểm tra chạy trước khi ghi dữ liệu.
   - `updateTrip(UUID coordinatorId, UUID tripId, CreateTripRequest request)` -> `TripResponse`
@@ -498,6 +511,7 @@
 - **`TransportOrderRepository`** (`src/main/java/umastar/repository/TransportOrderRepository.java`)
 - **`TripAssignmentRepository`** (`src/main/java/umastar/repository/TripAssignmentRepository.java`)
 - **`TripRepository`** (`src/main/java/umastar/repository/TripRepository.java`)
+- **`TripStatusLogRepository`** (`src/main/java/umastar/repository/TripStatusLogRepository.java`)
 - **`UserRepository`** (`src/main/java/umastar/repository/UserRepository.java`)
 - **`VehicleRepository`** (`src/main/java/umastar/repository/VehicleRepository.java`)
 

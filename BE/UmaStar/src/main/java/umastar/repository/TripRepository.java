@@ -24,8 +24,9 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     @EntityGraph(attributePaths = {"assignments", "assignments.user"})
     List<Trip> findByOrderIdAndStatus(UUID orderId, TripStatus status);
 
-    /** Chuyến kèm đơn, Coordinator phụ trách đơn, phương tiện, người lập kế hoạch và phân công để xử lý/dựng response không phát sinh thêm truy vấn. */
-    @EntityGraph(attributePaths = {"order", "order.coordinator", "vehicle", "plannedBy", "assignments", "assignments.user", "assignments.assignedBy"})
+    /** Chuyến kèm đơn, Coordinator phụ trách đơn, Customer, phương tiện, người lập kế hoạch và phân công để xử lý/dựng response không phát sinh thêm truy vấn. */
+    @EntityGraph(attributePaths = {"order", "order.coordinator", "order.customer", "order.customer.user",
+            "vehicle", "plannedBy", "assignments", "assignments.user", "assignments.assignedBy"})
     Optional<Trip> findWithDetailsById(UUID id);
 
     /** Các chuyến mà người dùng được phân công (mọi vai trò, mọi trạng thái), kèm đơn và phương tiện; phân trang theo {@code pageable}. */
