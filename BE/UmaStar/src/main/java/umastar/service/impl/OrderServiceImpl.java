@@ -24,10 +24,14 @@ import umastar.entity.Customer;
 import umastar.entity.Horse;
 import umastar.entity.OrderHorse;
 import umastar.entity.TransportOrder;
+import umastar.entity.Trip;
+import umastar.entity.TripAssignment;
+import umastar.entity.User;
 import umastar.enums.NotificationType;
 import umastar.enums.OrderStatus;
 import umastar.enums.Role;
 import umastar.enums.TransportType;
+import umastar.enums.TripStatus;
 import umastar.exception.AppException;
 import umastar.exception.ErrorCode;
 import umastar.mapper.OrderMapper;
@@ -37,6 +41,7 @@ import umastar.repository.CustomerRepository;
 import umastar.repository.HorseRepository;
 import umastar.repository.OrderHorseRepository;
 import umastar.repository.TransportOrderRepository;
+import umastar.repository.TripRepository;
 import umastar.repository.UserRepository;
 import umastar.service.NotificationService;
 import umastar.service.OrderService;
@@ -54,6 +59,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -79,6 +85,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderProperties orderProperties;
     private final NotificationService notificationService;
     private final UserRepository userRepository;
+    private final TripRepository tripRepository;
     private final Clock clock;
 
     @Autowired
@@ -93,10 +100,11 @@ public class OrderServiceImpl implements OrderService {
                             StoredImageUrlPolicy imageUrlPolicy,
                             OrderProperties orderProperties,
                             NotificationService notificationService,
-                            UserRepository userRepository) {
+                            UserRepository userRepository,
+                            TripRepository tripRepository) {
         this(orderRepository, orderHorseRepository, customerRepository, countryRepository, cityRepository,
                 horseRepository, orderMapper, orderCodeGenerator, imageUrlPolicy, orderProperties,
-                notificationService, userRepository, Clock.systemUTC());
+                notificationService, userRepository, tripRepository, Clock.systemUTC());
     }
 
     OrderServiceImpl(TransportOrderRepository orderRepository,
@@ -111,6 +119,7 @@ public class OrderServiceImpl implements OrderService {
                      OrderProperties orderProperties,
                      NotificationService notificationService,
                      UserRepository userRepository,
+                     TripRepository tripRepository,
                      Clock clock) {
         this.orderRepository = orderRepository;
         this.orderHorseRepository = orderHorseRepository;
@@ -124,6 +133,7 @@ public class OrderServiceImpl implements OrderService {
         this.orderProperties = orderProperties;
         this.notificationService = notificationService;
         this.userRepository = userRepository;
+        this.tripRepository = tripRepository;
         this.clock = clock;
     }
 
@@ -169,7 +179,7 @@ public class OrderServiceImpl implements OrderService {
 
     /**
      * Quyền hủy theo role được kiểm tra sau đồ thị trạng thái: từ IN_TRANSIT trở đi ai cũng nhận 409; từ READY khách hàng nhận
-     * 403 còn Manager hủy được. Khi chuyến (P6) ra đời, hủy đơn phải xử lý thêm các chuyến đang gắn với đơn.
+     * 403 còn Manager hủy được. Mọi chuyến PLANNED gắn với đơn sẽ tự động bị hủy theo để giải phóng phương tiện và thông báo.
      */
     @Override
     @Transactional
@@ -185,17 +195,44 @@ public class OrderServiceImpl implements OrderService {
             throw new AppException(ErrorCode.ORDER_CANCEL_NOT_ALLOWED);
         }
 
+        User actor = userRepository.getReferenceById(userId);
+        Instant now = clock.instant();
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancelReason(request.reason());
-        order.setCancelledBy(userRepository.getReferenceById(userId));
-        order.setCancelledAt(clock.instant());
+        order.setCancelledBy(actor);
+        order.setCancelledAt(now);
         TransportOrder saved = orderRepository.saveAndFlush(order);
 
+        cancelPlannedTrips(saved, actor, now, request.reason());
         if (!byCustomer) {
             notificationService.notify(saved.getCustomer().getUser().getId(), NotificationType.STATUS_UPDATE,
                     "Đơn " + saved.getOrderCode() + " đã bị hủy", "Lý do: " + request.reason(), saved.getId(), null);
         }
         return orderMapper.toOrderResponse(saved);
+    }
+
+    private void cancelPlannedTrips(TransportOrder order, User actor, Instant now, String reason) {
+        List<Trip> plannedTrips = tripRepository.findByOrderIdAndStatus(order.getId(), TripStatus.PLANNED);
+        if (plannedTrips.isEmpty()) {
+            return;
+        }
+        String tripReason = "Đơn gốc đã bị hủy: " + reason;
+        Set<UUID> recipients = new LinkedHashSet<>();
+        if (order.getCoordinator() != null) {
+            recipients.add(order.getCoordinator().getId());
+        }
+        for (Trip trip : plannedTrips) {
+            trip.setStatus(TripStatus.CANCELLED);
+            trip.setCancelReason(tripReason);
+            trip.setCancelledBy(actor);
+            trip.setCancelledAt(now);
+            for (TripAssignment assignment : trip.getAssignments()) {
+                recipients.add(assignment.getUser().getId());
+            }
+        }
+        tripRepository.saveAllAndFlush(plannedTrips);
+        notificationService.notifyUsers(recipients, NotificationType.STATUS_UPDATE,
+                "Các chuyến của đơn " + order.getOrderCode() + " đã bị hủy", tripReason, order.getId(), null);
     }
 
     /** Kết quả tra cứu và kiểm tra một yêu cầu tạo/sửa đơn, để service ghi dữ liệu mà không phải tra cứu lại. */

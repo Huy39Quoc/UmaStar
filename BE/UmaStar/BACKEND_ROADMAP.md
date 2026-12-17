@@ -93,11 +93,11 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 ## P6 — Lập kế hoạch chuyến, Điểm dừng & Phân công (Flow 3)
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Tạo / Sửa / Hủy chuyến | `POST /api/v1/orders/{orderId}/trips`, `PUT /api/v1/trips/{id}`, `POST /api/v1/trips/{id}/cancel` | `FLEET_COORDINATOR` | Đơn ở `APPROVED`/`DOC_PROCESSING`/`READY` và phải được gán cho chính Coordinator đó; xe `AVAILABLE`, đủ `capacityHorses`, không trùng lịch; `plannedEnd > plannedStart`, `plannedStart` không ở quá khứ; ghi `plannedBy = currentCoordinator`; sửa/hủy chỉ khi `PLANNED` |
-| [ ] | Quản lý điểm dừng | `POST/PUT/DELETE /api/v1/trips/{id}/stops`, `PATCH /api/v1/trips/{id}/stops/reorder` | `FLEET_COORDINATOR` | `sequenceNo` liên tục từ 1; đầu `ORIGIN`, cuối `DESTINATION`; `plannedArrival` tăng dần trong khoảng chuyến; `OTHER` bắt buộc `customTypeName`; tọa độ hợp lệ; quốc tế có ≥ 1 `CUSTOMS`; chỉ sửa khi `PLANNED` |
-| [ ] | Phân công Tài xế / Escort | `POST /api/v1/trips/{id}/assignments`, `DELETE /api/v1/trips/{id}/assignments/{id}` | `FLEET_COORDINATOR` | User `ACTIVE`, role khớp `AssignmentRole` (`DRIVER` hoặc `ESCORT`); không trùng người/vai trên 1 chuyến; không trùng lịch chuyến khác; đường bộ ≥ 1 `DRIVER`, mọi chuyến ≥ 1 `ESCORT` |
-| [ ] | Xác nhận kế hoạch chuyến | `POST /api/v1/trips/{id}/confirm` | `FLEET_COORDINATOR` | Đủ điểm dừng + nhân sự tối thiểu (`DRIVER`/`ESCORT`); set `confirmed=true`, `confirmedAt`; notify người được phân công |
-| [ ] | Xem chuyến được phân công | `GET /api/v1/my/trips`, `GET /api/v1/my/trips/{id}` | `DRIVER`, `ESCORT` | Chỉ xem chuyến được phân công; trả lịch trình, điểm dừng, ngựa kèm `stallNumber` |
+| [x] | Tạo / Sửa / Hủy chuyến | `POST /api/v1/orders/{orderId}/trips`, `PUT /api/v1/trips/{id}`, `POST /api/v1/trips/{id}/cancel` | `FLEET_COORDINATOR` | Đơn ở `APPROVED`/`DOC_PROCESSING`/`READY` và phải được gán cho chính Coordinator đó; xe `AVAILABLE`, đủ `capacityHorses`, không trùng lịch; `plannedEnd > plannedStart`, `plannedStart` không ở quá khứ; ghi `plannedBy = currentCoordinator`; sửa/hủy chỉ khi `PLANNED` |
+| [x] | Quản lý điểm dừng | `POST/PUT/DELETE /api/v1/trips/{id}/stops`, `PATCH /api/v1/trips/{id}/stops/reorder` | `FLEET_COORDINATOR` | `sequenceNo` liên tục từ 1; đầu `ORIGIN`, cuối `DESTINATION`; `plannedArrival` tăng dần trong khoảng chuyến (`plannedDeparture` hợp lệ với lịch); `OTHER` bắt buộc `customTypeName`; tọa độ hợp lệ; chỉ sửa khi `PLANNED` (kiểm tra đủ `ORIGIN`/`DESTINATION` & `CUSTOMS` quốc tế khi `confirm`) |
+| [x] | Phân công Tài xế / Escort | `POST /api/v1/trips/{id}/assignments`, `DELETE /api/v1/trips/{id}/assignments/{id}` | `FLEET_COORDINATOR` | User `ACTIVE`, role khớp `AssignmentRole` (`DRIVER` hoặc `ESCORT`); không trùng người/vai trên 1 chuyến; không trùng lịch chuyến khác; thay đổi làm mất `confirmed` (kiểm tra đủ đường bộ ≥ 1 `DRIVER`, mọi chuyến ≥ 1 `ESCORT` khi `confirm`) |
+| [x] | Xác nhận kế hoạch chuyến | `POST /api/v1/trips/{id}/confirm` | `FLEET_COORDINATOR` | Đủ điểm dừng (`ORIGIN`, `DESTINATION`, quốc tế có `CUSTOMS`) + nhân sự tối thiểu (`ESCORT`, đường bộ có `DRIVER` trừ `AIR_STALL`) + người được phân công `ACTIVE` + xe `AVAILABLE`/đủ chỗ + giờ xuất phát chưa qua; set `confirmed=true`, `confirmedAt`; notify người được phân công |
+| [x] | Xem chuyến được phân công | `GET /api/v1/my/trips`, `GET /api/v1/my/trips/{id}` | `DRIVER`, `ESCORT` | Chỉ xem chuyến được phân công (lọc `status`, sắp theo `plannedStart` giảm dần, phân trang); trả lịch trình, điểm dừng, ngựa kèm `stallNumber` & ghi chú, và đồng đội |
 
 ---
 
@@ -148,8 +148,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `40/63` hạng mục (63%)
-- **Thành phần đã có trong code:** `14` Controllers (`63` endpoints), `16` Services, `13` Repositories
+- **Tiến độ checklist:** `45/63` hạng mục (71%)
+- **Thành phần đã có trong code:** `16` Controllers (`75` endpoints), `20` Services, `14` Repositories
 
 ### Endpoints đã triển khai
 
@@ -190,6 +190,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `LegalDocumentController` | `PATCH` | `/api/v1/documents/{id}/submit` | `submitToAgency()` |
 | `LegalDocumentController` | `PATCH` | `/api/v1/documents/{id}/review` | `reviewDocument()` |
 | `LegalDocumentController` | `POST` | `/api/v1/orders/{id}/documents/remind` | `remindMissingDocuments()` |
+| `MyTripController` | `GET` | `/api/v1/my/trips` | `getMyTrips()` |
+| `MyTripController` | `GET` | `/api/v1/my/trips/{id}` | `getMyTrip()` |
 | `NotificationController` | `GET` | `/api/v1/notifications` | `getMyNotifications()` |
 | `NotificationController` | `GET` | `/api/v1/notifications/unread-count` | `getUnreadCount()` |
 | `NotificationController` | `PATCH` | `/api/v1/notifications/{id}/read` | `markAsRead()` |
@@ -209,6 +211,16 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `RegulationController` | `POST` | `/api/v1/regulations` | `createRegulation()` |
 | `RegulationController` | `PUT` | `/api/v1/regulations/{id}` | `updateRegulation()` |
 | `RegulationController` | `DELETE` | `/api/v1/regulations/{id}` | `deactivateRegulation()` |
+| `TripController` | `POST` | `/api/v1/orders/{orderId}/trips` | `createTrip()` |
+| `TripController` | `PUT` | `/api/v1/trips/{id}` | `updateTrip()` |
+| `TripController` | `POST` | `/api/v1/trips/{id}/confirm` | `confirmTrip()` |
+| `TripController` | `POST` | `/api/v1/trips/{id}/cancel` | `cancelTrip()` |
+| `TripController` | `POST` | `/api/v1/trips/{id}/stops` | `addStop()` |
+| `TripController` | `PUT` | `/api/v1/trips/{id}/stops/{stopId}` | `updateStop()` |
+| `TripController` | `DELETE` | `/api/v1/trips/{id}/stops/{stopId}` | `deleteStop()` |
+| `TripController` | `PATCH` | `/api/v1/trips/{id}/stops/reorder` | `reorderStops()` |
+| `TripController` | `POST` | `/api/v1/trips/{id}/assignments` | `addAssignment()` |
+| `TripController` | `DELETE` | `/api/v1/trips/{id}/assignments/{assignmentId}` | `deleteAssignment()` |
 | `UserController` | `POST` | `/api/v1/users` | `createUser()` |
 | `UserController` | `GET` | `/api/v1/users` | `listUsers()` |
 | `UserController` | `GET` | `/api/v1/users/{id}` | `getUser()` |

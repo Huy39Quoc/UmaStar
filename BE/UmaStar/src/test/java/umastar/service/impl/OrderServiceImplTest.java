@@ -15,11 +15,13 @@ import umastar.entity.Customer;
 import umastar.entity.Horse;
 import umastar.entity.OrderHorse;
 import umastar.entity.TransportOrder;
+import umastar.entity.Trip;
 import umastar.entity.User;
 import umastar.enums.NotificationType;
 import umastar.enums.OrderStatus;
 import umastar.enums.Role;
 import umastar.enums.TransportType;
+import umastar.enums.TripStatus;
 import umastar.exception.AppException;
 import umastar.exception.ErrorCode;
 import umastar.mapper.OrderMapper;
@@ -29,6 +31,7 @@ import umastar.repository.CustomerRepository;
 import umastar.repository.HorseRepository;
 import umastar.repository.OrderHorseRepository;
 import umastar.repository.TransportOrderRepository;
+import umastar.repository.TripRepository;
 import umastar.repository.UserRepository;
 import umastar.service.NotificationService;
 import umastar.statemachine.OrderStateMachine;
@@ -79,13 +82,15 @@ class OrderServiceImplTest {
     private NotificationService notificationService;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private TripRepository tripRepository;
 
     private OrderServiceImpl service() {
         OrderProperties props = new OrderProperties();
         props.setMinAdvanceDays(3);
         return new OrderServiceImpl(orderRepository, orderHorseRepository, customerRepository, countryRepository,
                 cityRepository, horseRepository, new OrderMapper(), orderCodeGenerator, imageUrlPolicy, props,
-                notificationService, userRepository, Clock.fixed(NOW, ZoneOffset.UTC));
+                notificationService, userRepository, tripRepository, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -293,17 +298,32 @@ class OrderServiceImplTest {
         custActor.setId(custUserId);
         when(userRepository.getReferenceById(custUserId)).thenReturn(custActor);
         when(orderRepository.saveAndFlush(order)).thenReturn(order);
+        when(tripRepository.findByOrderIdAndStatus(order.getId(), TripStatus.PLANNED)).thenReturn(List.of());
         OrderResponse custCancelled = service().cancelOrder(custUserId, Role.CUSTOMER, order.getId(), reason);
         assertEquals(OrderStatus.CANCELLED, custCancelled.status());
         assertNotNull(order.getCancelledAt());
         verifyNoInteractions(notificationService);
 
         order.setStatus(OrderStatus.READY);
+        UUID coordId = UUID.randomUUID();
+        User coord = new User();
+        coord.setId(coordId);
+        order.setCoordinator(coord);
+        Trip plannedTrip = new Trip();
+        plannedTrip.setId(UUID.randomUUID());
+        plannedTrip.setOrder(order);
+        plannedTrip.setStatus(TripStatus.PLANNED);
+        when(tripRepository.findByOrderIdAndStatus(order.getId(), TripStatus.PLANNED)).thenReturn(List.of(plannedTrip));
+
         User mgrActor = new User();
         mgrActor.setId(mgrUserId);
         when(userRepository.getReferenceById(mgrUserId)).thenReturn(mgrActor);
         OrderResponse mgrCancelled = service().cancelOrder(mgrUserId, Role.LOGISTICS_MANAGER, order.getId(), reason);
         assertEquals(OrderStatus.CANCELLED, mgrCancelled.status());
+        assertEquals(TripStatus.CANCELLED, plannedTrip.getStatus());
+        verify(notificationService).notifyUsers(eq(java.util.Set.of(coordId)), eq(NotificationType.STATUS_UPDATE),
+                eq("Các chuyến của đơn ORD-CXL-1 đã bị hủy"), eq("Đơn gốc đã bị hủy: Thay đổi kế hoạch"),
+                eq(order.getId()), eq(null));
         verify(notificationService).notify(eq(custUserId), eq(NotificationType.STATUS_UPDATE),
                 eq("Đơn ORD-CXL-1 đã bị hủy"), eq("Lý do: Thay đổi kế hoạch"), eq(order.getId()), eq(null));
     }

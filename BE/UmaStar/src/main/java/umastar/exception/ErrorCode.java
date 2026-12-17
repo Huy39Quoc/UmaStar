@@ -8,8 +8,8 @@ import org.springframework.http.HttpStatus;
  * QUY UOC DAI MA (moi nhom 100 so, khong de trung):
  *   100 AUTH | 200 TOKEN | 300 USER | 400 PASSWORD | 500 FILE | 600 SYSTEM
  *   700 MASTER DATA (Country, City) | 800 VEHICLE | 900 REGULATION
- *   1000 CUSTOMER | 1100 HORSE | 1200 NOTIFICATION | 1300 ORDER | 1400 LEGAL_DOCUMENT
- *   (du kien) 1500 TRIP | 1600 TRIP_STOP, ASSIGNMENT
+ *   1000 CUSTOMER | 1100 HORSE | 1200 NOTIFICATION | 1300 ORDER | 1400 LEGAL_DOCUMENT | 1500 TRIP
+ *   1600 TRIP_STOP, ASSIGNMENT
  *             1700 INCIDENT, ROUTE_CHANGE | 1800 HANDOVER | 1900 REPORT
  *
  * Them loi moi: chon so tiep theo trong dung nhom. ErrorCodeTest se bao loi neu bi trung so.
@@ -115,7 +115,29 @@ public enum ErrorCode {
     DOCUMENT_OTHER_DESCRIPTION_REQUIRED(1404, "Giấy tờ loại OTHER cần mô tả loại giấy tờ", HttpStatus.BAD_REQUEST),
     DOCUMENT_REJECT_REASON_REQUIRED(1405, "Vui lòng nhập lý do từ chối giấy tờ", HttpStatus.BAD_REQUEST),
     DOCUMENT_NOTHING_TO_REMIND(1406, "Đơn không còn giấy tờ nào cần khách hàng bổ sung", HttpStatus.CONFLICT),
-    DOCUMENT_REMINDER_TOO_SOON(1407, "Đơn này đã được nhắc bổ sung giấy tờ trong vòng 24 giờ qua", HttpStatus.TOO_MANY_REQUESTS);
+    DOCUMENT_REMINDER_TOO_SOON(1407, "Đơn này đã được nhắc bổ sung giấy tờ trong vòng 24 giờ qua", HttpStatus.TOO_MANY_REQUESTS),
+
+    // ========================= TRIP (1500 - 1599) =========================
+    TRIP_NOT_FOUND(1500, "Không tìm thấy chuyến", HttpStatus.NOT_FOUND),
+    TRIP_ORDER_NOT_PLANNABLE(1501, "Chỉ lập chuyến cho đơn đã duyệt và chưa bắt đầu vận chuyển", HttpStatus.CONFLICT),
+    TRIP_NOT_ASSIGNED_COORDINATOR(1502, "Bạn không phải điều phối viên được phân công cho đơn này", HttpStatus.FORBIDDEN),
+    TRIP_VEHICLE_UNAVAILABLE(1503, "Phương tiện hiện không sẵn sàng", HttpStatus.CONFLICT),
+    TRIP_VEHICLE_CAPACITY_EXCEEDED(1504, "Phương tiện không đủ sức chứa cho số ngựa của đơn", HttpStatus.BAD_REQUEST),
+    TRIP_VEHICLE_SCHEDULE_CONFLICT(1505, "Phương tiện đã có chuyến khác trùng thời gian", HttpStatus.CONFLICT),
+    TRIP_INVALID_SCHEDULE(1506, "Lịch trình của chuyến không hợp lệ", HttpStatus.BAD_REQUEST),
+    TRIP_NOT_EDITABLE(1507, "Chỉ sửa hoặc hủy được chuyến đang ở trạng thái đã lên kế hoạch", HttpStatus.CONFLICT),
+    TRIP_ALREADY_CONFIRMED(1508, "Chuyến đã được xác nhận", HttpStatus.CONFLICT),
+    TRIP_NOT_CONFIRMABLE(1509, "Kế hoạch chuyến chưa đủ điều kiện xác nhận", HttpStatus.CONFLICT),
+
+    // ========================= TRIP_STOP, ASSIGNMENT (1600 - 1699) =========================
+    TRIP_STOP_NOT_FOUND(1600, "Không tìm thấy điểm dừng của chuyến", HttpStatus.NOT_FOUND),
+    TRIP_STOP_INVALID(1601, "Điểm dừng của chuyến không hợp lệ", HttpStatus.BAD_REQUEST),
+
+    // Phân công Tài xế / Escort cho chuyến (dải 1610 - 1619; 1602 - 1609 dành cho điểm dừng)
+    TRIP_ASSIGNMENT_NOT_FOUND(1610, "Không tìm thấy phân công của chuyến", HttpStatus.NOT_FOUND),
+    TRIP_ASSIGNEE_INVALID(1611, "Người được phân công cho chuyến không hợp lệ", HttpStatus.BAD_REQUEST),
+    TRIP_ASSIGNEE_ALREADY_ASSIGNED(1612, "Người này đã được phân công vai trò này trên chuyến", HttpStatus.CONFLICT),
+    TRIP_ASSIGNEE_SCHEDULE_CONFLICT(1613, "Người này đã được phân công cho chuyến khác trùng thời gian", HttpStatus.CONFLICT);
 
     private final int code;
     private final String message;

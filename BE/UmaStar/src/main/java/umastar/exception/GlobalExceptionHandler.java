@@ -46,7 +46,9 @@ public class GlobalExceptionHandler {
             "uk_horses_microchip_no", ErrorCode.MICROCHIP_ALREADY_EXISTS,
             "uk_vehicles_code_or_plate", ErrorCode.VEHICLE_CODE_ALREADY_EXISTS,
             "uk_countries_iso_code", ErrorCode.COUNTRY_CODE_ALREADY_EXISTS,
-            "uk_city_country_name", ErrorCode.CITY_NAME_ALREADY_EXISTS
+            "uk_city_country_name", ErrorCode.CITY_NAME_ALREADY_EXISTS,
+            "uk_trip_stop_seq", ErrorCode.TRIP_STOP_INVALID,
+            "uk_trip_user_role", ErrorCode.TRIP_ASSIGNEE_ALREADY_ASSIGNED
     );
 
     // ========================= Loi nghiep vu =========================
