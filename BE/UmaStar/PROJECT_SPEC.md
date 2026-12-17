@@ -82,6 +82,7 @@
 | `umastar.controller` | `class` | [`FileController`](src/main/java/umastar/controller/FileController.java) | API tải ảnh và tài liệu lên hệ thống lưu trữ (Cloudinary hoặc Local). Mọi người dùng đã đăng nhập đều dùng được. |
 | `umastar.controller` | `class` | [`HorseController`](src/main/java/umastar/controller/HorseController.java) | API quản lý ngựa đua: khách hàng CRUD ngựa của mình; Logistics Manager và Transport Specialist chỉ xem. |
 | `umastar.controller` | `class` | [`LegalDocumentController`](src/main/java/umastar/controller/LegalDocumentController.java) | API giấy tờ pháp lý & kiểm dịch (Flow 2). Gốc {@code /api/v1} vì có cả API theo đơn ({@code /orders/{id}/documents}) lẫn theo giấy tờ ({@code /documents/{id}/...}). |
+| `umastar.controller` | `class` | [`MyTripController`](src/main/java/umastar/controller/MyTripController.java) | Chuyến được phân công cho Tài xế / Escort (Flow 3 — phía thực hiện). Chỉ thấy chuyến của chính mình. |
 | `umastar.controller` | `class` | [`NotificationController`](src/main/java/umastar/controller/NotificationController.java) | API thông báo của chính người dùng đang đăng nhập (mọi role); không có API tạo thông báo vì chỉ hệ thống gửi. |
 | `umastar.controller` | `class` | [`OrderController`](src/main/java/umastar/controller/OrderController.java) | API đơn vận chuyển (Flow 1). |
 | `umastar.controller` | `class` | [`ProfileController`](src/main/java/umastar/controller/ProfileController.java) | API xem và cập nhật hồ sơ cá nhân của người dùng đang đăng nhập. |
@@ -138,6 +139,8 @@
 | `umastar.dto.response` | `record` | [`LegalDocumentResponse`](src/main/java/umastar/dto/response/LegalDocumentResponse.java) | Một giấy tờ pháp lý của một ngựa trong đơn. Các trường thông tin giấy tờ, cơ quan, người tải lên/xác minh và thời điểm là null cho tới khi giấy tờ đi qua bước tương ứng (giấy tờ {@code MISSING} chưa có gì ngoài loại giấy tờ). Chỉ trả tên người tải lên/xác minh (không trả email) vì khách hàng cũng xem được. |
 | `umastar.dto.response` | `record` | [`MarkAllReadResponse`](src/main/java/umastar/dto/response/MarkAllReadResponse.java) | Kết quả đánh dấu đã đọc tất cả: {@code updatedCount} là số thông báo thực sự vừa chuyển từ chưa đọc sang đã đọc. |
 | `umastar.dto.response` | `record` | [`MessageResponse`](src/main/java/umastar/dto/response/MessageResponse.java) | Phản hồi thông báo văn bản thống nhất cho các thao tác không trả dữ liệu chi tiết. |
+| `umastar.dto.response` | `record` | [`MyTripDetailResponse`](src/main/java/umastar/dto/response/MyTripDetailResponse.java) | Chi tiết một chuyến dành cho Tài xế / Escort được phân công: lịch trình, điểm dừng theo thứ tự, ngựa của đơn (kèm số chuồng) và đồng đội. {@code cancelReason} chỉ có khi chuyến đã hủy. Danh sách ngựa là toàn bộ ngựa của đơn chứa chuyến. |
+| `umastar.dto.response` | `record` | [`MyTripSummaryResponse`](src/main/java/umastar/dto/response/MyTripSummaryResponse.java) | Một chuyến trong danh sách "chuyến của tôi" của Tài xế / Escort. {@code myRole} là vai trò của chính người xem trên chuyến; {@code confirmed=false} nghĩa là kế hoạch chưa được chốt và còn có thể đổi. {@code horseCount} là số ngựa của đơn chứa chuyến. |
 | `umastar.dto.response` | `record` | [`NotificationResponse`](src/main/java/umastar/dto/response/NotificationResponse.java) | Một thông báo của người dùng đang đăng nhập; {@code orderId} / {@code tripId} là {@code null} khi không gắn với đơn hay chuyến. |
 | `umastar.dto.response` | `record` | [`OrderDocumentChecklistResponse`](src/main/java/umastar/dto/response/OrderDocumentChecklistResponse.java) | Checklist giấy tờ của cả đơn, nhóm theo ngựa. Các bộ đếm tính trên toàn đơn: {@code missingCount} là số giấy tờ chưa nộp lần nào, {@code rejectedCount} là số giấy tờ đang bị từ chối chờ nộp lại. {@code complete} là {@code true} khi mọi giấy tờ đã được duyệt (hoặc đơn không cần giấy tờ nào). |
 | `umastar.dto.response` | `record` | [`OrderHorseResponse`](src/main/java/umastar/dto/response/OrderHorseResponse.java) | Chi tiết một con ngựa trong đơn vận chuyển (gồm ghi chú và danh sách ảnh minh chứng trước vận chuyển). |
@@ -148,8 +151,10 @@
 | `umastar.dto.response` | `record` | [`RegisterResponse`](src/main/java/umastar/dto/response/RegisterResponse.java) | Kết quả đăng ký thành công. Không chứa mật khẩu hay hash. Người dùng đăng nhập ở bước tiếp theo. |
 | `umastar.dto.response` | `record` | [`RegulationResponse`](src/main/java/umastar/dto/response/RegulationResponse.java) | Thông tin quy định kiểm dịch. {@code cityId/cityName} là null khi quy định áp dụng toàn quốc. |
 | `umastar.dto.response` | `record` | [`TripAssignmentResponse`](src/main/java/umastar/dto/response/TripAssignmentResponse.java) | Một phân công Tài xế / Escort trên chuyến. {@code assignedByName} là null nếu không xác định được người phân công. |
+| `umastar.dto.response` | `record` | [`TripHorseResponse`](src/main/java/umastar/dto/response/TripHorseResponse.java) | Con ngựa mà đội vận chuyển cần chăm sóc trên chuyến, kèm số chuồng và các ghi chú chăm sóc của đơn. |
 | `umastar.dto.response` | `record` | [`TripResponse`](src/main/java/umastar/dto/response/TripResponse.java) | Một chuyến của đơn vận chuyển. Các trường thực tế ({@code actualStart}, {@code actualEnd}), xác nhận và hủy là null cho tới khi chuyến đi qua bước tương ứng. |
 | `umastar.dto.response` | `record` | [`TripStopResponse`](src/main/java/umastar/dto/response/TripStopResponse.java) | Một điểm dừng của chuyến, theo thứ tự {@code sequenceNo} (liên tục từ 1). Các mốc thực tế là null cho tới khi chuyến chạy tới điểm dừng này. |
+| `umastar.dto.response` | `record` | [`TripTeammateResponse`](src/main/java/umastar/dto/response/TripTeammateResponse.java) | Đồng đội cùng được phân công trên chuyến (để Tài xế / Escort liên lạc với nhau). |
 | `umastar.dto.response` | `record` | [`TripVehicleResponse`](src/main/java/umastar/dto/response/TripVehicleResponse.java) | Tóm tắt phương tiện của một chuyến. |
 | `umastar.dto.response` | `record` | [`UnreadCountResponse`](src/main/java/umastar/dto/response/UnreadCountResponse.java) | Số thông báo chưa đọc của người dùng đang đăng nhập (dùng cho chấm đỏ trên chuông). |
 | `umastar.dto.response` | `record` | [`UserResponse`](src/main/java/umastar/dto/response/UserResponse.java) | Thông tin người dùng trả ra cho API hồ sơ cá nhân và quản lý tài khoản (không chứa thông tin nhạy cảm). |
@@ -210,6 +215,7 @@
 | `umastar.mapper` | `class` | [`CustomerMapper`](src/main/java/umastar/mapper/CustomerMapper.java) | Chuyển đổi Entity ↔ DTO cho hồ sơ khách hàng. |
 | `umastar.mapper` | `class` | [`HorseMapper`](src/main/java/umastar/mapper/HorseMapper.java) | Chuyển đổi Entity ↔ DTO cho ngựa đua. |
 | `umastar.mapper` | `class` | [`LegalDocumentMapper`](src/main/java/umastar/mapper/LegalDocumentMapper.java) | Chuyển đổi Entity → DTO cho giấy tờ pháp lý và dựng checklist theo ngựa. |
+| `umastar.mapper` | `class` | [`MyTripMapper`](src/main/java/umastar/mapper/MyTripMapper.java) | Dựng response "chuyến của tôi" cho Tài xế / Escort từ chuyến, phân công của chính họ và ngựa của đơn. |
 | `umastar.mapper` | `class` | [`NotificationMapper`](src/main/java/umastar/mapper/NotificationMapper.java) | Chuyển đổi Entity → DTO cho thông báo. |
 | `umastar.mapper` | `class` | [`OrderMapper`](src/main/java/umastar/mapper/OrderMapper.java) | Chuyển đổi Entity ↔ DTO cho đơn vận chuyển. Mọi kiểm tra nghiệp vụ do service làm trước khi gọi vào đây. |
 | `umastar.mapper` | `class` | [`RegulationMapper`](src/main/java/umastar/mapper/RegulationMapper.java) | Chuyển đổi Entity ↔ DTO cho quy định kiểm dịch. |
@@ -246,6 +252,7 @@
 | `umastar.service` | `interface` | [`HorseService`](src/main/java/umastar/service/HorseService.java) | Nghiệp vụ quản lý ngựa đua. Khách hàng chỉ thấy và thao tác trên ngựa của mình; Logistics Manager và Transport Specialist được xem toàn bộ (chỉ đọc). Quyền theo role do controller kiểm tra, service lo phạm vi dữ liệu. |
 | `umastar.service` | `interface` | [`LegalDocumentService`](src/main/java/umastar/service/LegalDocumentService.java) | Nghiệp vụ giấy tờ pháp lý của đơn vận chuyển (Flow 2). Quyền theo role do controller kiểm tra, service lo phạm vi dữ liệu. |
 | `umastar.service` | `interface` | [`MailService`](src/main/java/umastar/service/MailService.java) | Dịch vụ gửi email thông báo/xác thực. Có thể thay thế triển khai bằng SMTP thật mà không đổi tầng nghiệp vụ. |
+| `umastar.service` | `interface` | [`MyTripService`](src/main/java/umastar/service/MyTripService.java) | Chuyến của tôi dành cho Tài xế / Escort: chỉ thấy các chuyến mình được phân công (kể cả chuyến chưa xác nhận, để thấy kế hoạch sắp tới; cờ {@code confirmed} cho biết kế hoạch đã chốt chưa). Chuyến không thuộc về mình được coi như không tồn tại. |
 | `umastar.service` | `interface` | [`NotificationService`](src/main/java/umastar/service/NotificationService.java) | Thông báo nội bộ. Nhóm {@code notify } dành cho các service nghiệp vụ khác (đơn, chuyến, giấy tờ, sự cố...) gọi để tạo thông báo; chúng chạy chung giao dịch của nơi gọi nên nghiệp vụ bị hủy thì thông báo cũng không được lưu. Các phương thức còn lại phục vụ người dùng đọc thông báo của chính mình. |
 | `umastar.service` | `interface` | [`OrderApprovalService`](src/main/java/umastar/service/OrderApprovalService.java) | Nghiệp vụ duyệt, từ chối và phân công phụ trách đơn vận chuyển (Flow 1, dành cho Logistics Manager). |
 | `umastar.service` | `interface` | [`OrderService`](src/main/java/umastar/service/OrderService.java) | Nghiệp vụ đơn vận chuyển (Flow 1). Quyền theo role do controller kiểm tra, service lo phạm vi dữ liệu và quy tắc nghiệp vụ. |
@@ -264,6 +271,7 @@
 | `umastar.service.impl` | `class` | [`LegalDocumentServiceImpl`](src/main/java/umastar/service/impl/LegalDocumentServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`LocalFileStorageServiceImpl`](src/main/java/umastar/service/impl/LocalFileStorageServiceImpl.java) | Triển khai {@link FileStorageService} lưu file lên ổ đĩa local (kích hoạt khi {@code app.storage.provider=local} hoặc chưa cấu hình): {@code {UPLOAD_DIR}/{loai}/{nam}/{thang}/{uuid}.{duoi}}. Tên file gốc KHÔNG bao giờ được dùng để đặt tên trên đĩa, nên không thể ghi đè file khác hay thoát khỏi thư mục upload. |
 | `umastar.service.impl` | `class` | [`MailServiceImpl`](src/main/java/umastar/service/impl/MailServiceImpl.java) | Triển khai {@link MailService} cho môi trường phát triển (ghi log thay vì gửi SMTP thật). |
+| `umastar.service.impl` | `class` | [`MyTripServiceImpl`](src/main/java/umastar/service/impl/MyTripServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`NotificationServiceImpl`](src/main/java/umastar/service/impl/NotificationServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`OrderApprovalServiceImpl`](src/main/java/umastar/service/impl/OrderApprovalServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`OrderServiceImpl`](src/main/java/umastar/service/impl/OrderServiceImpl.java) | `@Service` |
@@ -335,6 +343,8 @@
 | `LegalDocumentController` | `PATCH` | `/api/v1/documents/{id}/submit` | `submitToAgency()` | [TRANSPORT_SPECIALIST] Nộp giấy tờ lên cơ quan chức năng |
 | `LegalDocumentController` | `PATCH` | `/api/v1/documents/{id}/review` | `reviewDocument()` | [TRANSPORT_SPECIALIST] Cập nhật kết quả duyệt giấy tờ |
 | `LegalDocumentController` | `POST` | `/api/v1/orders/{id}/documents/remind` | `remindMissingDocuments()` | [TRANSPORT_SPECIALIST] Nhắc khách bổ sung giấy tờ |
+| `MyTripController` | `GET` | `/api/v1/my/trips` | `getMyTrips()` | [DRIVER, ESCORT] Danh sách chuyến được phân công |
+| `MyTripController` | `GET` | `/api/v1/my/trips/{id}` | `getMyTrip()` | [DRIVER, ESCORT] Chi tiết chuyến được phân công |
 | `NotificationController` | `GET` | `/api/v1/notifications` | `getMyNotifications()` | Danh sách thông báo của tôi |
 | `NotificationController` | `GET` | `/api/v1/notifications/unread-count` | `getUnreadCount()` | Đếm thông báo chưa đọc |
 | `NotificationController` | `PATCH` | `/api/v1/notifications/{id}/read` | `markAsRead()` | Đánh dấu một thông báo đã đọc |
@@ -425,6 +435,9 @@
   - `delete(String path)` -> `void`
 - **`MailServiceImpl`** (`src/main/java/umastar/service/impl/MailServiceImpl.java`): Triển khai {@link MailService} cho môi trường phát triển (ghi log thay vì gửi SMTP thật).
   - `sendPasswordResetEmail(String toEmail, String fullName, String rawToken, long expiresInMinutes)` -> `void`
+- **`MyTripServiceImpl`** (`src/main/java/umastar/service/impl/MyTripServiceImpl.java`)
+  - `getMyTrips(UUID userId, TripStatus status, Integer page, Integer size)` -> `PageResponse<MyTripSummaryResponse>`
+  - `getMyTrip(UUID userId, UUID tripId)` -> `MyTripDetailResponse`
 - **`NotificationServiceImpl`** (`src/main/java/umastar/service/impl/NotificationServiceImpl.java`)
   - `notify(UUID userId, NotificationType type, String title, String message)` -> `void`
   - `notify(UUID userId, NotificationType type, String title, String message, UUID orderId, UUID tripId)` -> `void`

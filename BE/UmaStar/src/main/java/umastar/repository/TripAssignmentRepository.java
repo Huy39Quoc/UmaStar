@@ -8,9 +8,13 @@ import umastar.enums.TripStatus;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 public interface TripAssignmentRepository extends JpaRepository<TripAssignment, UUID> {
+
+    /** Phân công của người dùng trên các chuyến đã cho (một truy vấn cho cả trang danh sách). */
+    List<TripAssignment> findByUserIdAndTripIdIn(UUID userId, Collection<UUID> tripIds);
 
     /**
      * Người dùng đã được phân công (bất kỳ vai trò nào) vào một chuyến khác ở một trong các trạng thái đã cho mà trùng khoảng

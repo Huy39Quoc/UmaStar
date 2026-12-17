@@ -1,5 +1,7 @@
 package umastar.repository;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -25,6 +27,20 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     /** Chuyến kèm đơn, Coordinator phụ trách đơn, phương tiện, người lập kế hoạch và phân công để xử lý/dựng response không phát sinh thêm truy vấn. */
     @EntityGraph(attributePaths = {"order", "order.coordinator", "vehicle", "plannedBy", "assignments", "assignments.user", "assignments.assignedBy"})
     Optional<Trip> findWithDetailsById(UUID id);
+
+    /** Các chuyến mà người dùng được phân công (mọi vai trò, mọi trạng thái), kèm đơn và phương tiện; phân trang theo {@code pageable}. */
+    @Query(value = "select t from Trip t join fetch t.order join fetch t.vehicle "
+            + "where exists (select 1 from TripAssignment a where a.trip = t and a.user.id = :userId)",
+            countQuery = "select count(t) from Trip t "
+                    + "where exists (select 1 from TripAssignment a where a.trip = t and a.user.id = :userId)")
+    Page<Trip> findAssignedToUser(@Param("userId") UUID userId, Pageable pageable);
+
+    /** Như {@link #findAssignedToUser} nhưng chỉ lấy chuyến ở trạng thái {@code status}. */
+    @Query(value = "select t from Trip t join fetch t.order join fetch t.vehicle "
+            + "where t.status = :status and exists (select 1 from TripAssignment a where a.trip = t and a.user.id = :userId)",
+            countQuery = "select count(t) from Trip t "
+                    + "where t.status = :status and exists (select 1 from TripAssignment a where a.trip = t and a.user.id = :userId)")
+    Page<Trip> findAssignedToUserAndStatus(@Param("userId") UUID userId, @Param("status") TripStatus status, Pageable pageable);
 
     /** Số thứ tự lớn nhất đang dùng trong đơn (kể cả chuyến đã hủy để số thứ tự không bao giờ bị dùng lại); 0 nếu đơn chưa có chuyến. */
     @Query("select coalesce(max(t.sequenceNo), 0) from Trip t where t.order.id = :orderId")

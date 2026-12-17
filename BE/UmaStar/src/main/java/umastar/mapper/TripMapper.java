@@ -59,7 +59,7 @@ public class TripMapper {
         );
     }
 
-    private TripVehicleResponse toVehicle(Vehicle vehicle) {
+    public TripVehicleResponse toVehicle(Vehicle vehicle) {
         return new TripVehicleResponse(vehicle.getId(), vehicle.getVehicleType(), vehicle.getCodeOrPlate(),
                 vehicle.getCapacityHorses(), vehicle.getCarrierName(), vehicle.getStatus());
     }

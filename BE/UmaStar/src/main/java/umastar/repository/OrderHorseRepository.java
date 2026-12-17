@@ -1,5 +1,6 @@
 package umastar.repository;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,6 +19,22 @@ public interface OrderHorseRepository extends JpaRepository<OrderHorse, UUID> {
     @Query("select count(oh) > 0 from OrderHorse oh where oh.horse.id = :horseId and oh.order.status in :statuses")
     boolean existsByHorseIdAndOrderStatusIn(@Param("horseId") UUID horseId,
                                             @Param("statuses") Collection<OrderStatus> statuses);
+
+    /** Các ngựa của một đơn kèm thông tin ngựa (không phát sinh truy vấn thêm cho từng con). */
+    @EntityGraph(attributePaths = "horse")
+    List<OrderHorse> findByOrderId(UUID orderId);
+
+    /** Số ngựa của từng đơn trong danh sách {@code orderIds}; đơn không có ngựa không xuất hiện trong kết quả. */
+    @Query("select oh.order.id as orderId, count(oh) as horseCount from OrderHorse oh "
+            + "where oh.order.id in :orderIds group by oh.order.id")
+    List<OrderHorseCount> countHorsesByOrderIds(@Param("orderIds") Collection<UUID> orderIds);
+
+    /** Kết quả gom nhóm của {@link #countHorsesByOrderIds}. */
+    interface OrderHorseCount {
+        UUID getOrderId();
+
+        long getHorseCount();
+    }
 
     /** Ngựa đã từng nằm trong bất kỳ đơn nào chưa (mọi trạng thái). */
     boolean existsByHorseId(UUID horseId);
