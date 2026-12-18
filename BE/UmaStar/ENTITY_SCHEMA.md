@@ -323,7 +323,7 @@ Thông báo gửi tới người dùng (nhắc bổ sung hồ sơ, cập nhật 
 > Phần dưới đây được đồng bộ tự động từ toàn bộ mã nguồn Java bằng lệnh `java scripts/SyncDocs.java`. Không sửa tay trong khối `AUTO-GENERATED`.
 
 <!-- AUTO-GENERATED:START -->
-Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entities/superclasses, `28` enums).
+Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`22` entities/superclasses, `28` enums).
 
 ### Danh sách Entity
 
@@ -583,6 +583,17 @@ Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entit
 | `assignedBy` | `User` | @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "assigned_by") |
 | `assignedAt` | `Instant` | @Column(name = "assigned_at", nullable = false) |
 
+#### `TripLocationLog` — Bảng: `trip_location_logs`
+| Field | Kiểu | Ghi chú / Annotation |
+|---|---|---|
+| `trip` | `Trip` | @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "trip_id", null... |
+| `latitude` | `Double` | @Column(nullable = false) |
+| `longitude` | `Double` | @Column(nullable = false) |
+| `speedKmh` | `Double` | @Column(name = "speed_kmh") |
+| `heading` | `Double` | Hướng di chuyển, độ theo chiều kim đồng hồ từ hướng bắc (0 - 360). |
+| `recordedAt` | `Instant` | @Column(name = "recorded_at", nullable = false) |
+| `reportedBy` | `User` | Người (Tài xế / Escort) gửi vị trí. — @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "reported_by", ... |
+
 #### `TripStatusLog` — Bảng: `trip_status_logs`
 | Field | Kiểu | Ghi chú / Annotation |
 |---|---|---|
@@ -658,7 +669,7 @@ Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`21` entit
 | `HorseConditionStage` | `/**`, `/**`, `/**` |
 | `HorseSex` | `STALLION`, `MARE`, `GELDING`, `COLT`, `FILLY` |
 | `IncidentStatus` | `OPEN`, `HANDLING`, `RESOLVED` |
-| `IncidentType` | `VEHICLE_BREAKDOWN`, `TRAFFIC_JAM`, `HORSE_MEDICAL`, `BAD_WEATHER`, `BORDER_CONGESTION` |
+| `IncidentType` | `VEHICLE_BREAKDOWN`, `TRAFFIC_JAM`, `HORSE_MEDICAL`, `BAD_WEATHER`, `BORDER_CONGESTION`, `/**`, `/**` |
 | `IssuingAgency` | `MINISTRY_OF_AGRICULTURE`, `CUSTOMS`, `QUARANTINE_UNIT` |
 | `NotificationType` | `DOC_REQUIRED`, `STATUS_UPDATE`, `INCIDENT_ALERT`, `CLEARANCE_DONE`, `DELIVERED`, `ROUTE_CHANGE`, `ORDER_UPDATE` |
 | `OrderStatus` | `PENDING`, `APPROVED`, `REJECTED`, `DOC_PROCESSING`, `READY`, `IN_TRANSIT`, `DELIVERED`, `COMPLETED`, `CANCELLED` |

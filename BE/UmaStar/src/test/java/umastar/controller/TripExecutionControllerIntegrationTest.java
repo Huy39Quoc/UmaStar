@@ -1,5 +1,6 @@
 package umastar.controller;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,12 +22,14 @@ import umastar.entity.Customer;
 import umastar.entity.TransportOrder;
 import umastar.entity.Trip;
 import umastar.entity.TripAssignment;
+import umastar.entity.TripLocationLog;
 import umastar.entity.TripStatusLog;
 import umastar.entity.TripStop;
 import umastar.entity.User;
 import umastar.entity.Vehicle;
 import umastar.enums.AssignmentRole;
 import umastar.enums.CustomerType;
+import umastar.enums.NotificationType;
 import umastar.enums.OrderStatus;
 import umastar.enums.Role;
 import umastar.enums.StopStatus;
@@ -41,8 +44,10 @@ import umastar.exception.ErrorCode;
 import umastar.repository.CityRepository;
 import umastar.repository.CountryRepository;
 import umastar.repository.CustomerRepository;
+import umastar.repository.IncidentRepository;
 import umastar.repository.NotificationRepository;
 import umastar.repository.TransportOrderRepository;
+import umastar.repository.TripLocationLogRepository;
 import umastar.repository.TripRepository;
 import umastar.repository.TripStatusLogRepository;
 import umastar.repository.UserRepository;
@@ -88,7 +93,13 @@ class TripExecutionControllerIntegrationTest {
     @Autowired
     private TripStatusLogRepository statusLogRepository;
     @Autowired
+    private TripLocationLogRepository locationLogRepository;
+    @Autowired
+    private IncidentRepository incidentRepository;
+    @Autowired
     private NotificationRepository notificationRepository;
+    @Autowired
+    private EntityManager entityManager;
     @Autowired
     private CloudinaryProperties cloudinaryProperties;
     @Autowired
@@ -366,6 +377,147 @@ class TripExecutionControllerIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.stopStatus").value("ARRIVED"))
                 .andExpect(jsonPath("$.tripStatus").value("IN_TRANSIT"));
+    }
+
+    @Test
+    void updateLocationPersistsHistoryThrottlesAndRaisesDeviationAndUnexpectedStopIncidentsInPostgres() throws Exception {
+        mockMvc.perform(post("/api/v1/trips/{id}/location", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.getCode()));
+
+        User manager = saveUser("gps-mgr@umastar.test", "Manager GPS", Role.LOGISTICS_MANAGER);
+        User coord = saveUser("gps-coord@umastar.test", "Coord GPS", Role.FLEET_COORDINATOR);
+        User driver = saveUser("gps-driver@umastar.test", "Tài Xế GPS", Role.DRIVER);
+        User unassigned = saveUser("gps-other@umastar.test", "Tài Xế Ngoài", Role.DRIVER);
+        User escort = saveUser("gps-escort@umastar.test", "Escort GPS", Role.ESCORT);
+        Customer customer = saveCustomer("gps-cust@umastar.test", "CLB GPS");
+
+        Country country = saveCountry("ZG", "GpsLand");
+        City city = saveCity(country, "Osaka");
+        Vehicle truck = saveVehicle("51G-44444");
+        TransportOrder order = saveOrder(customer, country, city, coord, "ORD-GPS-01", OrderStatus.IN_TRANSIT);
+
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant start = now.minus(2, ChronoUnit.HOURS);
+        Instant end = now.plus(6, ChronoUnit.HOURS);
+
+        Trip trip = new Trip();
+        trip.setOrder(order);
+        trip.setVehicle(truck);
+        trip.setSequenceNo(1);
+        trip.setPlannedStart(start);
+        trip.setPlannedEnd(end);
+        trip.setStatus(TripStatus.IN_TRANSIT);
+        trip.setConfirmed(true);
+        trip.setConfirmedAt(start);
+        trip.setActualStart(start);
+        trip.setPlannedBy(coord);
+
+        TripStop origin = stop(trip, 1, StopType.ORIGIN, "Origin", StopStatus.ARRIVED, start);
+        origin.setLatitude(0.0);
+        origin.setLongitude(0.0);
+        TripStop dest = stop(trip, 2, StopType.DESTINATION, "Dest", StopStatus.PENDING, null);
+        dest.setLatitude(0.0);
+        dest.setLongitude(2.0);
+        trip.getStops().addAll(List.of(origin, dest));
+
+        TripAssignment a1 = new TripAssignment();
+        a1.setTrip(trip);
+        a1.setUser(driver);
+        a1.setAssignmentRole(AssignmentRole.DRIVER);
+        a1.setAssignedBy(coord);
+        TripAssignment a2 = new TripAssignment();
+        a2.setTrip(trip);
+        a2.setUser(escort);
+        a2.setAssignmentRole(AssignmentRole.ESCORT);
+        a2.setAssignedBy(coord);
+        trip.getAssignments().addAll(List.of(a1, a2));
+        trip = tripRepository.saveAndFlush(trip);
+
+        // Pre-seed continuous stationary history ~14 min ago (inside 15 min window and within coverage deadline)
+        TripLocationLog earlier = new TripLocationLog();
+        earlier.setTrip(trip);
+        earlier.setLatitude(0.5);
+        earlier.setLongitude(1.0);
+        earlier.setRecordedAt(now.minus(14, ChronoUnit.MINUTES));
+        earlier.setReportedBy(driver);
+        locationLogRepository.saveAndFlush(earlier);
+
+        String coordToken = login(coord.getEmail());
+        String driverToken = login(driver.getEmail());
+        String unassignedToken = login(unassigned.getEmail());
+
+        // Wrong role / unassigned driver -> 403
+        mockMvc.perform(post("/api/v1/trips/{id}/location", trip.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "latitude": 0.0, "longitude": 1.0 }
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/trips/{id}/location", trip.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + unassignedToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "latitude": 0.0, "longitude": 1.0 }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.TRIP_NOT_ASSIGNED_STAFF.getCode()));
+
+        // Invalid latitude -> 400 VALIDATION_FAILED
+        mockMvc.perform(post("/api/v1/trips/{id}/location", trip.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + driverToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "latitude": 120.0, "longitude": 1.0 }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.VALIDATION_FAILED.getCode()));
+
+        // Valid location off route & stationary for 16 min -> 200 OK, historyRecorded=true, alerts=[ROUTE_DEVIATION, UNEXPECTED_STOP]
+        mockMvc.perform(post("/api/v1/trips/{id}/location", trip.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + driverToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "latitude": 0.5, "longitude": 1.0, "speedKmh": 0.0, "heading": 90.0 }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.historyRecorded").value(true))
+                .andExpect(jsonPath("$.alerts.length()").value(2))
+                .andExpect(jsonPath("$.alerts[0]").value("ROUTE_DEVIATION"))
+                .andExpect(jsonPath("$.alerts[1]").value("UNEXPECTED_STOP"));
+
+        // Clear persistence context so @Modifying updateLocation's lastLocationAt is visible to next call in same @Transactional test
+        entityManager.flush();
+        entityManager.clear();
+
+        UUID tripId = trip.getId();
+        Trip updatedTrip = tripRepository.findById(tripId).orElseThrow();
+        assertEquals(0.5, updatedTrip.getCurrentLat());
+        assertEquals(1.0, updatedTrip.getCurrentLng());
+        assertNotNull(updatedTrip.getLastLocationAt());
+        assertEquals(2, locationLogRepository.findByTripIdAndRecordedAtGreaterThanEqualOrderByRecordedAtAsc(
+                tripId, now.minus(1, ChronoUnit.HOURS)).size());
+        assertEquals(2, incidentRepository.findAll().stream()
+                .filter(i -> i.getTrip().getId().equals(tripId))
+                .count());
+        assertEquals(2, notificationRepository.findByUserId(coord.getId(), PageRequest.of(0, 10)).getContent().stream()
+                .filter(n -> n.getType() == NotificationType.INCIDENT_ALERT).count());
+        assertEquals(2, notificationRepository.findByUserId(manager.getId(), PageRequest.of(0, 10)).getContent().stream()
+                .filter(n -> n.getType() == NotificationType.INCIDENT_ALERT).count());
+
+        // Immediate repeat within 10s -> 429 TOO_MANY_REQUESTS
+        mockMvc.perform(post("/api/v1/trips/{id}/location", trip.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + driverToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "latitude": 0.5, "longitude": 1.0 }
+                                """))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value(ErrorCode.TOO_MANY_REQUESTS.getCode()));
     }
 
     private String sampleValidImageUrl() {

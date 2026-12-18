@@ -70,10 +70,12 @@
 | `umastar.config` | `class` | [`CloudinaryProperties`](src/main/java/umastar/config/CloudinaryProperties.java) | Cấu hình Cloudinary đọc từ {@code application.properties} / {@code .env} ({@code CLOUDINARY_ }). |
 | `umastar.config` | `class` | [`CorsConfig`](src/main/java/umastar/config/CorsConfig.java) | CORS cho phep frontend (trinh duyet) goi API. Chi cac origin liet ke trong CORS_ALLOWED_ORIGINS (cach nhau bang dau phay) moi duoc phep; de trong nghia la tu choi moi origin. Khong cho dung " " va khong bat allowCredentials: xac thuc bang header Authorization (Bearer), khong phu thuoc cookie nen khong can. |
 | `umastar.config` | `class` | [`DataSeeder`](src/main/java/umastar/config/DataSeeder.java) | Tao tai khoan mac dinh cho tung Role tu .env khi he thong chua co user nao thuoc role do. - Moi role chi seed neu duoc cau hinh du email & password trong .env (de trong se tu bo qua). - Rieng role CUSTOMER se tao kem ho so Customer (1-1) de dat don/them ngua duoc ngay. - An toan khi khoi dong lai: da co user cua role do thi bo qua. Khong ghi mat khau ra log. - User va ho so Customer duoc luu trong CUNG MOT transaction: loi giua chung thi khong de lai user mo coi (neu khong, lan khoi dong sau thay da co role CUSTOMER se bo qua va khong bao gio tao lai ho so). |
+| `umastar.config` | `class` | [`EnumCheckConstraintSync`](src/main/java/umastar/config/EnumCheckConstraintSync.java) | Hibernate {@code ddl-auto=update} chỉ tạo CHECK constraint cho cột {@code @Enumerated(EnumType.STRING)} lúc tạo bảng lần đầu, không tự cập nhật khi bổ sung hằng số enum mới (ví dụ thêm {@code ROUTE_DEVIATION}, {@code UNEXPECTED_STOP} vào {@link IncidentType}). Thành phần này đồng bộ lại CHECK constraint trên PostgreSQL lúc khởi động để DB cũ không lỗi khi ghi giá trị enum mới. |
 | `umastar.config` | `class` | [`OpenApiConfig`](src/main/java/umastar/config/OpenApiConfig.java) | `@Configuration` |
 | `umastar.config` | `class` | [`OrderProperties`](src/main/java/umastar/config/OrderProperties.java) | Cấu hình nghiệp vụ đơn vận chuyển đọc từ {@code application.properties} / {@code .env}. |
 | `umastar.config` | `class` | [`SecurityConfig`](src/main/java/umastar/config/SecurityConfig.java) | Cau hinh Spring Security (stateless JWT, mo Swagger/Auth, tra JSON cho 401/403). |
 | `umastar.config` | `class` | [`SeedProperties`](src/main/java/umastar/config/SeedProperties.java) | Cau hinh danh sach tai khoan seed theo tung Role tu application.properties / .env. |
+| `umastar.config` | `class` | [`TrackingProperties`](src/main/java/umastar/config/TrackingProperties.java) | Ngưỡng theo dõi GPS và cảnh báo chuyến đang chạy, đọc từ {@code application.properties} / {@code .env}. |
 | `umastar.controller` | `class` | [`AdminCityController`](src/main/java/umastar/controller/AdminCityController.java) | API quản trị danh mục thành phố (chỉ dành cho Logistics Manager). |
 | `umastar.controller` | `class` | [`AdminCountryController`](src/main/java/umastar/controller/AdminCountryController.java) | API quản trị danh mục quốc gia (chỉ dành cho Logistics Manager). |
 | `umastar.controller` | `class` | [`AuthController`](src/main/java/umastar/controller/AuthController.java) | API xác thực & tài khoản. Chỉ nhận/trả DTO, mọi nghiệp vụ nằm ở {@link AuthService}. |
@@ -123,6 +125,7 @@
 | `umastar.dto.request` | `record` | [`UpdateHorseRequest`](src/main/java/umastar/dto/request/UpdateHorseRequest.java) | Yêu cầu cập nhật toàn bộ thông tin ngựa ({@code PUT /api/v1/horses/{id}}); các trường không bắt buộc để trống nghĩa là xóa giá trị cũ. Số microchip gồm đúng 15 chữ số (chuẩn ISO 11784/11785), được cắt khoảng trắng đầu/cuối; ngày sinh không ở tương lai và tuổi tối đa 40; cân nặng từ 100 đến 1000 kg. |
 | `umastar.dto.request` | `record` | [`UpdateProfileRequest`](src/main/java/umastar/dto/request/UpdateProfileRequest.java) | Yêu cầu cập nhật hồ sơ cá nhân ({@code PUT /api/v1/profile}). Không chứa {@code email} và {@code role} nên người dùng không thể tự thay đổi hai trường này. |
 | `umastar.dto.request` | `record` | [`UpdateRegulationRequest`](src/main/java/umastar/dto/request/UpdateRegulationRequest.java) | Yêu cầu cập nhật toàn bộ quy định ({@code PUT /api/v1/regulations/{id}}); cùng quy tắc với tạo mới. {@code active} bắt buộc: gửi {@code true} để kích hoạt lại quy định đã bị vô hiệu hóa (xóa mềm). |
+| `umastar.dto.request` | `record` | [`UpdateTripLocationRequest`](src/main/java/umastar/dto/request/UpdateTripLocationRequest.java) | Vị trí GPS hiện tại của chuyến ({@code POST /api/v1/trips/{id}/location}). Tốc độ và hướng là tùy chọn. |
 | `umastar.dto.request` | `record` | [`UpdateUserStatusRequest`](src/main/java/umastar/dto/request/UpdateUserStatusRequest.java) | Yêu cầu cập nhật trạng thái tài khoản nhân viên ({@code PATCH /api/v1/users/{id}/status}). |
 | `umastar.dto.request` | `record` | [`UpdateVehicleRequest`](src/main/java/umastar/dto/request/UpdateVehicleRequest.java) | Yêu cầu cập nhật toàn bộ thông tin phương tiện ({@code PUT /api/v1/vehicles/{id}}). {@code status} chỉ được đổi qua lại giữa {@code AVAILABLE} và {@code MAINTENANCE}; {@code IN_USE} do hệ thống tự cập nhật theo chuyến nên không được đặt thủ công (kiểm tra ở tầng service). |
 | `umastar.dto.request` | `record` | [`UploadDocumentRequest`](src/main/java/umastar/dto/request/UploadDocumentRequest.java) | Các trường văn bản gửi kèm file khi tải giấy tờ lên ({@code POST /api/v1/documents/{id}/upload}, multipart/form-data; file ở phần {@code file}). Ngày theo định dạng {@code yyyy-MM-dd}. Các quy tắc cần ngữ cảnh (ngày cấp không ở tương lai, hết hạn sau ngày cấp và còn hạn tới ngày đến dự kiến, giấy tờ {@code OTHER} phải có mô tả) do service kiểm tra. |
@@ -154,6 +157,7 @@
 | `umastar.dto.response` | `record` | [`RegulationResponse`](src/main/java/umastar/dto/response/RegulationResponse.java) | Thông tin quy định kiểm dịch. {@code cityId/cityName} là null khi quy định áp dụng toàn quốc. |
 | `umastar.dto.response` | `record` | [`TripAssignmentResponse`](src/main/java/umastar/dto/response/TripAssignmentResponse.java) | Một phân công Tài xế / Escort trên chuyến. {@code assignedByName} là null nếu không xác định được người phân công. |
 | `umastar.dto.response` | `record` | [`TripHorseResponse`](src/main/java/umastar/dto/response/TripHorseResponse.java) | Con ngựa mà đội vận chuyển cần chăm sóc trên chuyến, kèm số chuồng và các ghi chú chăm sóc của đơn. |
+| `umastar.dto.response` | `record` | [`TripLocationResponse`](src/main/java/umastar/dto/response/TripLocationResponse.java) | Kết quả ghi nhận vị trí. {@code historyRecorded} cho biết điểm này có được lưu vào lịch sử di chuyển không (xe chưa đi đủ xa và chưa đủ lâu thì chỉ cập nhật vị trí hiện tại). {@code alerts} là các cảnh báo tự động vừa được phát do lần cập nhật này. |
 | `umastar.dto.response` | `record` | [`TripResponse`](src/main/java/umastar/dto/response/TripResponse.java) | Một chuyến của đơn vận chuyển. Các trường thực tế ({@code actualStart}, {@code actualEnd}), xác nhận và hủy là null cho tới khi chuyến đi qua bước tương ứng. |
 | `umastar.dto.response` | `record` | [`TripStatusLogResponse`](src/main/java/umastar/dto/response/TripStatusLogResponse.java) | Một mốc lộ trình đã ghi, kèm trạng thái mới của điểm dừng và của chuyến sau khi báo cáo ({@code manual=true} nghĩa là Coordinator nhập thay người thực hiện). |
 | `umastar.dto.response` | `record` | [`TripStopResponse`](src/main/java/umastar/dto/response/TripStopResponse.java) | Một điểm dừng của chuyến, theo thứ tự {@code sequenceNo} (liên tục từ 1). Các mốc thực tế là null cho tới khi chuyến chạy tới điểm dừng này. |
@@ -180,6 +184,7 @@
 | `umastar.entity` | `class` | [`TransportOrder`](src/main/java/umastar/entity/TransportOrder.java) | `@Entity`, `@Table`, `@Index`, `@Index`, `@Index`, `@Index`, `@Getter @Setter @NoArgsConstructor` |
 | `umastar.entity` | `class` | [`Trip`](src/main/java/umastar/entity/Trip.java) | `@Entity`, `@Table`, `@Index`, `@Index`, `@Index`, `@Getter @Setter @NoArgsConstructor` |
 | `umastar.entity` | `class` | [`TripAssignment`](src/main/java/umastar/entity/TripAssignment.java) | `@Entity`, `@Table`, `@Getter @Setter @NoArgsConstructor` |
+| `umastar.entity` | `class` | [`TripLocationLog`](src/main/java/umastar/entity/TripLocationLog.java) | `@Entity`, `@Table`, `@Index`, `@Getter @Setter @NoArgsConstructor` |
 | `umastar.entity` | `class` | [`TripStatusLog`](src/main/java/umastar/entity/TripStatusLog.java) | `@Entity`, `@Table`, `@Index`, `@Getter @Setter @NoArgsConstructor` |
 | `umastar.entity` | `class` | [`TripStop`](src/main/java/umastar/entity/TripStop.java) | `@Entity`, `@Table`, `@Getter @Setter @NoArgsConstructor` |
 | `umastar.entity` | `class` | [`User`](src/main/java/umastar/entity/User.java) | `@Entity`, `@Table`, `@UniqueConstraint`, `@UniqueConstraint`, `@Getter @Setter @NoArgsConstructor` |
@@ -232,6 +237,7 @@
 | `umastar.repository` | `interface` | [`CountryRepository`](src/main/java/umastar/repository/CountryRepository.java) | - |
 | `umastar.repository` | `interface` | [`CustomerRepository`](src/main/java/umastar/repository/CustomerRepository.java) | - |
 | `umastar.repository` | `interface` | [`HorseRepository`](src/main/java/umastar/repository/HorseRepository.java) | - |
+| `umastar.repository` | `interface` | [`IncidentRepository`](src/main/java/umastar/repository/IncidentRepository.java) | - |
 | `umastar.repository` | `interface` | [`LegalDocumentRepository`](src/main/java/umastar/repository/LegalDocumentRepository.java) | - |
 | `umastar.repository` | `interface` | [`NotificationRepository`](src/main/java/umastar/repository/NotificationRepository.java) | - |
 | `umastar.repository` | `interface` | [`OrderHorseRepository`](src/main/java/umastar/repository/OrderHorseRepository.java) | Truy vấn trung gian giữa đơn vận chuyển và ngựa đua. |
@@ -239,6 +245,7 @@
 | `umastar.repository` | `interface` | [`RegulationRepository`](src/main/java/umastar/repository/RegulationRepository.java) | Cả hai truy vấn đều nạp sẵn quốc gia, thành phố và người cập nhật để trả response không phát sinh N+1. |
 | `umastar.repository` | `interface` | [`TransportOrderRepository`](src/main/java/umastar/repository/TransportOrderRepository.java) | - |
 | `umastar.repository` | `interface` | [`TripAssignmentRepository`](src/main/java/umastar/repository/TripAssignmentRepository.java) | - |
+| `umastar.repository` | `interface` | [`TripLocationLogRepository`](src/main/java/umastar/repository/TripLocationLogRepository.java) | - |
 | `umastar.repository` | `interface` | [`TripRepository`](src/main/java/umastar/repository/TripRepository.java) | - |
 | `umastar.repository` | `interface` | [`TripStatusLogRepository`](src/main/java/umastar/repository/TripStatusLogRepository.java) | Nhật ký các mốc trạng thái của chuyến (xuất phát, đến điểm dừng, thông quan, giao hàng). |
 | `umastar.repository` | `interface` | [`UserRepository`](src/main/java/umastar/repository/UserRepository.java) | - |
@@ -264,6 +271,7 @@
 | `umastar.service` | `interface` | [`RegulationService`](src/main/java/umastar/service/RegulationService.java) | Nghiệp vụ quản lý quy định kiểm dịch theo quốc gia / thành phố (Transport Specialist). |
 | `umastar.service` | `interface` | [`TripAssignmentService`](src/main/java/umastar/service/TripAssignmentService.java) | Phân công Tài xế ({@code DRIVER}) và nhân viên đi kèm ({@code ESCORT}) cho chuyến (Flow 3). Chỉ Coordinator được phân công cho đơn của chuyến, và chỉ khi chuyến còn PLANNED. Mọi phương thức trả về toàn bộ danh sách phân công của chuyến sau thay đổi (tài xế trước, rồi escort, theo thời điểm phân công). <p>Thay đổi nhân sự làm chuyến mất trạng thái đã xác nhận để Coordinator xác nhận lại (việc kiểm tra đủ nhân sự tối thiểu và thông báo cho người được phân công thuộc bước xác nhận kế hoạch chuyến). |
 | `umastar.service` | `interface` | [`TripExecutionService`](src/main/java/umastar/service/TripExecutionService.java) | Thực hiện chuyến trên đường (Flow 4): thao tác của Tài xế / Escort được phân công làm chuyến đổi trạng thái theo {@link umastar.statemachine.TripStateMachine}. |
+| `umastar.service` | `interface` | [`TripLocationService`](src/main/java/umastar/service/TripLocationService.java) | Theo dõi vị trí GPS của chuyến đang chạy (Flow 4). Thiết bị của Tài xế / Escort gửi vị trí định kỳ; hệ thống giữ vị trí hiện tại, lưu lịch sử di chuyển có chọn lọc và tự cảnh báo khi xe lệch tuyến hoặc dừng bất thường. |
 | `umastar.service` | `interface` | [`TripService`](src/main/java/umastar/service/TripService.java) | Nghiệp vụ lập kế hoạch chuyến vận chuyển (Flow 3), dành cho Fleet Coordinator được phân công đơn. |
 | `umastar.service` | `interface` | [`TripStopService`](src/main/java/umastar/service/TripStopService.java) | Quản lý điểm dừng của chuyến (Flow 3). Chỉ Coordinator được phân công cho đơn của chuyến, và chỉ khi chuyến còn PLANNED. Mọi phương thức trả về toàn bộ danh sách điểm dừng sau thay đổi, theo thứ tự {@code sequenceNo} (luôn liên tục từ 1). Mỗi lần thay đổi đảm bảo: ORIGIN (nếu có) ở đầu và DESTINATION (nếu có) ở cuối, mỗi loại tối đa một điểm; giờ đến dự kiến tăng dần và nằm trong khoảng của chuyến; OTHER có tên loại; tọa độ hợp lệ. Việc chuyến đã đủ ORIGIN/DESTINATION và (đơn quốc tế) có CUSTOMS được kiểm tra khi xác nhận kế hoạch chuyến. |
 | `umastar.service` | `interface` | [`UserService`](src/main/java/umastar/service/UserService.java) | Nghiệp vụ hồ sơ cá nhân (/profile) và quản lý người dùng (/users). |
@@ -284,6 +292,7 @@
 | `umastar.service.impl` | `class` | [`RegulationServiceImpl`](src/main/java/umastar/service/impl/RegulationServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripAssignmentServiceImpl`](src/main/java/umastar/service/impl/TripAssignmentServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripExecutionServiceImpl`](src/main/java/umastar/service/impl/TripExecutionServiceImpl.java) | `@Service` |
+| `umastar.service.impl` | `class` | [`TripLocationServiceImpl`](src/main/java/umastar/service/impl/TripLocationServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripServiceImpl`](src/main/java/umastar/service/impl/TripServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripStopServiceImpl`](src/main/java/umastar/service/impl/TripStopServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`UserServiceImpl`](src/main/java/umastar/service/impl/UserServiceImpl.java) | `@Service` |
@@ -298,6 +307,7 @@
 | `umastar.storage` | `class` | [`StoredImageUrlPolicy`](src/main/java/umastar/storage/StoredImageUrlPolicy.java) | Kiểm tra đường dẫn / URL ảnh có thực sự do API upload ảnh của hệ thống ({@code FileCategory.IMAGE}) sinh ra theo cấu hình {@code STORAGE_PROVIDER} hiện hành hay không. Chặn URL ngoài, path traversal hoặc file thuộc nhóm khác. |
 | `umastar.storage` | `record` | [`ValidatedFile`](src/main/java/umastar/storage/ValidatedFile.java) | Kết quả kiểm tra hợp lệ của tệp tải lên trước khi lưu trữ. |
 | `umastar.util` | `class` | [`EnumSets`](src/main/java/umastar/util/EnumSets.java) | Tiện ích chuẩn hóa tập giá trị enum: bỏ phần tử null và luôn trả về {@link EnumSet} (thứ tự duyệt cố định theo khai báo enum). |
+| `umastar.util` | `class` | [`GeoUtils`](src/main/java/umastar/util/GeoUtils.java) | Tính toán hình học trên bề mặt Trái Đất cho theo dõi GPS: khoảng cách giữa hai điểm và khoảng cách từ một điểm tới tuyến đường (đường gấp khúc nối các điểm dừng). Toàn bộ khoảng cách tính bằng mét; tuyến được xấp xỉ bằng các đoạn thẳng trong mặt phẳng cục bộ quanh điểm cần đo, đủ chính xác cho ngưỡng cảnh báo hàng chục km. |
 | `umastar.util` | `class` | [`InputNormalizer`](src/main/java/umastar/util/InputNormalizer.java) | Chuẩn hóa chuỗi đầu vào dùng chung cho các DTO request. |
 | `umastar.util` | `class` | [`OrderCodeGenerator`](src/main/java/umastar/util/OrderCodeGenerator.java) | Sinh mã đơn vận chuyển ngắn gọn, dễ đọc theo ngày UTC (VD: {@code ORD-20261205-A9K3M2}). |
 | `umastar.util` | `class` | [`PageableFactory`](src/main/java/umastar/util/PageableFactory.java) | - |
@@ -384,6 +394,7 @@
 | `TripController` | `DELETE` | `/api/v1/trips/{id}/assignments/{assignmentId}` | `deleteAssignment()` | [FLEET_COORDINATOR] Gỡ phân công Tài xế / Escort |
 | `TripExecutionController` | `POST` | `/api/v1/trips/{id}/start` | `startTrip()` | [DRIVER, ESCORT] Bắt đầu chuyến |
 | `TripExecutionController` | `POST` | `/api/v1/trips/{id}/status-logs` | `reportStatusLog()` | [DRIVER, ESCORT, FLEET_COORDINATOR] Báo cáo mốc lộ trình |
+| `TripExecutionController` | `POST` | `/api/v1/trips/{id}/location` | `updateLocation()` | [DRIVER, ESCORT] Cập nhật vị trí GPS |
 | `UserController` | `POST` | `/api/v1/users` | `createUser()` | [LOGISTICS_MANAGER] Tạo tài khoản nhân viên |
 | `UserController` | `GET` | `/api/v1/users` | `listUsers()` | [LOGISTICS_MANAGER] Danh sách người dùng |
 | `UserController` | `GET` | `/api/v1/users/{id}` | `getUser()` | [LOGISTICS_MANAGER] Chi tiết người dùng |
@@ -475,6 +486,8 @@
 - **`TripExecutionServiceImpl`** (`src/main/java/umastar/service/impl/TripExecutionServiceImpl.java`)
   - `startTrip(UUID userId, UUID tripId)` -> `TripResponse`: Thứ tự kiểm tra: chuyến → người gọi được phân công → chuyển trạng thái hợp lệ → đã xác nhận → đơn sẵn sàng → xe sẵn sàng; chỉ ghi sau khi mọi kiểm tra qua.
   - `reportStatusLog(UUID userId, Role role, UUID tripId, CreateTripStatusLogRequest request)` -> `TripStatusLogResponse`: Thứ tự kiểm tra: chuyến → người báo → chuyến đang chạy → loại mốc → điểm dừng → giờ/tọa độ/ảnh → trạng thái & thứ tự điểm dừng; chỉ ghi khi mọi kiểm tra qua.
+- **`TripLocationServiceImpl`** (`src/main/java/umastar/service/impl/TripLocationServiceImpl.java`)
+  - `updateLocation(UUID userId, UUID tripId, UpdateTripLocationRequest request)` -> `TripLocationResponse`: Thứ tự: chuyến → người gửi được phân công → chuyến đang chạy → giới hạn tần suất → ghi vị trí/lịch sử → cảnh báo tự động.
 - **`TripServiceImpl`** (`src/main/java/umastar/service/impl/TripServiceImpl.java`)
   - `createTrip(UUID coordinatorId, UUID orderId, CreateTripRequest request)` -> `TripResponse`: Thứ tự kiểm tra: đơn → đúng Coordinator → đơn còn lập chuyến được → lịch → phương tiện; mọi kiểm tra chạy trước khi ghi dữ liệu.
   - `updateTrip(UUID coordinatorId, UUID tripId, CreateTripRequest request)` -> `TripResponse`
@@ -503,6 +516,7 @@
 - **`CountryRepository`** (`src/main/java/umastar/repository/CountryRepository.java`)
 - **`CustomerRepository`** (`src/main/java/umastar/repository/CustomerRepository.java`)
 - **`HorseRepository`** (`src/main/java/umastar/repository/HorseRepository.java`)
+- **`IncidentRepository`** (`src/main/java/umastar/repository/IncidentRepository.java`)
 - **`LegalDocumentRepository`** (`src/main/java/umastar/repository/LegalDocumentRepository.java`)
 - **`NotificationRepository`** (`src/main/java/umastar/repository/NotificationRepository.java`)
 - **`OrderHorseRepository`** (`src/main/java/umastar/repository/OrderHorseRepository.java`)
@@ -510,6 +524,7 @@
 - **`RegulationRepository`** (`src/main/java/umastar/repository/RegulationRepository.java`)
 - **`TransportOrderRepository`** (`src/main/java/umastar/repository/TransportOrderRepository.java`)
 - **`TripAssignmentRepository`** (`src/main/java/umastar/repository/TripAssignmentRepository.java`)
+- **`TripLocationLogRepository`** (`src/main/java/umastar/repository/TripLocationLogRepository.java`)
 - **`TripRepository`** (`src/main/java/umastar/repository/TripRepository.java`)
 - **`TripStatusLogRepository`** (`src/main/java/umastar/repository/TripStatusLogRepository.java`)
 - **`UserRepository`** (`src/main/java/umastar/repository/UserRepository.java`)

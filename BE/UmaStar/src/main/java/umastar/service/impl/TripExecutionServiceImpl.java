@@ -249,7 +249,7 @@ public class TripExecutionServiceImpl implements TripExecutionService {
     }
 
     /** Người gọi phải là Tài xế / Escort đang được phân công trên chuyến; trả về chính User đó để ghi nhật ký. */
-    private static User requireAssignedStaff(Trip trip, UUID userId) {
+    static User requireAssignedStaff(Trip trip, UUID userId) {
         return trip.getAssignments().stream()
                 .map(TripAssignment::getUser)
                 .filter(u -> u.getId().equals(userId))

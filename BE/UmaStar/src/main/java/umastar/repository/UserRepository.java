@@ -2,10 +2,13 @@ package umastar.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import umastar.entity.User;
 import umastar.enums.Role;
 import umastar.enums.UserStatus;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,4 +28,8 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
 
     /** Dem so user theo role va trang thai (dung de bao ve Manager cuoi cung). */
     long countByRoleAndStatus(Role role, UserStatus status);
+
+    /** Id của những người dùng có vai trò và trạng thái cho trước (để gửi thông báo cho cả một nhóm vai trò). */
+    @Query("select u.id from User u where u.role = :role and u.status = :status")
+    List<UUID> findIdsByRoleAndStatus(@Param("role") Role role, @Param("status") UserStatus status);
 }

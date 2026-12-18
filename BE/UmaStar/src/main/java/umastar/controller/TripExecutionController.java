@@ -12,10 +12,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import umastar.dto.request.CreateTripStatusLogRequest;
+import umastar.dto.request.UpdateTripLocationRequest;
+import umastar.dto.response.TripLocationResponse;
 import umastar.dto.response.TripResponse;
 import umastar.dto.response.TripStatusLogResponse;
 import umastar.security.SecurityUtils;
 import umastar.service.TripExecutionService;
+import umastar.service.TripLocationService;
 
 import java.util.UUID;
 
@@ -26,9 +29,11 @@ import java.util.UUID;
 public class TripExecutionController {
 
     private final TripExecutionService tripExecutionService;
+    private final TripLocationService tripLocationService;
 
-    public TripExecutionController(TripExecutionService tripExecutionService) {
+    public TripExecutionController(TripExecutionService tripExecutionService, TripLocationService tripLocationService) {
         this.tripExecutionService = tripExecutionService;
+        this.tripLocationService = tripLocationService;
     }
 
     /** Bắt đầu chuyến đã xác nhận: chuyến DEPARTED, xe IN_USE, đơn IN_TRANSIT. */
@@ -55,5 +60,18 @@ public class TripExecutionController {
     @ResponseStatus(HttpStatus.CREATED)
     public TripStatusLogResponse reportStatusLog(@PathVariable UUID id, @Valid @RequestBody CreateTripStatusLogRequest request) {
         return tripExecutionService.reportStatusLog(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentRole(), id, request);
+    }
+
+    /** Cập nhật vị trí GPS hiện tại của chuyến đang chạy. */
+    @Operation(summary = "[DRIVER, ESCORT] Cập nhật vị trí GPS",
+            description = "Quyền truy cập: DRIVER, ESCORT được phân công trên chuyến (khác trả 403). Chuyến phải DEPARTED/IN_TRANSIT (409). "
+                    + "Gửi dày hơn 1 lần mỗi 10 giây (cấu hình được) trên cùng một chuyến trả 429. Cập nhật vị trí hiện tại của chuyến; lưu điểm vào lịch sử khi "
+                    + "đã di chuyển ≥ 100 m hoặc ≥ 60 giây kể từ điểm lưu trước (historyRecorded). Chuyến không đi bằng AIR_STALL được tự phát hiện "
+                    + "lệch tuyến (ROUTE_DEVIATION) và dừng bất thường (UNEXPECTED_STOP): tạo sự cố, thông báo Coordinator phụ trách và các Manager, "
+                    + "có thời gian chờ; các cảnh báo vừa phát nằm trong alerts.")
+    @PreAuthorize("hasAnyRole('DRIVER', 'ESCORT')")
+    @PostMapping("/trips/{id}/location")
+    public TripLocationResponse updateLocation(@PathVariable UUID id, @Valid @RequestBody UpdateTripLocationRequest request) {
+        return tripLocationService.updateLocation(SecurityUtils.getCurrentUserId(), id, request);
     }
 }
