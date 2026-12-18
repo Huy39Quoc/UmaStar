@@ -93,6 +93,7 @@
 | `umastar.controller` | `class` | [`TripExecutionController`](src/main/java/umastar/controller/TripExecutionController.java) | Thực hiện chuyến trên đường (Flow 4): thao tác của Tài xế / Escort được phân công. Gốc {@code /api/v1} vì các API đều theo chuyến. |
 | `umastar.controller` | `class` | [`UserController`](src/main/java/umastar/controller/UserController.java) | API quản lý tài khoản nhân viên & người dùng (chỉ dành cho Logistics Manager). |
 | `umastar.controller` | `class` | [`VehicleController`](src/main/java/umastar/controller/VehicleController.java) | API quản lý phương tiện vận chuyển (chỉ dành cho Fleet Coordinator). |
+| `umastar.dto.request` | `record` | [`AdjustStopStatusRequest`](src/main/java/umastar/dto/request/AdjustStopStatusRequest.java) | Coordinator điều chỉnh trạng thái một điểm dừng ({@code PATCH /api/v1/trips/{id}/stops/{stopId}/status}). Bắt buộc có lý do để truy vết. {@code occurredAt} là giờ sự việc thực sự xảy ra (bỏ trống nghĩa là bây giờ); chỉ dùng làm giờ đến khi chuyển sang ARRIVED. |
 | `umastar.dto.request` | `record` | [`ApproveOrderRequest`](src/main/java/umastar/dto/request/ApproveOrderRequest.java) | Yêu cầu duyệt đơn ({@code POST /api/v1/orders/{id}/approve}): báo giá (lớn hơn 0, tối đa 2 chữ số thập phân) kèm mã tiền tệ 3 chữ cái (được cắt khoảng trắng và viết hoa), và hai người phụ trách. Vai trò và trạng thái của hai người này do service kiểm tra. |
 | `umastar.dto.request` | `record` | [`AssignOrderRequest`](src/main/java/umastar/dto/request/AssignOrderRequest.java) | Yêu cầu phân công lại người phụ trách đơn ({@code PATCH /api/v1/orders/{id}/assign}). Chỉ đổi người được gửi lên; phải gửi ít nhất một trong hai (kiểm tra ở service). Vai trò và trạng thái của người được phân công do service kiểm tra. |
 | `umastar.dto.request` | `record` | [`CancelOrderRequest`](src/main/java/umastar/dto/request/CancelOrderRequest.java) | Yêu cầu hủy đơn vận chuyển ({@code POST /api/v1/orders/{id}/cancel}); lý do là bắt buộc. |
@@ -198,7 +199,7 @@
 | `umastar.enums` | `enum` | [`HorseConditionStage`](src/main/java/umastar/enums/HorseConditionStage.java) | Thời điểm ghi nhận nhật ký tình trạng sức khỏe ngựa trên chuyến đi. |
 | `umastar.enums` | `enum` | [`HorseSex`](src/main/java/umastar/enums/HorseSex.java) | - |
 | `umastar.enums` | `enum` | [`IncidentStatus`](src/main/java/umastar/enums/IncidentStatus.java) | - |
-| `umastar.enums` | `enum` | [`IncidentType`](src/main/java/umastar/enums/IncidentType.java) | - |
+| `umastar.enums` | `enum` | [`IncidentType`](src/main/java/umastar/enums/IncidentType.java) | Loại sự cố. {@code ROUTE_DEVIATION} và {@code UNEXPECTED_STOP} do hệ thống tự phát hiện từ GPS (xe lệch tuyến, xe đứng yên lâu ngoài các điểm dừng); các loại còn lại do người thực hiện chuyến báo. |
 | `umastar.enums` | `enum` | [`IssuingAgency`](src/main/java/umastar/enums/IssuingAgency.java) | - |
 | `umastar.enums` | `enum` | [`NotificationType`](src/main/java/umastar/enums/NotificationType.java) | - |
 | `umastar.enums` | `enum` | [`OrderStatus`](src/main/java/umastar/enums/OrderStatus.java) | - |
@@ -209,7 +210,7 @@
 | `umastar.enums` | `enum` | [`StopStatus`](src/main/java/umastar/enums/StopStatus.java) | - |
 | `umastar.enums` | `enum` | [`StopType`](src/main/java/umastar/enums/StopType.java) | - |
 | `umastar.enums` | `enum` | [`TransportType`](src/main/java/umastar/enums/TransportType.java) | - |
-| `umastar.enums` | `enum` | [`TripLogStatus`](src/main/java/umastar/enums/TripLogStatus.java) | - |
+| `umastar.enums` | `enum` | [`TripLogStatus`](src/main/java/umastar/enums/TripLogStatus.java) | Mốc nhật ký của chuyến. {@code DEPARTED} do bắt đầu chuyến ghi, {@code DELIVERED} do bàn giao ghi; {@code STOP_SKIPPED} và {@code STOP_REVERTED} chỉ xuất hiện khi Coordinator điều chỉnh thủ công trạng thái điểm dừng. |
 | `umastar.enums` | `enum` | [`TripStatus`](src/main/java/umastar/enums/TripStatus.java) | - |
 | `umastar.enums` | `enum` | [`UserStatus`](src/main/java/umastar/enums/UserStatus.java) | - |
 | `umastar.enums` | `enum` | [`VehicleStatus`](src/main/java/umastar/enums/VehicleStatus.java) | - |
@@ -274,6 +275,7 @@
 | `umastar.service` | `interface` | [`TripLocationService`](src/main/java/umastar/service/TripLocationService.java) | Theo dõi vị trí GPS của chuyến đang chạy (Flow 4). Thiết bị của Tài xế / Escort gửi vị trí định kỳ; hệ thống giữ vị trí hiện tại, lưu lịch sử di chuyển có chọn lọc và tự cảnh báo khi xe lệch tuyến hoặc dừng bất thường. |
 | `umastar.service` | `interface` | [`TripService`](src/main/java/umastar/service/TripService.java) | Nghiệp vụ lập kế hoạch chuyến vận chuyển (Flow 3), dành cho Fleet Coordinator được phân công đơn. |
 | `umastar.service` | `interface` | [`TripStopService`](src/main/java/umastar/service/TripStopService.java) | Quản lý điểm dừng của chuyến (Flow 3). Chỉ Coordinator được phân công cho đơn của chuyến, và chỉ khi chuyến còn PLANNED. Mọi phương thức trả về toàn bộ danh sách điểm dừng sau thay đổi, theo thứ tự {@code sequenceNo} (luôn liên tục từ 1). Mỗi lần thay đổi đảm bảo: ORIGIN (nếu có) ở đầu và DESTINATION (nếu có) ở cuối, mỗi loại tối đa một điểm; giờ đến dự kiến tăng dần và nằm trong khoảng của chuyến; OTHER có tên loại; tọa độ hợp lệ. Việc chuyến đã đủ ORIGIN/DESTINATION và (đơn quốc tế) có CUSTOMS được kiểm tra khi xác nhận kế hoạch chuyến. |
+| `umastar.service` | `interface` | [`TripStopStatusService`](src/main/java/umastar/service/TripStopStatusService.java) | Coordinator điều chỉnh thủ công trạng thái điểm dừng của chuyến đang chạy (sửa báo cáo sai hoặc quên của Tài xế / Escort, đánh dấu điểm bị bỏ qua). Mỗi lần điều chỉnh ghi một nhật ký {@code manual=true} kèm lý do để truy vết. |
 | `umastar.service` | `interface` | [`UserService`](src/main/java/umastar/service/UserService.java) | Nghiệp vụ hồ sơ cá nhân (/profile) và quản lý người dùng (/users). |
 | `umastar.service` | `interface` | [`VehicleService`](src/main/java/umastar/service/VehicleService.java) | Nghiệp vụ quản lý phương tiện vận chuyển (Fleet Coordinator). |
 | `umastar.service.impl` | `class` | [`AuthServiceImpl`](src/main/java/umastar/service/impl/AuthServiceImpl.java) | `@Service` |
@@ -295,6 +297,7 @@
 | `umastar.service.impl` | `class` | [`TripLocationServiceImpl`](src/main/java/umastar/service/impl/TripLocationServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripServiceImpl`](src/main/java/umastar/service/impl/TripServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripStopServiceImpl`](src/main/java/umastar/service/impl/TripStopServiceImpl.java) | `@Service` |
+| `umastar.service.impl` | `class` | [`TripStopStatusServiceImpl`](src/main/java/umastar/service/impl/TripStopStatusServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`UserServiceImpl`](src/main/java/umastar/service/impl/UserServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`VehicleServiceImpl`](src/main/java/umastar/service/impl/VehicleServiceImpl.java) | `@Service` |
 | `umastar.statemachine` | `class` | [`ApprovalStateMachine`](src/main/java/umastar/statemachine/ApprovalStateMachine.java) | Máy trạng thái tập trung cho {@link ApprovalStatus} của giấy tờ pháp lý; mọi chuyển trạng thái không hợp lệ đều trả 409 Conflict. <pre> MISSING ──► SUBMITTED ──► UNDER_REVIEW ──► APPROVED ▲ │ └── REJECTED ◄──┘ </pre> {@code REJECTED → SUBMITTED} cho phép tải giấy tờ khác lên sau khi bị từ chối (nếu không giấy tờ sẽ kẹt vĩnh viễn); {@code APPROVED} là trạng thái cuối. Không được bỏ bước: ví dụ không thể duyệt giấy tờ chưa qua nộp cơ quan chức năng. |
@@ -395,6 +398,7 @@
 | `TripExecutionController` | `POST` | `/api/v1/trips/{id}/start` | `startTrip()` | [DRIVER, ESCORT] Bắt đầu chuyến |
 | `TripExecutionController` | `POST` | `/api/v1/trips/{id}/status-logs` | `reportStatusLog()` | [DRIVER, ESCORT, FLEET_COORDINATOR] Báo cáo mốc lộ trình |
 | `TripExecutionController` | `POST` | `/api/v1/trips/{id}/location` | `updateLocation()` | [DRIVER, ESCORT] Cập nhật vị trí GPS |
+| `TripExecutionController` | `PATCH` | `/api/v1/trips/{id}/stops/{stopId}/status` | `adjustStopStatus()` | [FLEET_COORDINATOR] Điều chỉnh trạng thái điểm dừng thủ công |
 | `UserController` | `POST` | `/api/v1/users` | `createUser()` | [LOGISTICS_MANAGER] Tạo tài khoản nhân viên |
 | `UserController` | `GET` | `/api/v1/users` | `listUsers()` | [LOGISTICS_MANAGER] Danh sách người dùng |
 | `UserController` | `GET` | `/api/v1/users/{id}` | `getUser()` | [LOGISTICS_MANAGER] Chi tiết người dùng |
@@ -498,6 +502,8 @@
   - `updateStop(UUID coordinatorId, UUID tripId, UUID stopId, TripStopRequest request)` -> `List<TripStopResponse>`
   - `deleteStop(UUID coordinatorId, UUID tripId, UUID stopId)` -> `List<TripStopResponse>`
   - `reorderStops(UUID coordinatorId, UUID tripId, ReorderStopsRequest request)` -> `List<TripStopResponse>`: Mỗi phần tử có thể kèm giờ mới; việc kiểm tra chạy trên bản sao mang thứ tự và giờ mới, chỉ khi hợp lệ mới ghi vào entity thật.
+- **`TripStopStatusServiceImpl`** (`src/main/java/umastar/service/impl/TripStopStatusServiceImpl.java`)
+  - `adjustStopStatus(UUID coordinatorId, UUID tripId, UUID stopId, AdjustStopStatusRequest request)` -> `TripStatusLogResponse`: Thứ tự kiểm tra: chuyến → đúng Coordinator → chuyến đang chạy → điểm dừng → chuyển trạng thái → loại điểm → giờ → thứ tự lộ trình; chỉ ghi khi mọi kiểm tra qua.
 - **`UserServiceImpl`** (`src/main/java/umastar/service/impl/UserServiceImpl.java`)
   - `getProfile(UUID userId)` -> `UserResponse`
   - `updateProfile(UUID userId, UpdateProfileRequest request)` -> `UserResponse`

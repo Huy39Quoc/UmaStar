@@ -64,6 +64,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -518,6 +519,136 @@ class TripExecutionControllerIntegrationTest {
                                 """))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value(ErrorCode.TOO_MANY_REQUESTS.getCode()));
+    }
+
+    @Test
+    void adjustStopStatusEnforcesAuthTransitionsOrderAndSyncsTripLogEnumInPostgres() throws Exception {
+        mockMvc.perform(patch("/api/v1/trips/{id}/stops/{stopId}/status", UUID.randomUUID(), UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.getCode()));
+
+        User coord = saveUser("adj-coord@umastar.test", "Coord Adj", Role.FLEET_COORDINATOR);
+        User driver = saveUser("adj-driver@umastar.test", "Driver Adj", Role.DRIVER);
+        User escort = saveUser("adj-escort@umastar.test", "Escort Adj", Role.ESCORT);
+        Customer customer = saveCustomer("adj-cust@umastar.test", "CLB Adj");
+
+        Country country = saveCountry("ZJ", "AdjLand");
+        City city = saveCity(country, "Osaka");
+        Vehicle truck = saveVehicle("51A-77777");
+        TransportOrder order = saveOrder(customer, country, city, coord, "ORD-ADJ-01", OrderStatus.IN_TRANSIT);
+
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant start = now.minus(2, ChronoUnit.HOURS);
+        Instant end = now.plus(6, ChronoUnit.HOURS);
+
+        Trip trip = new Trip();
+        trip.setOrder(order);
+        trip.setVehicle(truck);
+        trip.setSequenceNo(1);
+        trip.setPlannedStart(start);
+        trip.setPlannedEnd(end);
+        trip.setStatus(TripStatus.DEPARTED);
+        trip.setConfirmed(true);
+        trip.setConfirmedAt(start);
+        trip.setActualStart(start);
+        trip.setPlannedBy(coord);
+
+        TripStop origin = stop(trip, 1, StopType.ORIGIN, "Origin", StopStatus.ARRIVED, start);
+        TripStop rest = stop(trip, 2, StopType.REST, "Trạm nghỉ", StopStatus.PENDING, null);
+        TripStop customs = stop(trip, 3, StopType.CUSTOMS, "Cửa khẩu", StopStatus.PENDING, null);
+        TripStop dest = stop(trip, 4, StopType.DESTINATION, "Trường đua", StopStatus.PENDING, null);
+        trip.getStops().addAll(List.of(origin, rest, customs, dest));
+
+        TripAssignment a1 = new TripAssignment();
+        a1.setTrip(trip);
+        a1.setUser(driver);
+        a1.setAssignmentRole(AssignmentRole.DRIVER);
+        a1.setAssignedBy(coord);
+        TripAssignment a2 = new TripAssignment();
+        a2.setTrip(trip);
+        a2.setUser(escort);
+        a2.setAssignmentRole(AssignmentRole.ESCORT);
+        a2.setAssignedBy(coord);
+        trip.getAssignments().addAll(List.of(a1, a2));
+        trip = tripRepository.saveAndFlush(trip);
+
+        var orderedStops = trip.getStops().stream()
+                .sorted(java.util.Comparator.comparingInt(TripStop::getSequenceNo))
+                .toList();
+        UUID originId = orderedStops.get(0).getId();
+        UUID restId = orderedStops.get(1).getId();
+        UUID customsId = orderedStops.get(2).getId();
+
+        String coordToken = login(coord.getEmail());
+        String driverToken = login(driver.getEmail());
+
+        // Driver cannot call manual stop adjustment -> 403
+        mockMvc.perform(patch("/api/v1/trips/{id}/stops/{stopId}/status", trip.getId(), restId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + driverToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "status": "SKIPPED", "reason": "Không có quyền" }
+                                """))
+                .andExpect(status().isForbidden());
+
+        // Blank reason -> 400 VALIDATION_FAILED
+        mockMvc.perform(patch("/api/v1/trips/{id}/stops/{stopId}/status", trip.getId(), restId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "status": "SKIPPED", "reason": "   " }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.VALIDATION_FAILED.getCode()));
+
+        // ORIGIN cannot be adjusted -> 400 TRIP_STOP_INVALID
+        mockMvc.perform(patch("/api/v1/trips/{id}/stops/{stopId}/status", trip.getId(), originId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "status": "PENDING", "reason": "Thử sửa ORIGIN" }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.TRIP_STOP_INVALID.getCode()));
+
+        // Skip REST -> 200 OK, writes STOP_SKIPPED in PostgreSQL (verifies trip_status_logs_status_check synced)
+        mockMvc.perform(patch("/api/v1/trips/{id}/stops/{stopId}/status", trip.getId(), restId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "status": "SKIPPED", "reason": "Đi thẳng tới cửa khẩu" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("STOP_SKIPPED"))
+                .andExpect(jsonPath("$.stopStatus").value("SKIPPED"))
+                .andExpect(jsonPath("$.manual").value(true))
+                .andExpect(jsonPath("$.note").value("Đi thẳng tới cửa khẩu"));
+
+        // Arrive CUSTOMS manually -> transitions DEPARTED -> IN_TRANSIT
+        mockMvc.perform(patch("/api/v1/trips/{id}/stops/{stopId}/status", trip.getId(), customsId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "status": "ARRIVED", "reason": "Tài xế mất mạng", "occurredAt": "%s" }
+                                """.formatted(now.minus(30, ChronoUnit.MINUTES))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARRIVED_STOP"))
+                .andExpect(jsonPath("$.stopStatus").value("ARRIVED"))
+                .andExpect(jsonPath("$.tripStatus").value("IN_TRANSIT"));
+
+        // Revert CUSTOMS back to PENDING -> writes STOP_REVERTED in PostgreSQL
+        mockMvc.perform(patch("/api/v1/trips/{id}/stops/{stopId}/status", trip.getId(), customsId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "status": "PENDING", "reason": "Báo nhầm điểm dừng" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("STOP_REVERTED"))
+                .andExpect(jsonPath("$.stopStatus").value("PENDING"))
+                .andExpect(jsonPath("$.manual").value(true));
     }
 
     private String sampleValidImageUrl() {

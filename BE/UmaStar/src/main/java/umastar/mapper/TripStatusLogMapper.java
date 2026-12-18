@@ -7,6 +7,7 @@ import umastar.entity.Trip;
 import umastar.entity.TripStatusLog;
 import umastar.entity.TripStop;
 import umastar.entity.User;
+import umastar.enums.TripLogStatus;
 
 import java.time.Instant;
 
@@ -28,6 +29,20 @@ public class TripStatusLogMapper {
         log.setManual(manual);
         log.setPhotoUrl(request.photoUrl());
         log.setNote(request.note());
+        return log;
+    }
+
+    /** Nhật ký do Coordinator điều chỉnh thủ công ({@code manual=true}); {@code reason} được lưu vào ghi chú để truy vết. */
+    public TripStatusLog toManualLog(Trip trip, TripStop stop, User coordinator, TripLogStatus status,
+                                     Instant reportedAt, String reason) {
+        TripStatusLog log = new TripStatusLog();
+        log.setTrip(trip);
+        log.setStop(stop);
+        log.setStatus(status);
+        log.setReportedBy(coordinator);
+        log.setReportedAt(reportedAt);
+        log.setManual(true);
+        log.setNote(reason);
         return log;
     }
 

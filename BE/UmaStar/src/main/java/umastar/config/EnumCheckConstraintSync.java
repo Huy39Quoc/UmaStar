@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import umastar.enums.IncidentType;
 import umastar.enums.NotificationType;
+import umastar.enums.TripLogStatus;
 
 import java.util.Arrays;
 import java.util.List;
@@ -32,7 +33,8 @@ public class EnumCheckConstraintSync implements CommandLineRunner {
 
     private static final List<EnumConstraint> TARGETS = List.of(
             new EnumConstraint("incidents", "incident_type", "incidents_incident_type_check", IncidentType.class),
-            new EnumConstraint("notifications", "notification_type", "notifications_notification_type_check", NotificationType.class)
+            new EnumConstraint("notifications", "notification_type", "notifications_notification_type_check", NotificationType.class),
+            new EnumConstraint("trip_status_logs", "status", "trip_status_logs_status_check", TripLogStatus.class)
     );
 
     private final JdbcTemplate jdbcTemplate;

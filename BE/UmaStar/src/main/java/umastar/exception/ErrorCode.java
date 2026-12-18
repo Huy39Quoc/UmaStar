@@ -140,6 +140,7 @@ public enum ErrorCode {
     TRIP_STOP_OUT_OF_ORDER(1602, "Cần báo các điểm dừng trước đó trước", HttpStatus.CONFLICT),
     TRIP_STATUS_LOG_INVALID(1603, "Mốc lộ trình báo cáo không hợp lệ", HttpStatus.BAD_REQUEST),
     TRIP_STATUS_LOG_DUPLICATE(1604, "Mốc lộ trình này đã được báo cáo", HttpStatus.CONFLICT),
+    TRIP_STOP_INVALID_TRANSITION(1605, "Không thể đổi điểm dừng sang trạng thái này", HttpStatus.CONFLICT),
 
     // Phân công Tài xế / Escort cho chuyến (dải 1610 - 1619; 1602 - 1609 dành cho điểm dừng)
     TRIP_ASSIGNMENT_NOT_FOUND(1610, "Không tìm thấy phân công của chuyến", HttpStatus.NOT_FOUND),
