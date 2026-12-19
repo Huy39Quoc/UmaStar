@@ -10,6 +10,8 @@ import umastar.enums.IncidentType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.EntityGraph;
+import java.util.List;
 
 public interface IncidentRepository extends JpaRepository<Incident, UUID> {
 
@@ -23,4 +25,8 @@ public interface IncidentRepository extends JpaRepository<Incident, UUID> {
                                  @Param("type") IncidentType type,
                                  @Param("activeStatuses") Collection<IncidentStatus> activeStatuses,
                                  @Param("since") Instant since);
+
+    /** Sự cố/cảnh báo của chuyến đang ở một trong các trạng thái {@code statuses}, mới nhất trước, kèm ngựa liên quan. */
+    @EntityGraph(attributePaths = "horse")
+    List<Incident> findByTripIdAndStatusInOrderByReportedAtDesc(UUID tripId, Collection<IncidentStatus> statuses);
 }

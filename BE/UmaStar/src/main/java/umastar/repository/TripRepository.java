@@ -73,4 +73,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
                                                   @Param("statuses") Collection<TripStatus> statuses,
                                                   @Param("start") Instant start,
                                                   @Param("end") Instant end);
+
+    /** Mọi chuyến của một đơn theo thứ tự chặng, kèm phương tiện và người được phân công (điểm dừng nạp lười theo từng chuyến). */
+    @EntityGraph(attributePaths = {"vehicle", "assignments", "assignments.user"})
+    List<Trip> findByOrderIdOrderBySequenceNoAsc(UUID orderId);
 }
