@@ -128,10 +128,22 @@ public enum ErrorCode {
     TRIP_NOT_EDITABLE(1507, "Chỉ sửa hoặc hủy được chuyến đang ở trạng thái đã lên kế hoạch", HttpStatus.CONFLICT),
     TRIP_ALREADY_CONFIRMED(1508, "Chuyến đã được xác nhận", HttpStatus.CONFLICT),
     TRIP_NOT_CONFIRMABLE(1509, "Kế hoạch chuyến chưa đủ điều kiện xác nhận", HttpStatus.CONFLICT),
+    TRIP_INVALID_STATUS_TRANSITION(1510, "Không thể chuyển trạng thái chuyến", HttpStatus.CONFLICT),
+    TRIP_ORDER_NOT_READY(1511, "Đơn chưa sẵn sàng vận chuyển (hồ sơ chưa hoàn tất)", HttpStatus.CONFLICT),
+    TRIP_NOT_CONFIRMED(1512, "Chuyến chưa được xác nhận kế hoạch", HttpStatus.CONFLICT),
+    TRIP_NOT_ASSIGNED_STAFF(1513, "Bạn không được phân công cho chuyến này", HttpStatus.FORBIDDEN),
+    TRIP_NOT_IN_PROGRESS(1514, "Chỉ báo cáo mốc cho chuyến đang chạy", HttpStatus.CONFLICT),
+    TRIP_HORSE_NOT_IN_ORDER(1515, "Ngựa không thuộc đơn vận chuyển của chuyến này", HttpStatus.BAD_REQUEST),
+    HORSE_CONDITION_INVALID(1516, "Nhật ký sức khỏe ngựa không hợp lệ", HttpStatus.BAD_REQUEST),
+    HORSE_CONDITION_STAGE_INVALID(1517, "Không thể ghi nhật ký sức khỏe ngựa ở giai đoạn này với trạng thái hiện tại của chuyến", HttpStatus.CONFLICT),
 
     // ========================= TRIP_STOP, ASSIGNMENT (1600 - 1699) =========================
     TRIP_STOP_NOT_FOUND(1600, "Không tìm thấy điểm dừng của chuyến", HttpStatus.NOT_FOUND),
     TRIP_STOP_INVALID(1601, "Điểm dừng của chuyến không hợp lệ", HttpStatus.BAD_REQUEST),
+    TRIP_STOP_OUT_OF_ORDER(1602, "Cần báo các điểm dừng trước đó trước", HttpStatus.CONFLICT),
+    TRIP_STATUS_LOG_INVALID(1603, "Mốc lộ trình báo cáo không hợp lệ", HttpStatus.BAD_REQUEST),
+    TRIP_STATUS_LOG_DUPLICATE(1604, "Mốc lộ trình này đã được báo cáo", HttpStatus.CONFLICT),
+    TRIP_STOP_INVALID_TRANSITION(1605, "Không thể đổi điểm dừng sang trạng thái này", HttpStatus.CONFLICT),
 
     // Phân công Tài xế / Escort cho chuyến (dải 1610 - 1619; 1602 - 1609 dành cho điểm dừng)
     TRIP_ASSIGNMENT_NOT_FOUND(1610, "Không tìm thấy phân công của chuyến", HttpStatus.NOT_FOUND),

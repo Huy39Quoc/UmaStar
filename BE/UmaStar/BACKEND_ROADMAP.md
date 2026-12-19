@@ -104,13 +104,13 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 ## P7 — Theo dõi Trạng thái, GPS & Nhật ký ngựa (Flow 4 — Mốc Demo 2)
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | State Machine `TripStatus` | `TripStateMachine` | Hệ thống | Kiểm soát luồng `PLANNED → DEPARTED → IN_TRANSIT → DELIVERED / CANCELLED` |
-| [ ] | Bắt đầu chuyến | `POST /api/v1/trips/{id}/start` | `DRIVER`, `ESCORT` | Chuyến `PLANNED` & `confirmed=true`; đơn phải `READY`; xe `AVAILABLE → IN_USE`; ghi `actualStart`, chuyến `DEPARTED`, đơn `IN_TRANSIT`, tạo log `DEPARTED` |
-| [ ] | Báo cáo mốc lộ trình | `POST /api/v1/trips/{id}/status-logs` | `DRIVER`, `ESCORT`, `FLEET_COORDINATOR` | Người báo phải được phân công (hoặc Coordinator nhập thay); check thứ tự `stopId`, `CUSTOMS_CLEARED` chỉ tại `CUSTOMS`, `DELIVERED` chỉ tại `DESTINATION`; không trùng trạng thái; `reportedAt` không tương lai (> 5p) & không quá 24h; cập nhật stop + chuyến sang `IN_TRANSIT` |
-| [ ] | Cập nhật tọa độ GPS & lưu lịch sử di chuyển | `POST /api/v1/trips/{id}/location` | `DRIVER`, `ESCORT` | Chuyến `DEPARTED`/`IN_TRANSIT` & người gửi được phân công; `latitude` `[-90, 90]`, `longitude` `[-180, 180]`, `speedKmh ≥ 0` (optional), `heading` `0–360` (optional); throttle tối thiểu 10 giây/lần; cập nhật `currentLat`, `currentLng`, `lastLocationAt` trên `Trip`; lưu điểm mới vào `TripLocationLog` (entity dự kiến bổ sung ở P7) khi dịch chuyển `≥ 100m` hoặc cách điểm trước `≥ 60 giây` để vẽ tuyến đi thực tế; tự kiểm tra **lệch tuyến (`ROUTE_DEVIATION`)** & **dừng bất thường ngoài điểm dừng (`UNEXPECTED_STOP`)** (bỏ qua chặng bay `AIR_STALL`) → cảnh báo Coordinator/Manager kèm cooldown chống spam |
-| [ ] | Điều chỉnh trạng thái điểm dừng thủ công | `PATCH /api/v1/trips/{id}/stops/{stopId}/status` | `FLEET_COORDINATOR` | Bắt buộc lý do, ghi `TripStatusLog(manual=true)` để truy vết |
-| [ ] | Ghi nhận & xem nhật ký sức khỏe ngựa | `POST/GET /api/v1/trips/{id}/horse-conditions` | `DRIVER`, `ESCORT` (ghi); `CUSTOMER` (đơn mình), Staff (xem) | Ngựa thuộc đơn của chuyến; chọn `stage` (`PRE_DEPARTURE`, `IN_TRANSIT`, `ON_ARRIVAL`); `NOT_EATING`/`STRESSED`/`CLIMATE_CHANGE` bắt buộc `note`; tối đa 5 ảnh JPG/PNG ≤ 5 MB (`photoUrls`); bất thường → notify Coordinator & Manager |
-| [ ] | Theo dõi lộ trình & bản đồ GPS | `GET /api/v1/orders/{id}/tracking`, `GET /api/v1/trips/{id}/tracking` | `CUSTOMER` (đơn mình), `LOGISTICS_MANAGER`, `FLEET_COORDINATOR`, `TRANSPORT_SPECIALIST`, `DRIVER`/`ESCORT` (chuyến được giao) | Trả điểm dừng, log mốc trạng thái, GPS cuối + `lastLocationAt`, chuỗi tọa độ di chuyển (`TripLocationLog`) để vẽ bản đồ, cảnh báo/sự cố đang mở (`OPEN`/`HANDLING`), và tóm tắt sức khỏe ngựa |
+| [x] | State Machine `TripStatus` | `TripStateMachine` | Hệ thống | Kiểm soát luồng `PLANNED → DEPARTED → IN_TRANSIT → DELIVERED` và `PLANNED → CANCELLED` |
+| [x] | Bắt đầu chuyến | `POST /api/v1/trips/{id}/start` | `DRIVER`, `ESCORT` | Chuyến `PLANNED` & `confirmed=true`; đơn phải `READY` (hoặc `IN_TRANSIT` nếu chặng sau cùng đơn); xe `AVAILABLE → IN_USE`; ghi `actualStart`, chuyến `DEPARTED`, đơn `IN_TRANSIT`, điểm `ORIGIN` sang `ARRIVED`, tạo log `DEPARTED` (`manual=false`), notify Coordinator & Customer |
+| [x] | Báo cáo mốc lộ trình | `POST /api/v1/trips/{id}/status-logs` | `DRIVER`, `ESCORT`, `FLEET_COORDINATOR` | Người báo phải được phân công (hoặc Coordinator nhập thay `manual=true`); chỉ nhận `ARRIVED_STOP`/`CUSTOMS_CLEARED`; check thứ tự `stopId`, `CUSTOMS_CLEARED` chỉ tại `CUSTOMS` đã `ARRIVED`; không trùng trạng thái; `reportedAt` không tương lai (> 5p), không quá 24h, không trước `actualStart`/điểm trước; tọa độ đủ cặp & `photoUrl` hợp lệ; cập nhật stop + chuyến `DEPARTED → IN_TRANSIT` |
+| [x] | Cập nhật tọa độ GPS & lưu lịch sử di chuyển | `POST /api/v1/trips/{id}/location` | `DRIVER`, `ESCORT` | Chuyến `DEPARTED`/`IN_TRANSIT` & người gửi được phân công; `latitude` `[-90, 90]`, `longitude` `[-180, 180]`, `speedKmh ≥ 0` (optional), `heading` `0–360` (optional); throttle tối thiểu 10 giây/lần (`429`); cập nhật `currentLat`, `currentLng`, `lastLocationAt` trên `Trip`; lưu `TripLocationLog` khi dịch chuyển `≥ 100m` hoặc cách điểm trước `≥ 60 giây`; tự kiểm tra **lệch tuyến (`ROUTE_DEVIATION`)** & **dừng bất thường ngoài điểm dừng (`UNEXPECTED_STOP`)** (bỏ qua `AIR_STALL`) → tạo `Incident(OPEN)` & notify Coordinator/Manager kèm cooldown chống spam (`TrackingProperties` / `.env`) |
+| [x] | Điều chỉnh trạng thái điểm dừng thủ công | `PATCH /api/v1/trips/{id}/stops/{stopId}/status` | `FLEET_COORDINATOR` | Coordinator phụ trách đơn; chuyến `DEPARTED`/`IN_TRANSIT`; không sửa `ORIGIN`; bắt buộc `reason`; chuyển hợp lệ `PENDING→ARRIVED/SKIPPED`, `ARRIVED→CLEARED/PENDING`, `CLEARED→ARRIVED`, `SKIPPED→PENDING/ARRIVED` (`CLEARED` chỉ `CUSTOMS`); giữ thứ tự lộ trình & thời gian; ghi `TripStatusLog(manual=true)` (`ARRIVED_STOP`/`CUSTOMS_CLEARED`/`STOP_SKIPPED`/`STOP_REVERTED`) |
+| [x] | Ghi nhận & xem nhật ký sức khỏe ngựa | `POST/GET /api/v1/trips/{id}/horse-conditions` | `DRIVER`, `ESCORT` (ghi); `CUSTOMER` (đơn mình), Staff (xem) | Ngựa thuộc đơn của chuyến; chọn `stage` (`PRE_DEPARTURE`, `IN_TRANSIT`, `ON_ARRIVAL`); `NOT_EATING`/`STRESSED`/`CLIMATE_CHANGE` bắt buộc `note`; tối đa 5 ảnh JPG/PNG ≤ 5 MB (`photoUrls`); bất thường → notify Coordinator & Manager |
+| [x] | Theo dõi lộ trình & bản đồ GPS | `GET /api/v1/orders/{id}/tracking`, `GET /api/v1/trips/{id}/tracking` | `CUSTOMER` (đơn mình), `LOGISTICS_MANAGER`, `FLEET_COORDINATOR`, `TRANSPORT_SPECIALIST`, `DRIVER`/`ESCORT` (chuyến được giao) | Trả điểm dừng, log mốc trạng thái, GPS cuối + `lastLocationAt`, chuỗi tọa độ di chuyển (`TripLocationLog`) để vẽ bản đồ, cảnh báo/sự cố đang mở (`OPEN`/`HANDLING`), và tóm tắt sức khỏe ngựa |
 
 ---
 
@@ -148,8 +148,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `45/63` hạng mục (71%)
-- **Thành phần đã có trong code:** `16` Controllers (`75` endpoints), `20` Services, `14` Repositories
+- **Tiến độ checklist:** `52/63` hạng mục (83%)
+- **Thành phần đã có trong code:** `19` Controllers (`83` endpoints), `26` Services, `18` Repositories
 
 ### Endpoints đã triển khai
 
@@ -180,6 +180,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `CustomerController` | `GET` | `/api/v1/customers` | `searchCustomers()` |
 | `CustomerController` | `GET` | `/api/v1/customers/{id}` | `getCustomer()` |
 | `FileController` | `POST` | `/api/v1/files/upload` | `uploadFile()` |
+| `HorseConditionController` | `POST` | `/api/v1/trips/{id}/horse-conditions` | `recordCondition()` |
+| `HorseConditionController` | `GET` | `/api/v1/trips/{id}/horse-conditions` | `listConditions()` |
 | `HorseController` | `GET` | `/api/v1/horses` | `searchHorses()` |
 | `HorseController` | `GET` | `/api/v1/horses/{id}` | `getHorse()` |
 | `HorseController` | `POST` | `/api/v1/horses` | `createHorse()` |
@@ -211,6 +213,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `RegulationController` | `POST` | `/api/v1/regulations` | `createRegulation()` |
 | `RegulationController` | `PUT` | `/api/v1/regulations/{id}` | `updateRegulation()` |
 | `RegulationController` | `DELETE` | `/api/v1/regulations/{id}` | `deactivateRegulation()` |
+| `TrackingController` | `GET` | `/api/v1/orders/{id}/tracking` | `getOrderTracking()` |
+| `TrackingController` | `GET` | `/api/v1/trips/{id}/tracking` | `getTripTracking()` |
 | `TripController` | `POST` | `/api/v1/orders/{orderId}/trips` | `createTrip()` |
 | `TripController` | `PUT` | `/api/v1/trips/{id}` | `updateTrip()` |
 | `TripController` | `POST` | `/api/v1/trips/{id}/confirm` | `confirmTrip()` |
@@ -221,6 +225,10 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `TripController` | `PATCH` | `/api/v1/trips/{id}/stops/reorder` | `reorderStops()` |
 | `TripController` | `POST` | `/api/v1/trips/{id}/assignments` | `addAssignment()` |
 | `TripController` | `DELETE` | `/api/v1/trips/{id}/assignments/{assignmentId}` | `deleteAssignment()` |
+| `TripExecutionController` | `POST` | `/api/v1/trips/{id}/start` | `startTrip()` |
+| `TripExecutionController` | `POST` | `/api/v1/trips/{id}/status-logs` | `reportStatusLog()` |
+| `TripExecutionController` | `POST` | `/api/v1/trips/{id}/location` | `updateLocation()` |
+| `TripExecutionController` | `PATCH` | `/api/v1/trips/{id}/stops/{stopId}/status` | `adjustStopStatus()` |
 | `UserController` | `POST` | `/api/v1/users` | `createUser()` |
 | `UserController` | `GET` | `/api/v1/users` | `listUsers()` |
 | `UserController` | `GET` | `/api/v1/users/{id}` | `getUser()` |
