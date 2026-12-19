@@ -1,13 +1,65 @@
 package umastar.repository;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import umastar.entity.Trip;
+import umastar.enums.TripStatus;
 
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
-/** Mới chỉ có các truy vấn cần cho quản lý phương tiện; sẽ bổ sung khi làm chức năng chuyến vận chuyển. */
 public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     /** Phương tiện đã từng được gán cho bất kỳ chuyến nào chưa (mọi trạng thái, kể cả đã hủy hoặc đã giao). */
     boolean existsByVehicleId(UUID vehicleId);
+
+    /** Các chuyến của một đơn ở trạng thái chỉ định (kèm danh sách phân công để thông báo khi đơn gốc bị hủy). */
+    @EntityGraph(attributePaths = {"assignments", "assignments.user"})
+    List<Trip> findByOrderIdAndStatus(UUID orderId, TripStatus status);
+
+    /** Chuyến kèm đơn, Coordinator phụ trách đơn, phương tiện, người lập kế hoạch và phân công để xử lý/dựng response không phát sinh thêm truy vấn. */
+    @EntityGraph(attributePaths = {"order", "order.coordinator", "vehicle", "plannedBy", "assignments", "assignments.user", "assignments.assignedBy"})
+    Optional<Trip> findWithDetailsById(UUID id);
+
+    /** Các chuyến mà người dùng được phân công (mọi vai trò, mọi trạng thái), kèm đơn và phương tiện; phân trang theo {@code pageable}. */
+    @Query(value = "select t from Trip t join fetch t.order join fetch t.vehicle "
+            + "where exists (select 1 from TripAssignment a where a.trip = t and a.user.id = :userId)",
+            countQuery = "select count(t) from Trip t "
+                    + "where exists (select 1 from TripAssignment a where a.trip = t and a.user.id = :userId)")
+    Page<Trip> findAssignedToUser(@Param("userId") UUID userId, Pageable pageable);
+
+    /** Như {@link #findAssignedToUser} nhưng chỉ lấy chuyến ở trạng thái {@code status}. */
+    @Query(value = "select t from Trip t join fetch t.order join fetch t.vehicle "
+            + "where t.status = :status and exists (select 1 from TripAssignment a where a.trip = t and a.user.id = :userId)",
+            countQuery = "select count(t) from Trip t "
+                    + "where t.status = :status and exists (select 1 from TripAssignment a where a.trip = t and a.user.id = :userId)")
+    Page<Trip> findAssignedToUserAndStatus(@Param("userId") UUID userId, @Param("status") TripStatus status, Pageable pageable);
+
+    /** Số thứ tự lớn nhất đang dùng trong đơn (kể cả chuyến đã hủy để số thứ tự không bao giờ bị dùng lại); 0 nếu đơn chưa có chuyến. */
+    @Query("select coalesce(max(t.sequenceNo), 0) from Trip t where t.order.id = :orderId")
+    int findMaxSequenceNoByOrderId(@Param("orderId") UUID orderId);
+
+    /** Phương tiện đã có chuyến ở một trong các trạng thái đã cho trùng khoảng [start, end] (kể cả chạm mốc) chưa. */
+    @Query("select count(t) > 0 from Trip t where t.vehicle.id = :vehicleId and t.status in :statuses "
+            + "and t.plannedStart <= :end and t.plannedEnd >= :start")
+    boolean existsVehicleTripOverlapping(@Param("vehicleId") UUID vehicleId,
+                                         @Param("statuses") Collection<TripStatus> statuses,
+                                         @Param("start") Instant start,
+                                         @Param("end") Instant end);
+
+    /** Như {@link #existsVehicleTripOverlapping} nhưng bỏ qua chuyến {@code excludeTripId}; dùng khi sửa chuyến để không tính trùng với chính nó. */
+    @Query("select count(t) > 0 from Trip t where t.vehicle.id = :vehicleId and t.id <> :excludeTripId and t.status in :statuses "
+            + "and t.plannedStart <= :end and t.plannedEnd >= :start")
+    boolean existsVehicleTripOverlappingExcluding(@Param("vehicleId") UUID vehicleId,
+                                                  @Param("excludeTripId") UUID excludeTripId,
+                                                  @Param("statuses") Collection<TripStatus> statuses,
+                                                  @Param("start") Instant start,
+                                                  @Param("end") Instant end);
 }
