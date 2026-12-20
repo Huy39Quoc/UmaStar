@@ -149,7 +149,33 @@ public enum ErrorCode {
     TRIP_ASSIGNMENT_NOT_FOUND(1610, "Không tìm thấy phân công của chuyến", HttpStatus.NOT_FOUND),
     TRIP_ASSIGNEE_INVALID(1611, "Người được phân công cho chuyến không hợp lệ", HttpStatus.BAD_REQUEST),
     TRIP_ASSIGNEE_ALREADY_ASSIGNED(1612, "Người này đã được phân công vai trò này trên chuyến", HttpStatus.CONFLICT),
-    TRIP_ASSIGNEE_SCHEDULE_CONFLICT(1613, "Người này đã được phân công cho chuyến khác trùng thời gian", HttpStatus.CONFLICT);
+    TRIP_ASSIGNEE_SCHEDULE_CONFLICT(1613, "Người này đã được phân công cho chuyến khác trùng thời gian", HttpStatus.CONFLICT),
+
+    // ========================= INCIDENT, ROUTE_CHANGE (1700 - 1799) =========================
+    INCIDENT_NOT_FOUND(1700, "Không tìm thấy sự cố", HttpStatus.NOT_FOUND),
+    INCIDENT_INVALID(1701, "Thông tin sự cố không hợp lệ", HttpStatus.BAD_REQUEST),
+    INCIDENT_TRIP_NOT_IN_PROGRESS(1702, "Chỉ báo cáo sự cố cho chuyến đang chạy", HttpStatus.CONFLICT),
+    INCIDENT_INVALID_STATUS_TRANSITION(1703, "Không thể chuyển sự cố sang trạng thái này", HttpStatus.CONFLICT),
+    INCIDENT_RESOLUTION_REQUIRED(1704, "Vui lòng nhập ghi chú xử lý khi đóng sự cố", HttpStatus.BAD_REQUEST),
+
+    ROUTE_CHANGE_NOT_FOUND(1710, "Không tìm thấy yêu cầu đổi lộ trình", HttpStatus.NOT_FOUND),
+    ROUTE_CHANGE_INVALID(1711, "Đề xuất đổi lộ trình không hợp lệ", HttpStatus.BAD_REQUEST),
+    ROUTE_CHANGE_ALREADY_PENDING(1712, "Chuyến này đang có một yêu cầu đổi lộ trình chờ duyệt", HttpStatus.CONFLICT),
+    ROUTE_CHANGE_NOT_PENDING(1713, "Yêu cầu đổi lộ trình đã được xử lý", HttpStatus.CONFLICT),
+    ROUTE_CHANGE_INCIDENT_CLOSED(1714, "Sự cố đã được xử lý xong nên không đề xuất đổi lộ trình", HttpStatus.CONFLICT),
+    ROUTE_CHANGE_DECISION_NOTE_REQUIRED(1715, "Vui lòng nhập lý do từ chối đổi lộ trình", HttpStatus.BAD_REQUEST),
+
+    // ========================= HANDOVER (1800 - 1899) =========================
+    HANDOVER_NOT_FOUND(1800, "Không tìm thấy biên bản bàn giao", HttpStatus.NOT_FOUND),
+    HANDOVER_INVALID(1801, "Thông tin bàn giao không hợp lệ", HttpStatus.BAD_REQUEST),
+    HANDOVER_DESTINATION_NOT_ARRIVED(1802, "Chuyến chưa đến điểm đích nên chưa thể bàn giao", HttpStatus.CONFLICT),
+    HANDOVER_ALREADY_EXISTS(1803, "Chuyến này đã có biên bản bàn giao", HttpStatus.CONFLICT),
+    HANDOVER_ALREADY_CONFIRMED(1804, "Biên bản bàn giao đã được khách hàng xác nhận", HttpStatus.CONFLICT),
+    ORDER_FINAL_COST_NOT_ALLOWED(1805, "Chỉ chốt chi phí thực tế cho đơn đã giao hoặc đã hoàn tất", HttpStatus.CONFLICT),
+
+    // ========================= REPORT (1900 - 1999) =========================
+    REPORT_INVALID_RANGE(1900, "Khoảng thời gian báo cáo không hợp lệ", HttpStatus.BAD_REQUEST),
+    REPORT_INVALID_GROUP_BY(1901, "Cách gom nhóm báo cáo không hợp lệ", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;
@@ -172,4 +198,4 @@ public enum ErrorCode {
     public HttpStatus getHttpStatus() {
         return httpStatus;
     }
-}
+}

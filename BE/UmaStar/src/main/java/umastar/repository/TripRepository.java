@@ -15,6 +15,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 public interface TripRepository extends JpaRepository<Trip, UUID> {
 
@@ -77,4 +79,12 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     /** Mọi chuyến của một đơn theo thứ tự chặng, kèm phương tiện và người được phân công (điểm dừng nạp lười theo từng chuyến). */
     @EntityGraph(attributePaths = {"vehicle", "assignments", "assignments.user"})
     List<Trip> findByOrderIdOrderBySequenceNoAsc(UUID orderId);
+
+    /**
+     * Khóa dòng chuyến (SELECT ... FOR UPDATE) cho tới hết giao dịch. Dùng khi đề xuất đổi lộ trình để hai Coordinator cùng lúc
+     * không cùng thấy "chưa có yêu cầu chờ duyệt" và tạo hai yêu cầu cho một chuyến.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Trip t where t.id = :id")
+    Optional<Trip> lockById(@Param("id") UUID id);
 }

@@ -48,7 +48,8 @@ public class GlobalExceptionHandler {
             "uk_countries_iso_code", ErrorCode.COUNTRY_CODE_ALREADY_EXISTS,
             "uk_city_country_name", ErrorCode.CITY_NAME_ALREADY_EXISTS,
             "uk_trip_stop_seq", ErrorCode.TRIP_STOP_INVALID,
-            "uk_trip_user_role", ErrorCode.TRIP_ASSIGNEE_ALREADY_ASSIGNED
+            "uk_trip_user_role", ErrorCode.TRIP_ASSIGNEE_ALREADY_ASSIGNED,
+            "uk_handovers_trip_id", ErrorCode.HANDOVER_ALREADY_EXISTS
     );
 
     // ========================= Loi nghiep vu =========================

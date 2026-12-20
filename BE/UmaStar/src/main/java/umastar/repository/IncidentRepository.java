@@ -12,8 +12,13 @@ import java.util.Collection;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import java.util.Optional;
 
-public interface IncidentRepository extends JpaRepository<Incident, UUID> {
+public interface IncidentRepository extends JpaRepository<Incident, UUID>, JpaSpecificationExecutor<Incident> {
 
     /**
      * Chuyến đã có sự cố/cảnh báo loại {@code type} đang ở một trong các trạng thái {@code activeStatuses} (chưa xử lý xong),
@@ -29,4 +34,14 @@ public interface IncidentRepository extends JpaRepository<Incident, UUID> {
     /** Sự cố/cảnh báo của chuyến đang ở một trong các trạng thái {@code statuses}, mới nhất trước, kèm ngựa liên quan. */
     @EntityGraph(attributePaths = "horse")
     List<Incident> findByTripIdAndStatusInOrderByReportedAtDesc(UUID tripId, Collection<IncidentStatus> statuses);
+
+    /** Danh sách có lọc: nạp sẵn chuyến, đơn, ngựa và người báo/xử lý để dựng response không phát sinh thêm truy vấn. */
+    @Override
+    @EntityGraph(attributePaths = {"trip", "trip.order", "horse", "reportedBy", "resolvedBy"})
+    Page<Incident> findAll(Specification<Incident> spec, Pageable pageable);
+
+    /** Chi tiết một sự cố kèm chuyến, đơn (Coordinator, Customer) để kiểm tra quyền và thông báo. */
+    @EntityGraph(attributePaths = {"trip", "trip.order", "trip.order.coordinator", "trip.order.customer",
+            "trip.order.customer.user", "horse", "reportedBy", "resolvedBy"})
+    Optional<Incident> findWithDetailsById(UUID id);
 }

@@ -323,7 +323,7 @@ Thông báo gửi tới người dùng (nhắc bổ sung hồ sơ, cập nhật 
 > Phần dưới đây được đồng bộ tự động từ toàn bộ mã nguồn Java bằng lệnh `java scripts/SyncDocs.java`. Không sửa tay trong khối `AUTO-GENERATED`.
 
 <!-- AUTO-GENERATED:START -->
-Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`22` entities/superclasses, `28` enums).
+Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`22` entities/superclasses, `29` enums).
 
 ### Danh sách Entity
 
@@ -673,6 +673,7 @@ Cập nhật từ toàn bộ mã nguồn: `src/main/java/umastar/**` (`22` entit
 | `IssuingAgency` | `MINISTRY_OF_AGRICULTURE`, `CUSTOMS`, `QUARANTINE_UNIT` |
 | `NotificationType` | `DOC_REQUIRED`, `STATUS_UPDATE`, `INCIDENT_ALERT`, `CLEARANCE_DONE`, `DELIVERED`, `ROUTE_CHANGE`, `ORDER_UPDATE` |
 | `OrderStatus` | `PENDING`, `APPROVED`, `REJECTED`, `DOC_PROCESSING`, `READY`, `IN_TRANSIT`, `DELIVERED`, `COMPLETED`, `CANCELLED` |
+| `ReportGroupBy` | `MONTH`, `CUSTOMER`, `TRANSPORT_TYPE` |
 | `RequirementType` | `HEALTH`, `QUARANTINE`, `CUSTOMS` |
 | `ReviewDecision` | `APPROVED`, `REJECTED` |
 | `Role` | `LOGISTICS_MANAGER`, `TRANSPORT_SPECIALIST`, `FLEET_COORDINATOR`, `DRIVER`, `ESCORT`, `CUSTOMER` |

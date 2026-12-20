@@ -117,27 +117,27 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 ## P8 — Sự cố & Đổi lộ trình khẩn cấp (Flow 5)
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Báo cáo sự cố | `POST /api/v1/trips/{id}/incidents` | `DRIVER`, `ESCORT`, `FLEET_COORDINATOR` | Chuyến `DEPARTED`/`IN_TRANSIT`; `description` 10–2000 ký tự; `latitude`/`longitude` (tùy chọn, fallback từ GPS cuối của chuyến nếu có); `HORSE_MEDICAL` bắt buộc `horseId` thuộc chuyến; notify Coordinator & Manager (`HIGH`/`CRITICAL` báo cả Customer) |
-| [ ] | Danh sách & xử lý sự cố | `GET /api/v1/incidents`, `GET /api/v1/incidents/{id}`, `PATCH /api/v1/incidents/{id}/status` | `FLEET_COORDINATOR`, `LOGISTICS_MANAGER`, `DRIVER`/`ESCORT` | State Machine `OPEN → HANDLING → RESOLVED`; `RESOLVED` bắt buộc `resolutionNote`, ghi `resolvedBy`, `resolvedAt` |
-| [ ] | Đề xuất đổi lộ trình | `POST /api/v1/incidents/{id}/route-change` | `FLEET_COORDINATOR` | `reason`, `newRouteSummary` bắt buộc; `extraCost ≥ 0`; `newEta > now`; tối đa 1 yêu cầu `PENDING` mỗi chuyến |
-| [ ] | Duyệt / Từ chối đổi lộ trình | `POST /api/v1/route-changes/{id}/approve`, `/reject` | `LOGISTICS_MANAGER` | Phải `PENDING`; từ chối bắt buộc `decisionNote`; duyệt cập nhật `TripStop` + `plannedEnd = newEta` trong 1 transaction, ghi nhận `extraCost`, notify các bên |
+| [x] | Báo cáo sự cố | `POST /api/v1/trips/{id}/incidents` | `DRIVER`, `ESCORT`, `FLEET_COORDINATOR` | Chuyến `DEPARTED`/`IN_TRANSIT`; `description` 10–2000 ký tự; `latitude`/`longitude` (tùy chọn, fallback từ GPS cuối của chuyến nếu có); `HORSE_MEDICAL` bắt buộc `horseId` thuộc chuyến; notify Coordinator & Manager (`HIGH`/`CRITICAL` báo cả Customer) |
+| [x] | Danh sách & xử lý sự cố | `GET /api/v1/incidents`, `GET /api/v1/incidents/{id}`, `PATCH /api/v1/incidents/{id}/status` | `FLEET_COORDINATOR`, `LOGISTICS_MANAGER`, `DRIVER`/`ESCORT` | State Machine `OPEN → HANDLING → RESOLVED`; `RESOLVED` bắt buộc `resolutionNote`, ghi `resolvedBy`, `resolvedAt` |
+| [x] | Đề xuất đổi lộ trình | `POST /api/v1/incidents/{id}/route-change` | `FLEET_COORDINATOR` | `reason`, `newRouteSummary` bắt buộc; `extraCost ≥ 0`; `newEta > now`; tối đa 1 yêu cầu `PENDING` mỗi chuyến |
+| [x] | Duyệt / Từ chối đổi lộ trình | `POST /api/v1/route-changes/{id}/approve`, `/reject` | `LOGISTICS_MANAGER` | Phải `PENDING`; từ chối bắt buộc `decisionNote`; duyệt cập nhật `TripStop` + `plannedEnd = newEta` trong 1 transaction, ghi nhận `extraCost`, notify các bên |
 
 ---
 
 ## P9 — Bàn giao & Nghiệm thu (Flow 6)
 | Done | Chức năng | API | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Tạo biên bản bàn giao | `POST /api/v1/trips/{id}/handover` | `DRIVER`, `ESCORT` | Chuyến đã `ARRIVED` tại `DESTINATION`; mỗi chuyến 1 handover; bắt buộc `receiverName`, `receiverPhone`, `horseConditionOnArrival`, `signatureUrl`, `photoUrl`; chuyển chuyến `DELIVERED`, ghi `actualEnd`, trả xe `AVAILABLE`; đủ mọi chuyến `DELIVERED` → đơn `DELIVERED` + notify Customer |
-| [ ] | Khách xác nhận & đánh giá | `POST /api/v1/handovers/{id}/confirm` | `CUSTOMER` (đơn mình) | Chưa xác nhận; `rating` 1–5 (nếu có), `feedback` ≤ 2000 ký tự; ghi `confirmedAt`, đơn thành `COMPLETED` |
-| [ ] | Chốt chi phí thực tế | `PATCH /api/v1/orders/{id}/final-cost` | `LOGISTICS_MANAGER` | Đơn `DELIVERED` hoặc `COMPLETED`; `actualCost ≥ 0` |
+| [x] | Tạo biên bản bàn giao | `POST /api/v1/trips/{id}/handover` | `DRIVER`, `ESCORT` | Chuyến đã `ARRIVED` tại `DESTINATION`; mỗi chuyến 1 handover; bắt buộc `receiverName`, `receiverPhone`, `horseConditionOnArrival`, `signatureUrl`, `photoUrl`; chuyển chuyến `DELIVERED`, ghi `actualEnd`, trả xe `AVAILABLE`; đủ mọi chuyến `DELIVERED` → đơn `DELIVERED` + notify Customer |
+| [x] | Khách xác nhận & đánh giá | `POST /api/v1/handovers/{id}/confirm` | `CUSTOMER` (đơn mình) | Chưa xác nhận; `rating` 1–5 (nếu có), `feedback` ≤ 2000 ký tự; ghi `confirmedAt`, đơn thành `COMPLETED` |
+| [x] | Chốt chi phí thực tế | `PATCH /api/v1/orders/{id}/final-cost` | `LOGISTICS_MANAGER` | Đơn `DELIVERED` hoặc `COMPLETED`; `actualCost ≥ 0` |
 
 ---
 
 ## P10 — Báo cáo Manager & Tác vụ chạy nền
 | Done | Chức năng | API / Job | Ai dùng | Validation & Quy tắc chính |
 |---|---|---|---|---|
-| [ ] | Báo cáo doanh thu | `GET /api/v1/reports/revenue?from&to&groupBy` | `LOGISTICS_MANAGER` | `from ≤ to`, tối đa 366 ngày; `groupBy ∈ {month, customer, transportType}`; tổng `quotedPrice` đơn `COMPLETED`, gom theo `currency` |
-| [ ] | Báo cáo chi phí & On-time delivery & Tổng quan | `GET /api/v1/reports/costs`, `/on-time-delivery`, `/summary` | `LOGISTICS_MANAGER` | `actualCost` vs `extraCost`; tỷ lệ `actualEnd ≤ plannedEnd + tolerance`; dashboard tổng quan |
+| [x] | Báo cáo doanh thu | `GET /api/v1/reports/revenue?from&to&groupBy` | `LOGISTICS_MANAGER` | `from ≤ to`, tối đa 366 ngày; `groupBy ∈ {month, customer, transportType}`; tổng `quotedPrice` đơn `COMPLETED`, gom theo `currency` |
+| [x] | Báo cáo chi phí & On-time delivery & Tổng quan | `GET /api/v1/reports/costs`, `/on-time-delivery`, `/summary` | `LOGISTICS_MANAGER` | `actualCost` vs `extraCost`; tỷ lệ `actualEnd ≤ plannedEnd + tolerance`; dashboard tổng quan |
 | [ ] | Xuất file báo cáo (tùy chọn) | `GET /api/v1/reports/*/export` | `LOGISTICS_MANAGER` | CSV / Excel |
 | [ ] | Job nền tự động | `@Scheduled` (`ScheduledJobs`) | Hệ thống | Dọn `refresh_tokens` hết hạn/revoked & `resetToken*` quá hạn (ngày); nhắc giấy tờ sắp hết hạn/còn thiếu trước 7 & 3 ngày (ngày); giám sát chuyến đang `DEPARTED`/`IN_TRANSIT` (mỗi 5–15 phút): cảnh báo **mất tín hiệu GPS (`GPS_SIGNAL_LOST`)** khi `lastLocationAt` cũ hơn ngưỡng (trừ `AIR_STALL`) & cảnh báo **trễ mốc/trễ giờ đến (`DELAY_WARNING`)** tới Coordinator, Manager (và Customer nếu ảnh hưởng giờ giao), chống spam bằng cooldown (`NotificationService.existsSince`); tự xác nhận bàn giao sau N ngày; nhắc đơn `PENDING` quá N ngày |
 
@@ -148,8 +148,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `52/63` hạng mục (83%)
-- **Thành phần đã có trong code:** `19` Controllers (`83` endpoints), `26` Services, `18` Repositories
+- **Tiến độ checklist:** `61/63` hạng mục (97%)
+- **Thành phần đã có trong code:** `24` Controllers (`99` endpoints), `31` Services, `27` Repositories
 
 ### Endpoints đã triển khai
 
@@ -180,6 +180,9 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `CustomerController` | `GET` | `/api/v1/customers` | `searchCustomers()` |
 | `CustomerController` | `GET` | `/api/v1/customers/{id}` | `getCustomer()` |
 | `FileController` | `POST` | `/api/v1/files/upload` | `uploadFile()` |
+| `HandoverController` | `POST` | `/api/v1/trips/{id}/handover` | `createHandover()` |
+| `HandoverController` | `GET` | `/api/v1/trips/{id}/handover` | `getHandoverByTrip()` |
+| `HandoverController` | `POST` | `/api/v1/handovers/{id}/confirm` | `confirmHandover()` |
 | `HorseConditionController` | `POST` | `/api/v1/trips/{id}/horse-conditions` | `recordCondition()` |
 | `HorseConditionController` | `GET` | `/api/v1/trips/{id}/horse-conditions` | `listConditions()` |
 | `HorseController` | `GET` | `/api/v1/horses` | `searchHorses()` |
@@ -187,6 +190,10 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `HorseController` | `POST` | `/api/v1/horses` | `createHorse()` |
 | `HorseController` | `PUT` | `/api/v1/horses/{id}` | `updateHorse()` |
 | `HorseController` | `DELETE` | `/api/v1/horses/{id}` | `deleteHorse()` |
+| `IncidentController` | `POST` | `/api/v1/trips/{id}/incidents` | `reportIncident()` |
+| `IncidentController` | `GET` | `/api/v1/incidents` | `listIncidents()` |
+| `IncidentController` | `GET` | `/api/v1/incidents/{id}` | `getIncident()` |
+| `IncidentController` | `PATCH` | `/api/v1/incidents/{id}/status` | `updateStatus()` |
 | `LegalDocumentController` | `GET` | `/api/v1/orders/{id}/documents` | `getOrderDocuments()` |
 | `LegalDocumentController` | `POST` | `/api/v1/documents/{id}/upload` | `uploadDocument()` |
 | `LegalDocumentController` | `PATCH` | `/api/v1/documents/{id}/submit` | `submitToAgency()` |
@@ -206,6 +213,7 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `OrderController` | `POST` | `/api/v1/orders/{id}/approve` | `approveOrder()` |
 | `OrderController` | `POST` | `/api/v1/orders/{id}/reject` | `rejectOrder()` |
 | `OrderController` | `PATCH` | `/api/v1/orders/{id}/assign` | `assignOrder()` |
+| `OrderFinalCostController` | `PATCH` | `/api/v1/orders/{id}/final-cost` | `updateFinalCost()` |
 | `ProfileController` | `GET` | `/api/v1/profile` | `getProfile()` |
 | `ProfileController` | `PUT` | `/api/v1/profile` | `updateProfile()` |
 | `RegulationController` | `GET` | `/api/v1/regulations` | `searchRegulations()` |
@@ -213,6 +221,14 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `RegulationController` | `POST` | `/api/v1/regulations` | `createRegulation()` |
 | `RegulationController` | `PUT` | `/api/v1/regulations/{id}` | `updateRegulation()` |
 | `RegulationController` | `DELETE` | `/api/v1/regulations/{id}` | `deactivateRegulation()` |
+| `ReportController` | `GET` | `/api/v1/reports/revenue` | `getRevenue()` |
+| `ReportController` | `GET` | `/api/v1/reports/costs` | `getCosts()` |
+| `ReportController` | `GET` | `/api/v1/reports/on-time-delivery` | `getOnTimeDelivery()` |
+| `ReportController` | `GET` | `/api/v1/reports/summary` | `getSummary()` |
+| `RouteChangeController` | `POST` | `/api/v1/incidents/{id}/route-change` | `proposeRouteChange()` |
+| `RouteChangeController` | `POST` | `/api/v1/route-changes/{id}/approve` | `approve()` |
+| `RouteChangeController` | `POST` | `/api/v1/route-changes/{id}/reject` | `reject()` |
+| `RouteChangeController` | `GET` | `/api/v1/route-changes` | `listRouteChanges()` |
 | `TrackingController` | `GET` | `/api/v1/orders/{id}/tracking` | `getOrderTracking()` |
 | `TrackingController` | `GET` | `/api/v1/trips/{id}/tracking` | `getTripTracking()` |
 | `TripController` | `POST` | `/api/v1/orders/{orderId}/trips` | `createTrip()` |
