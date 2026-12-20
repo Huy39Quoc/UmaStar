@@ -87,4 +87,9 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Trip t where t.id = :id")
     Optional<Trip> lockById(@Param("id") UUID id);
+
+    /** Các chuyến ở một trong {@code statuses} (thường DEPARTED/IN_TRANSIT), kèm đơn, Coordinator, khách hàng và phương tiện; điểm dừng nạp lười. */
+    @EntityGraph(attributePaths = {"order", "order.coordinator", "order.customer", "order.customer.user", "vehicle"})
+    @Query("select t from Trip t where t.status in :statuses")
+    List<Trip> findByStatuses(@Param("statuses") Collection<TripStatus> statuses);
 }

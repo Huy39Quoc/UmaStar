@@ -49,4 +49,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Modifying
     @Query("DELETE FROM RefreshToken rt WHERE rt.expiresAt < :cutoff")
     int deleteExpiredBefore(@Param("cutoff") Instant cutoff);
+
+    /** Xóa token đã bị thu hồi từ trước {@code cutoff}; token còn hạn mới bị thu hồi được giữ lại để phát hiện dùng lại token cũ. */
+    @Modifying
+    @Query("DELETE FROM RefreshToken rt WHERE rt.revoked = true AND rt.revokedAt < :cutoff")
+    int deleteRevokedBefore(@Param("cutoff") Instant cutoff);
 }

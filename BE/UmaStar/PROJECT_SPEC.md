@@ -71,9 +71,11 @@
 | `umastar.config` | `class` | [`CorsConfig`](src/main/java/umastar/config/CorsConfig.java) | CORS cho phep frontend (trinh duyet) goi API. Chi cac origin liet ke trong CORS_ALLOWED_ORIGINS (cach nhau bang dau phay) moi duoc phep; de trong nghia la tu choi moi origin. Khong cho dung " " va khong bat allowCredentials: xac thuc bang header Authorization (Bearer), khong phu thuoc cookie nen khong can. |
 | `umastar.config` | `class` | [`DataSeeder`](src/main/java/umastar/config/DataSeeder.java) | Tao tai khoan mac dinh cho tung Role tu .env khi he thong chua co user nao thuoc role do. - Moi role chi seed neu duoc cau hinh du email & password trong .env (de trong se tu bo qua). - Rieng role CUSTOMER se tao kem ho so Customer (1-1) de dat don/them ngua duoc ngay. - An toan khi khoi dong lai: da co user cua role do thi bo qua. Khong ghi mat khau ra log. - User va ho so Customer duoc luu trong CUNG MOT transaction: loi giua chung thi khong de lai user mo coi (neu khong, lan khoi dong sau thay da co role CUSTOMER se bo qua va khong bao gio tao lai ho so). |
 | `umastar.config` | `class` | [`EnumCheckConstraintSync`](src/main/java/umastar/config/EnumCheckConstraintSync.java) | Hibernate {@code ddl-auto=update} chỉ tạo CHECK constraint cho cột {@code @Enumerated(EnumType.STRING)} lúc tạo bảng lần đầu, không tự cập nhật khi bổ sung hằng số enum mới (ví dụ thêm {@code ROUTE_DEVIATION}, {@code UNEXPECTED_STOP} vào {@link IncidentType}). Thành phần này đồng bộ lại CHECK constraint trên PostgreSQL lúc khởi động để DB cũ không lỗi khi ghi giá trị enum mới. |
+| `umastar.config` | `class` | [`JobProperties`](src/main/java/umastar/config/JobProperties.java) | Ngưỡng và cấu hình của các tác vụ chạy nền ({@code ScheduledJobs}) đọc từ {@code application.properties} / {@code .env}. Lịch chạy (cron) tính theo múi giờ {@link #zone}; ngưỡng cảnh báo GPS dùng chung {@code app.tracking.alert-cooldown-minutes} cho thời gian chờ giữa hai cảnh báo. |
 | `umastar.config` | `class` | [`OpenApiConfig`](src/main/java/umastar/config/OpenApiConfig.java) | `@Configuration` |
 | `umastar.config` | `class` | [`OrderProperties`](src/main/java/umastar/config/OrderProperties.java) | Cấu hình nghiệp vụ đơn vận chuyển đọc từ {@code application.properties} / {@code .env}. |
 | `umastar.config` | `class` | [`ReportProperties`](src/main/java/umastar/config/ReportProperties.java) | Cấu hình báo cáo quản lý đọc từ {@code application.properties} / {@code .env}. |
+| `umastar.config` | `class` | [`SchedulingConfig`](src/main/java/umastar/config/SchedulingConfig.java) | Bật cơ chế {@code @Scheduled}; đặt {@code JOBS_ENABLED=false} để tắt toàn bộ tác vụ chạy nền. |
 | `umastar.config` | `class` | [`SecurityConfig`](src/main/java/umastar/config/SecurityConfig.java) | Cau hinh Spring Security (stateless JWT, mo Swagger/Auth, tra JSON cho 401/403). |
 | `umastar.config` | `class` | [`SeedProperties`](src/main/java/umastar/config/SeedProperties.java) | Cau hinh danh sach tai khoan seed theo tung Role tu application.properties / .env. |
 | `umastar.config` | `class` | [`TrackingProperties`](src/main/java/umastar/config/TrackingProperties.java) | Ngưỡng theo dõi GPS và cảnh báo chuyến đang chạy, đọc từ {@code application.properties} / {@code .env}. |
@@ -307,24 +309,29 @@
 | `umastar.service` | `interface` | [`CountryService`](src/main/java/umastar/service/CountryService.java) | Nghiệp vụ danh mục quốc gia: đọc cho mọi người dùng và quản trị (CRUD) cho Logistics Manager. |
 | `umastar.service` | `interface` | [`CustomerService`](src/main/java/umastar/service/CustomerService.java) | Nghiệp vụ hồ sơ khách hàng: khách tự xem/sửa hồ sơ của mình, Logistics Manager xem danh sách. |
 | `umastar.service` | `interface` | [`FileStorageService`](src/main/java/umastar/service/FileStorageService.java) | - |
+| `umastar.service` | `interface` | [`HandoverAutoConfirmService`](src/main/java/umastar/service/HandoverAutoConfirmService.java) | Tự xác nhận biên bản bàn giao khi khách không phản hồi (tác vụ chạy nền, Flow 7). |
 | `umastar.service` | `interface` | [`HandoverService`](src/main/java/umastar/service/HandoverService.java) | Bàn giao & nghiệm thu (Flow 6): Tài xế / Escort lập biên bản, Customer xác nhận và đánh giá. |
 | `umastar.service` | `interface` | [`HorseConditionService`](src/main/java/umastar/service/HorseConditionService.java) | Nhật ký sức khỏe ngựa trong suốt chuyến (Flow 4): Tài xế / Escort ghi, các bên liên quan xem. |
 | `umastar.service` | `interface` | [`HorseService`](src/main/java/umastar/service/HorseService.java) | Nghiệp vụ quản lý ngựa đua. Khách hàng chỉ thấy và thao tác trên ngựa của mình; Logistics Manager và Transport Specialist được xem toàn bộ (chỉ đọc). Quyền theo role do controller kiểm tra, service lo phạm vi dữ liệu. |
 | `umastar.service` | `interface` | [`IncidentService`](src/main/java/umastar/service/IncidentService.java) | Sự cố trên chuyến và xử lý khẩn cấp (Flow 5): Tài xế / Escort / Coordinator báo, Coordinator và Manager xử lý. |
 | `umastar.service` | `interface` | [`LegalDocumentService`](src/main/java/umastar/service/LegalDocumentService.java) | Nghiệp vụ giấy tờ pháp lý của đơn vận chuyển (Flow 2). Quyền theo role do controller kiểm tra, service lo phạm vi dữ liệu. |
 | `umastar.service` | `interface` | [`MailService`](src/main/java/umastar/service/MailService.java) | Dịch vụ gửi email thông báo/xác thực. Có thể thay thế triển khai bằng SMTP thật mà không đổi tầng nghiệp vụ. |
+| `umastar.service` | `interface` | [`MaintenanceService`](src/main/java/umastar/service/MaintenanceService.java) | Dọn dẹp dữ liệu xác thực quá hạn (tác vụ chạy nền, Flow 7). |
 | `umastar.service` | `interface` | [`MyTripService`](src/main/java/umastar/service/MyTripService.java) | Chuyến của tôi dành cho Tài xế / Escort: chỉ thấy các chuyến mình được phân công (kể cả chuyến chưa xác nhận, để thấy kế hoạch sắp tới; cờ {@code confirmed} cho biết kế hoạch đã chốt chưa). Chuyến không thuộc về mình được coi như không tồn tại. |
 | `umastar.service` | `interface` | [`NotificationService`](src/main/java/umastar/service/NotificationService.java) | Thông báo nội bộ. Nhóm {@code notify } dành cho các service nghiệp vụ khác (đơn, chuyến, giấy tờ, sự cố...) gọi để tạo thông báo; chúng chạy chung giao dịch của nơi gọi nên nghiệp vụ bị hủy thì thông báo cũng không được lưu. Các phương thức còn lại phục vụ người dùng đọc thông báo của chính mình. |
 | `umastar.service` | `interface` | [`OrderApprovalService`](src/main/java/umastar/service/OrderApprovalService.java) | Nghiệp vụ duyệt, từ chối và phân công phụ trách đơn vận chuyển (Flow 1, dành cho Logistics Manager). |
 | `umastar.service` | `interface` | [`OrderFinalCostService`](src/main/java/umastar/service/OrderFinalCostService.java) | Chốt chi phí thực tế của đơn sau khi giao hàng (Flow 6). |
 | `umastar.service` | `interface` | [`OrderService`](src/main/java/umastar/service/OrderService.java) | Nghiệp vụ đơn vận chuyển (Flow 1). Quyền theo role do controller kiểm tra, service lo phạm vi dữ liệu và quy tắc nghiệp vụ. |
 | `umastar.service` | `interface` | [`RegulationService`](src/main/java/umastar/service/RegulationService.java) | Nghiệp vụ quản lý quy định kiểm dịch theo quốc gia / thành phố (Transport Specialist). |
+| `umastar.service` | `interface` | [`ReminderService`](src/main/java/umastar/service/ReminderService.java) | Nhắc nhở định kỳ (tác vụ chạy nền, Flow 7). Mỗi phương thức trả về số thông báo đã gửi. Việc chống gửi trùng dựa trên {@link NotificationService#existsSince}: cùng một đơn, cùng loại nhắc nhở và cùng mức (7 hoặc 3 ngày) chỉ được nhắc một lần trong khoảng thời gian của mức đó. |
+| `umastar.service` | `interface` | [`ReportExportService`](src/main/java/umastar/service/ReportExportService.java) | Xuất báo cáo quản lý ra tệp CSV để tải về (Flow 7). Nội dung lấy từ {@link ReportService} nên dùng chung ràng buộc khoảng ngày, cách tính và quyền truy cập với các API báo cáo dạng JSON. CSV có BOM UTF-8 và mở trực tiếp được bằng Excel; ở máy dùng dấu phân cách danh sách là dấu chấm phẩy (vd. Excel tiếng Việt) hãy dùng Data &gt; From Text/CSV để nhập. |
 | `umastar.service` | `interface` | [`ReportService`](src/main/java/umastar/service/ReportService.java) | Báo cáo quản lý (Flow 7): doanh thu, chi phí, giao đúng hạn và tổng quan, chỉ đọc. |
 | `umastar.service` | `interface` | [`RouteChangeService`](src/main/java/umastar/service/RouteChangeService.java) | Đổi lộ trình khẩn cấp (Flow 5): Coordinator đề xuất từ sự cố, Manager duyệt hoặc từ chối. |
 | `umastar.service` | `interface` | [`TrackingService`](src/main/java/umastar/service/TrackingService.java) | Theo dõi lộ trình và bản đồ GPS (Flow 4): chỉ đọc, gom dữ liệu của chuyến / đơn cho màn hình theo dõi. |
 | `umastar.service` | `interface` | [`TripAssignmentService`](src/main/java/umastar/service/TripAssignmentService.java) | Phân công Tài xế ({@code DRIVER}) và nhân viên đi kèm ({@code ESCORT}) cho chuyến (Flow 3). Chỉ Coordinator được phân công cho đơn của chuyến, và chỉ khi chuyến còn PLANNED. Mọi phương thức trả về toàn bộ danh sách phân công của chuyến sau thay đổi (tài xế trước, rồi escort, theo thời điểm phân công). <p>Thay đổi nhân sự làm chuyến mất trạng thái đã xác nhận để Coordinator xác nhận lại (việc kiểm tra đủ nhân sự tối thiểu và thông báo cho người được phân công thuộc bước xác nhận kế hoạch chuyến). |
 | `umastar.service` | `interface` | [`TripExecutionService`](src/main/java/umastar/service/TripExecutionService.java) | Thực hiện chuyến trên đường (Flow 4): thao tác của Tài xế / Escort được phân công làm chuyến đổi trạng thái theo {@link umastar.statemachine.TripStateMachine}. |
 | `umastar.service` | `interface` | [`TripLocationService`](src/main/java/umastar/service/TripLocationService.java) | Theo dõi vị trí GPS của chuyến đang chạy (Flow 4). Thiết bị của Tài xế / Escort gửi vị trí định kỳ; hệ thống giữ vị trí hiện tại, lưu lịch sử di chuyển có chọn lọc và tự cảnh báo khi xe lệch tuyến hoặc dừng bất thường. |
+| `umastar.service` | `interface` | [`TripMonitorService`](src/main/java/umastar/service/TripMonitorService.java) | Giám sát các chuyến đang chạy (tác vụ chạy nền, Flow 7): cảnh báo mất tín hiệu GPS và trễ giờ. |
 | `umastar.service` | `interface` | [`TripService`](src/main/java/umastar/service/TripService.java) | Nghiệp vụ lập kế hoạch chuyến vận chuyển (Flow 3), dành cho Fleet Coordinator được phân công đơn. |
 | `umastar.service` | `interface` | [`TripStopService`](src/main/java/umastar/service/TripStopService.java) | Quản lý điểm dừng của chuyến (Flow 3). Chỉ Coordinator được phân công cho đơn của chuyến, và chỉ khi chuyến còn PLANNED. Mọi phương thức trả về toàn bộ danh sách điểm dừng sau thay đổi, theo thứ tự {@code sequenceNo} (luôn liên tục từ 1). Mỗi lần thay đổi đảm bảo: ORIGIN (nếu có) ở đầu và DESTINATION (nếu có) ở cuối, mỗi loại tối đa một điểm; giờ đến dự kiến tăng dần và nằm trong khoảng của chuyến; OTHER có tên loại; tọa độ hợp lệ. Việc chuyến đã đủ ORIGIN/DESTINATION và (đơn quốc tế) có CUSTOMS được kiểm tra khi xác nhận kế hoạch chuyến. |
 | `umastar.service` | `interface` | [`TripStopStatusService`](src/main/java/umastar/service/TripStopStatusService.java) | Coordinator điều chỉnh thủ công trạng thái điểm dừng của chuyến đang chạy (sửa báo cáo sai hoặc quên của Tài xế / Escort, đánh dấu điểm bị bỏ qua). Mỗi lần điều chỉnh ghi một nhật ký {@code manual=true} kèm lý do để truy vết. |
@@ -335,6 +342,7 @@
 | `umastar.service.impl` | `class` | [`CloudinaryFileStorageServiceImpl`](src/main/java/umastar/service/impl/CloudinaryFileStorageServiceImpl.java) | Triển khai {@link FileStorageService} lưu ảnh & tệp lên Cloudinary (kích hoạt khi {@code app.storage.provider=cloudinary}). Dùng Cloudinary Signed Upload REST API với chữ ký SHA-1 từ {@code CLOUDINARY_CLOUD_NAME}, {@code CLOUDINARY_API_KEY}, {@code CLOUDINARY_API_SECRET}; trả về {@code secure_url} để lưu trực tiếp vào DB. |
 | `umastar.service.impl` | `class` | [`CountryServiceImpl`](src/main/java/umastar/service/impl/CountryServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`CustomerServiceImpl`](src/main/java/umastar/service/impl/CustomerServiceImpl.java) | `@Service` |
+| `umastar.service.impl` | `class` | [`HandoverAutoConfirmServiceImpl`](src/main/java/umastar/service/impl/HandoverAutoConfirmServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`HandoverServiceImpl`](src/main/java/umastar/service/impl/HandoverServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`HorseConditionServiceImpl`](src/main/java/umastar/service/impl/HorseConditionServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`HorseServiceImpl`](src/main/java/umastar/service/impl/HorseServiceImpl.java) | `@Service` |
@@ -342,19 +350,24 @@
 | `umastar.service.impl` | `class` | [`LegalDocumentServiceImpl`](src/main/java/umastar/service/impl/LegalDocumentServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`LocalFileStorageServiceImpl`](src/main/java/umastar/service/impl/LocalFileStorageServiceImpl.java) | Triển khai {@link FileStorageService} lưu file lên ổ đĩa local (kích hoạt khi {@code app.storage.provider=local} hoặc chưa cấu hình): {@code {UPLOAD_DIR}/{loai}/{nam}/{thang}/{uuid}.{duoi}}. Tên file gốc KHÔNG bao giờ được dùng để đặt tên trên đĩa, nên không thể ghi đè file khác hay thoát khỏi thư mục upload. |
 | `umastar.service.impl` | `class` | [`MailServiceImpl`](src/main/java/umastar/service/impl/MailServiceImpl.java) | Triển khai {@link MailService} cho môi trường phát triển (ghi log thay vì gửi SMTP thật). |
+| `umastar.service.impl` | `class` | [`MaintenanceServiceImpl`](src/main/java/umastar/service/impl/MaintenanceServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`MyTripServiceImpl`](src/main/java/umastar/service/impl/MyTripServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`NotificationServiceImpl`](src/main/java/umastar/service/impl/NotificationServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`OrderApprovalServiceImpl`](src/main/java/umastar/service/impl/OrderApprovalServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`OrderFinalCostServiceImpl`](src/main/java/umastar/service/impl/OrderFinalCostServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`OrderServiceImpl`](src/main/java/umastar/service/impl/OrderServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`RegulationServiceImpl`](src/main/java/umastar/service/impl/RegulationServiceImpl.java) | `@Service` |
+| `umastar.service.impl` | `class` | [`ReminderServiceImpl`](src/main/java/umastar/service/impl/ReminderServiceImpl.java) | `@Service` |
+| `umastar.service.impl` | `class` | [`ReportExportServiceImpl`](src/main/java/umastar/service/impl/ReportExportServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`ReportServiceImpl`](src/main/java/umastar/service/impl/ReportServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`RouteChangeServiceImpl`](src/main/java/umastar/service/impl/RouteChangeServiceImpl.java) | `@Service` |
+| `umastar.service.impl` | `class` | [`ScheduledJobs`](src/main/java/umastar/service/impl/ScheduledJobs.java) | Các tác vụ chạy nền (Flow 7). Lớp này chỉ điều phối: mỗi tác vụ gọi một service nghiệp vụ, ghi log kết quả và nuốt lỗi để một tác vụ hỏng không làm dừng lịch của các tác vụ khác. Lịch cron tính theo {@code app.jobs.zone}; có thể ghi đè bằng các thuộc tính {@code app.jobs.cleanup-cron}, {@code app.jobs.autoconfirm-cron}, {@code app.jobs.reminder-cron} và chu kỳ quét chuyến {@code app.jobs.trip-monitor-interval-ms}. Tắt tất cả bằng {@code JOBS_ENABLED=false} (nên làm khi chạy nhiều bản sao của ứng dụng vì chưa có khóa phân tán, các tác vụ sẽ chạy lặp ở mỗi bản sao). |
 | `umastar.service.impl` | `class` | [`TrackingServiceImpl`](src/main/java/umastar/service/impl/TrackingServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripAccess`](src/main/java/umastar/service/impl/TripAccess.java) | Quy tắc quyền xem dữ liệu theo chuyến / theo đơn dùng chung cho các API chỉ đọc (nhật ký sức khỏe ngựa, theo dõi lộ trình). |
 | `umastar.service.impl` | `class` | [`TripAssignmentServiceImpl`](src/main/java/umastar/service/impl/TripAssignmentServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripExecutionServiceImpl`](src/main/java/umastar/service/impl/TripExecutionServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripLocationServiceImpl`](src/main/java/umastar/service/impl/TripLocationServiceImpl.java) | `@Service` |
+| `umastar.service.impl` | `class` | [`TripMonitorServiceImpl`](src/main/java/umastar/service/impl/TripMonitorServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripServiceImpl`](src/main/java/umastar/service/impl/TripServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripStopServiceImpl`](src/main/java/umastar/service/impl/TripStopServiceImpl.java) | `@Service` |
 | `umastar.service.impl` | `class` | [`TripStopStatusServiceImpl`](src/main/java/umastar/service/impl/TripStopStatusServiceImpl.java) | `@Service` |
@@ -370,6 +383,7 @@
 | `umastar.storage` | `record` | [`StoredFile`](src/main/java/umastar/storage/StoredFile.java) | Kết quả lưu file. @param path đường dẫn lưu trong DB ({@code file_url} / {@code photo_url}): URL Cloudinary {@code https://...} hoặc đường dẫn tương đối local @param originalName tên file gốc người dùng tải lên (chỉ để hiển thị) @param contentType MIME đã được xác thực theo nội dung file @param size dung lượng (byte) |
 | `umastar.storage` | `class` | [`StoredImageUrlPolicy`](src/main/java/umastar/storage/StoredImageUrlPolicy.java) | Kiểm tra đường dẫn / URL ảnh có thực sự do API upload của hệ thống sinh ra theo cấu hình {@code STORAGE_PROVIDER} hiện hành hay không: {@link #isValid(String)} cho ảnh thường ({@code FileCategory.IMAGE}) và {@link #isValidSignature(String)} cho chữ ký ({@code FileCategory.SIGNATURE}). Chặn URL ngoài, path traversal hoặc file thuộc nhóm khác. |
 | `umastar.storage` | `record` | [`ValidatedFile`](src/main/java/umastar/storage/ValidatedFile.java) | Kết quả kiểm tra hợp lệ của tệp tải lên trước khi lưu trữ. |
+| `umastar.util` | `class` | [`CsvWriter`](src/main/java/umastar/util/CsvWriter.java) | Ghi CSV theo RFC 4180 để người dùng tải về và mở bằng Excel: dấu phẩy ngăn cột, mỗi dòng kết thúc bằng CRLF, có BOM UTF-8 ở đầu để Excel hiển thị đúng tiếng Việt. Ô văn bản bắt đầu bằng {@code = + - @} hoặc ký tự điều khiển được thêm dấu {@code '} phía trước để không bị Excel hiểu là công thức (CSV injection, vì tên khách hàng, mã đơn... do người dùng nhập); số ({@link Number}) không bị đổi. |
 | `umastar.util` | `class` | [`EnumSets`](src/main/java/umastar/util/EnumSets.java) | Tiện ích chuẩn hóa tập giá trị enum: bỏ phần tử null và luôn trả về {@link EnumSet} (thứ tự duyệt cố định theo khai báo enum). |
 | `umastar.util` | `class` | [`GeoUtils`](src/main/java/umastar/util/GeoUtils.java) | Tính toán hình học trên bề mặt Trái Đất cho theo dõi GPS: khoảng cách giữa hai điểm và khoảng cách từ một điểm tới tuyến đường (đường gấp khúc nối các điểm dừng). Toàn bộ khoảng cách tính bằng mét; tuyến được xấp xỉ bằng các đoạn thẳng trong mặt phẳng cục bộ quanh điểm cần đo, đủ chính xác cho ngưỡng cảnh báo hàng chục km. |
 | `umastar.util` | `class` | [`InputNormalizer`](src/main/java/umastar/util/InputNormalizer.java) | Chuẩn hóa chuỗi đầu vào dùng chung cho các DTO request. |
@@ -460,6 +474,10 @@
 | `ReportController` | `GET` | `/api/v1/reports/costs` | `getCosts()` | [LOGISTICS_MANAGER] Báo cáo chi phí |
 | `ReportController` | `GET` | `/api/v1/reports/on-time-delivery` | `getOnTimeDelivery()` | [LOGISTICS_MANAGER] Báo cáo giao đúng hạn (on-time delivery) |
 | `ReportController` | `GET` | `/api/v1/reports/summary` | `getSummary()` | [LOGISTICS_MANAGER] Tổng quan (dashboard) |
+| `ReportController` | `GET` | `/api/v1/reports/revenue/export` | `exportRevenue()` | [LOGISTICS_MANAGER] Tải báo cáo doanh thu (CSV) |
+| `ReportController` | `GET` | `/api/v1/reports/costs/export` | `exportCosts()` | [LOGISTICS_MANAGER] Tải báo cáo chi phí (CSV) |
+| `ReportController` | `GET` | `/api/v1/reports/on-time-delivery/export` | `exportOnTimeDelivery()` | [LOGISTICS_MANAGER] Tải báo cáo giao đúng hạn (CSV) |
+| `ReportController` | `GET` | `/api/v1/reports/summary/export` | `exportSummary()` | [LOGISTICS_MANAGER] Tải tổng quan (CSV) |
 | `RouteChangeController` | `POST` | `/api/v1/incidents/{id}/route-change` | `proposeRouteChange()` | [FLEET_COORDINATOR] Đề xuất đổi lộ trình từ sự cố |
 | `RouteChangeController` | `POST` | `/api/v1/route-changes/{id}/approve` | `approve()` | [LOGISTICS_MANAGER] Duyệt đổi lộ trình |
 | `RouteChangeController` | `POST` | `/api/v1/route-changes/{id}/reject` | `reject()` | [LOGISTICS_MANAGER] Từ chối đổi lộ trình |
@@ -524,6 +542,8 @@
   - `getMyProfile(UUID userId)` -> `CustomerResponse`
   - `updateMyProfile(UUID userId, UpdateCustomerProfileRequest request)` -> `CustomerResponse`: Mọi kiểm tra (hồ sơ, quốc gia) chạy TRƯỚC khi gán dữ liệu, nên khi báo lỗi thì hồ sơ không bị đổi dở.
   - `getCustomer(UUID customerId)` -> `CustomerResponse`
+- **`HandoverAutoConfirmServiceImpl`** (`src/main/java/umastar/service/impl/HandoverAutoConfirmServiceImpl.java`)
+  - `autoConfirmOverdue()` -> `int`
 - **`HandoverServiceImpl`** (`src/main/java/umastar/service/impl/HandoverServiceImpl.java`)
   - `createHandover(UUID userId, UUID tripId, CreateHandoverRequest request)` -> `HandoverResponse`: Thứ tự kiểm tra: chuyến → người lập được phân công → chưa có biên bản → chuyến đang trên đường → đã đến điểm đích → chữ ký/ảnh hợp lệ; chỉ ghi sau khi mọi kiểm tra qua.
   - `getHandoverByTrip(UUID userId, Role role, UUID tripId)` -> `HandoverResponse`
@@ -551,6 +571,8 @@
   - `delete(String path)` -> `void`
 - **`MailServiceImpl`** (`src/main/java/umastar/service/impl/MailServiceImpl.java`): Triển khai {@link MailService} cho môi trường phát triển (ghi log thay vì gửi SMTP thật).
   - `sendPasswordResetEmail(String toEmail, String fullName, String rawToken, long expiresInMinutes)` -> `void`
+- **`MaintenanceServiceImpl`** (`src/main/java/umastar/service/impl/MaintenanceServiceImpl.java`)
+  - `cleanupExpiredCredentials()` -> `CleanupResult`
 - **`MyTripServiceImpl`** (`src/main/java/umastar/service/impl/MyTripServiceImpl.java`)
   - `getMyTrips(UUID userId, TripStatus status, Integer page, Integer size)` -> `PageResponse<MyTripSummaryResponse>`
   - `getMyTrip(UUID userId, UUID tripId)` -> `MyTripDetailResponse`
@@ -577,6 +599,15 @@
   - `createRegulation(UUID actorId, CreateRegulationRequest request)` -> `RegulationResponse`: Các kiểm tra rẻ chạy trước (loại giấy tờ), sau đó quốc gia và thành phố. Quốc gia có thể đang bị vô hiệu hóa (để chuẩn bị quy định trước); thành phố, nếu có, phải thuộc đúng quốc gia đã chọn.
   - `updateRegulation(UUID actorId, UUID regulationId, UpdateRegulationRequest request)` -> `RegulationResponse`
   - `deactivateRegulation(UUID actorId, UUID regulationId)` -> `void`
+- **`ReminderServiceImpl`** (`src/main/java/umastar/service/impl/ReminderServiceImpl.java`)
+  - `remindExpiringDocuments()` -> `int`
+  - `remindMissingDocuments()` -> `int`
+  - `remindPendingOrders()` -> `int`
+- **`ReportExportServiceImpl`** (`src/main/java/umastar/service/impl/ReportExportServiceImpl.java`)
+  - `exportRevenue(LocalDate from, LocalDate to, String groupBy)` -> `ExportedFile`
+  - `exportCosts(LocalDate from, LocalDate to)` -> `ExportedFile`
+  - `exportOnTimeDelivery(LocalDate from, LocalDate to)` -> `ExportedFile`
+  - `exportSummary()` -> `ExportedFile`
 - **`ReportServiceImpl`** (`src/main/java/umastar/service/impl/ReportServiceImpl.java`)
   - `getRevenue(LocalDate from, LocalDate to, String groupBy)` -> `RevenueReportResponse`
   - `getCosts(LocalDate from, LocalDate to)` -> `CostReportResponse`
@@ -586,6 +617,11 @@
   - `proposeRouteChange(UUID userId, UUID incidentId, CreateRouteChangeRequest request)` -> `RouteChangeResponse`: Thứ tự kiểm tra: sự cố → Coordinator phụ trách → sự cố chưa đóng → khóa chuyến → chuyến đang chạy → ETA mới → chưa có yêu cầu chờ duyệt.
   - `approve(UUID userId, UUID routeChangeId, DecideRouteChangeRequest request)` -> `RouteChangeResponse`: Thứ tự kiểm tra: khóa yêu cầu → còn PENDING → chuyến đang chạy → ETA chưa qua; áp dụng chuyến + điểm đến + yêu cầu trong một giao dịch.
   - `reject(UUID userId, UUID routeChangeId, DecideRouteChangeRequest request)` -> `RouteChangeResponse`
+- **`ScheduledJobs`** (`src/main/java/umastar/service/impl/ScheduledJobs.java`): Các tác vụ chạy nền (Flow 7). Lớp này chỉ điều phối: mỗi tác vụ gọi một service nghiệp vụ, ghi log kết quả và nuốt lỗi để một tác vụ hỏng không làm dừng lịch của các tác vụ khác. Lịch cron tính theo {@code app.jobs.zone}; có thể ghi đè bằng các thuộc tính {@code app.jobs.cleanup-cron}, {@code app.jobs.autoconfirm-cron}, {@code app.jobs.reminder-cron} và chu kỳ quét chuyến {@code app.jobs.trip-monitor-interval-ms}. Tắt tất cả bằng {@code JOBS_ENABLED=false} (nên làm khi chạy nhiều bản sao của ứng dụng vì chưa có khóa phân tán, các tác vụ sẽ chạy lặp ở mỗi bản sao).
+  - `cleanupExpiredCredentials()` -> `void`: 03:00 mỗi ngày: dọn refresh token và mã đặt lại mật khẩu quá hạn.
+  - `autoConfirmHandovers()` -> `void`: 03:30 mỗi ngày: tự xác nhận các biên bản khách không phản hồi.
+  - `sendReminders()` -> `void`: 08:00 mỗi ngày: nhắc giấy tờ sắp hết hạn, giấy tờ còn thiếu và đơn chờ duyệt. Ba việc chạy độc lập nhau.
+  - `monitorRunningTrips()` -> `void`
 - **`TrackingServiceImpl`** (`src/main/java/umastar/service/impl/TrackingServiceImpl.java`)
   - `getTripTracking(UUID userId, Role role, UUID tripId, Instant since)` -> `TripTrackingResponse`
   - `getOrderTracking(UUID userId, Role role, UUID orderId)` -> `OrderTrackingResponse`
@@ -598,6 +634,8 @@
   - `reportStatusLog(UUID userId, Role role, UUID tripId, CreateTripStatusLogRequest request)` -> `TripStatusLogResponse`: Thứ tự kiểm tra: chuyến → người báo → chuyến đang chạy → loại mốc → điểm dừng → giờ/tọa độ/ảnh → trạng thái & thứ tự điểm dừng; chỉ ghi khi mọi kiểm tra qua.
 - **`TripLocationServiceImpl`** (`src/main/java/umastar/service/impl/TripLocationServiceImpl.java`)
   - `updateLocation(UUID userId, UUID tripId, UpdateTripLocationRequest request)` -> `TripLocationResponse`: Thứ tự: chuyến → người gửi được phân công → chuyến đang chạy → giới hạn tần suất → ghi vị trí/lịch sử → cảnh báo tự động.
+- **`TripMonitorServiceImpl`** (`src/main/java/umastar/service/impl/TripMonitorServiceImpl.java`)
+  - `checkRunningTrips()` -> `TripMonitorResult`
 - **`TripServiceImpl`** (`src/main/java/umastar/service/impl/TripServiceImpl.java`)
   - `createTrip(UUID coordinatorId, UUID orderId, CreateTripRequest request)` -> `TripResponse`: Thứ tự kiểm tra: đơn → đúng Coordinator → đơn còn lập chuyến được → lịch → phương tiện; mọi kiểm tra chạy trước khi ghi dữ liệu.
   - `updateTrip(UUID coordinatorId, UUID tripId, CreateTripRequest request)` -> `TripResponse`

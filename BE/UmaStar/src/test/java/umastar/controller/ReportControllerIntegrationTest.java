@@ -55,9 +55,12 @@ import java.time.temporal.ChronoUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -242,6 +245,48 @@ class ReportControllerIntegrationTest {
                 .andExpect(jsonPath("$.pendingRouteChanges").value(1))
                 .andExpect(jsonPath("$.last30Days.completedOrders").value(2))
                 .andExpect(jsonPath("$.last30Days.onTimeRatePercent").value(50.0));
+
+        // 6. CSV Exports (attachment + UTF-8 BOM + no-store + Manager-only)
+        mockMvc.perform(get("/api/v1/reports/revenue/export")
+                        .param("from", from)
+                        .param("to", to)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coordToken))
+                .andExpect(status().isForbidden());
+
+        byte[] revCsv = mockMvc.perform(get("/api/v1/reports/revenue/export")
+                        .param("from", from)
+                        .param("to", to)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("revenue_" + from + "_" + to + ".csv")))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(content().contentTypeCompatibleWith("text/csv"))
+                .andReturn().getResponse().getContentAsByteArray();
+        String revCsvText = new String(revCsv, java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(revCsvText.startsWith("\uFEFF"));
+        assertTrue(revCsvText.contains("USD"));
+
+        mockMvc.perform(get("/api/v1/reports/costs/export")
+                        .param("from", from)
+                        .param("to", to)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("costs_" + from + "_" + to + ".csv")))
+                .andExpect(content().string(containsString("ORD-RPT-1")));
+
+        mockMvc.perform(get("/api/v1/reports/on-time-delivery/export")
+                        .param("from", from)
+                        .param("to", to)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("on-time-delivery_" + from + "_" + to + ".csv")))
+                .andExpect(content().string(containsString("50.0")));
+
+        mockMvc.perform(get("/api/v1/reports/summary/export")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + mgrToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("summary_" + today + ".csv")))
+                .andExpect(content().string(containsString("30 ngày gần nhất - doanh thu USD")));
     }
 
     private Customer saveCustomer(String email, String orgName) {

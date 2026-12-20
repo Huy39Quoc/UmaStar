@@ -10,6 +10,8 @@ import umastar.entity.Handover;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
+import java.util.List;
 
 /** Biên bản bàn giao của chuyến (mỗi chuyến tối đa một biên bản). */
 public interface HandoverRepository extends JpaRepository<Handover, UUID> {
@@ -30,4 +32,8 @@ public interface HandoverRepository extends JpaRepository<Handover, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select h from Handover h where h.id = :id")
     Optional<Handover> lockById(@Param("id") UUID id);
+
+    /** Mã các biên bản khách chưa xác nhận mà đã bàn giao trước {@code cutoff} (đến hạn tự xác nhận). */
+    @Query("select h.id from Handover h where h.confirmedByCustomer = false and h.handedOverAt < :cutoff")
+    List<UUID> findUnconfirmedHandedOverBefore(@Param("cutoff") Instant cutoff);
 }

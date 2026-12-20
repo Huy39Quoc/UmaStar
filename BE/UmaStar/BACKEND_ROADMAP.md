@@ -138,8 +138,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 |---|---|---|---|---|
 | [x] | Báo cáo doanh thu | `GET /api/v1/reports/revenue?from&to&groupBy` | `LOGISTICS_MANAGER` | `from ≤ to`, tối đa 366 ngày; `groupBy ∈ {month, customer, transportType}`; tổng `quotedPrice` đơn `COMPLETED`, gom theo `currency` |
 | [x] | Báo cáo chi phí & On-time delivery & Tổng quan | `GET /api/v1/reports/costs`, `/on-time-delivery`, `/summary` | `LOGISTICS_MANAGER` | `actualCost` vs `extraCost`; tỷ lệ `actualEnd ≤ plannedEnd + tolerance`; dashboard tổng quan |
-| [ ] | Xuất file báo cáo (tùy chọn) | `GET /api/v1/reports/*/export` | `LOGISTICS_MANAGER` | CSV / Excel |
-| [ ] | Job nền tự động | `@Scheduled` (`ScheduledJobs`) | Hệ thống | Dọn `refresh_tokens` hết hạn/revoked & `resetToken*` quá hạn (ngày); nhắc giấy tờ sắp hết hạn/còn thiếu trước 7 & 3 ngày (ngày); giám sát chuyến đang `DEPARTED`/`IN_TRANSIT` (mỗi 5–15 phút): cảnh báo **mất tín hiệu GPS (`GPS_SIGNAL_LOST`)** khi `lastLocationAt` cũ hơn ngưỡng (trừ `AIR_STALL`) & cảnh báo **trễ mốc/trễ giờ đến (`DELAY_WARNING`)** tới Coordinator, Manager (và Customer nếu ảnh hưởng giờ giao), chống spam bằng cooldown (`NotificationService.existsSince`); tự xác nhận bàn giao sau N ngày; nhắc đơn `PENDING` quá N ngày |
+| [x] | Xuất file báo cáo (tùy chọn) | `GET /api/v1/reports/*/export` | `LOGISTICS_MANAGER` | CSV / Excel |
+| [x] | Job nền tự động | `@Scheduled` (`ScheduledJobs`) | Hệ thống | Dọn `refresh_tokens` hết hạn/revoked & `resetToken*` quá hạn (ngày); nhắc giấy tờ sắp hết hạn/còn thiếu trước 7 & 3 ngày (ngày); giám sát chuyến đang `DEPARTED`/`IN_TRANSIT` (mỗi 5–15 phút): cảnh báo **mất tín hiệu GPS (`GPS_SIGNAL_LOST`)** khi `lastLocationAt` cũ hơn ngưỡng (trừ `AIR_STALL`) & cảnh báo **trễ mốc/trễ giờ đến (`DELAY_WARNING`)** tới Coordinator, Manager (và Customer nếu ảnh hưởng giờ giao), chống spam bằng cooldown (`NotificationService.existsSince`); tự xác nhận bàn giao sau N ngày; nhắc đơn `PENDING` quá N ngày |
 
 ---
 
@@ -148,8 +148,8 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 <!-- AUTO-GENERATED-PROGRESS:START -->
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
-- **Tiến độ checklist:** `61/63` hạng mục (97%)
-- **Thành phần đã có trong code:** `24` Controllers (`99` endpoints), `31` Services, `27` Repositories
+- **Tiến độ checklist:** `63/63` hạng mục (100%)
+- **Thành phần đã có trong code:** `24` Controllers (`103` endpoints), `37` Services, `27` Repositories
 
 ### Endpoints đã triển khai
 
@@ -225,6 +225,10 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `ReportController` | `GET` | `/api/v1/reports/costs` | `getCosts()` |
 | `ReportController` | `GET` | `/api/v1/reports/on-time-delivery` | `getOnTimeDelivery()` |
 | `ReportController` | `GET` | `/api/v1/reports/summary` | `getSummary()` |
+| `ReportController` | `GET` | `/api/v1/reports/revenue/export` | `exportRevenue()` |
+| `ReportController` | `GET` | `/api/v1/reports/costs/export` | `exportCosts()` |
+| `ReportController` | `GET` | `/api/v1/reports/on-time-delivery/export` | `exportOnTimeDelivery()` |
+| `ReportController` | `GET` | `/api/v1/reports/summary/export` | `exportSummary()` |
 | `RouteChangeController` | `POST` | `/api/v1/incidents/{id}/route-change` | `proposeRouteChange()` |
 | `RouteChangeController` | `POST` | `/api/v1/route-changes/{id}/approve` | `approve()` |
 | `RouteChangeController` | `POST` | `/api/v1/route-changes/{id}/reject` | `reject()` |

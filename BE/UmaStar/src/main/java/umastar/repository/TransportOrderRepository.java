@@ -14,6 +14,10 @@ import umastar.entity.TransportOrder;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import umastar.enums.OrderStatus;
 
 public interface TransportOrderRepository extends JpaRepository<TransportOrder, UUID>, JpaSpecificationExecutor<TransportOrder> {
 
@@ -40,4 +44,11 @@ public interface TransportOrderRepository extends JpaRepository<TransportOrder, 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from TransportOrder o where o.id = :id")
     Optional<TransportOrder> lockById(@Param("id") UUID id);
+
+    /** Đơn ở một trong {@code statuses} có giờ khởi hành mong muốn trong {@code [from, to]}, kèm khách hàng và Specialist phụ trách. */
+    @EntityGraph(attributePaths = {"customer", "customer.user", "specialist"})
+    List<TransportOrder> findByStatusInAndRequestedDepartureBetween(Collection<OrderStatus> statuses, Instant from, Instant to);
+
+    /** Đơn ở trạng thái {@code status} được tạo trước {@code cutoff} (đơn chờ duyệt quá lâu). */
+    List<TransportOrder> findByStatusAndCreatedAtBefore(OrderStatus status, Instant cutoff);
 }
