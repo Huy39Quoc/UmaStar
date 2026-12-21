@@ -2,7 +2,7 @@ package umastar.service.impl;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import umastar.service.HandoverAutoConfirmService;
@@ -18,7 +18,7 @@ import umastar.service.TripMonitorService;
  * chưa có khóa phân tán, các tác vụ sẽ chạy lặp ở mỗi bản sao).
  */
 @Component
-@ConditionalOnProperty(name = "app.jobs.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnExpression("!'${app.jobs.enabled:true}'.trim().equalsIgnoreCase('false')")
 public class ScheduledJobs {
 
     private static final Logger log = LoggerFactory.getLogger(ScheduledJobs.class);
@@ -39,7 +39,7 @@ public class ScheduledJobs {
     }
 
     /** 03:00 mỗi ngày: dọn refresh token và mã đặt lại mật khẩu quá hạn. */
-    @Scheduled(cron = "${app.jobs.cleanup-cron:0 0 3 * * *}", zone = "${app.jobs.zone:Asia/Ho_Chi_Minh}")
+    @Scheduled(cron = "#{@jobProperties.cleanupCronOrDefault()}", zone = "#{@jobProperties.zoneId().getId()}")
     public void cleanupExpiredCredentials() {
         run("cleanup-credentials", () -> {
             MaintenanceService.CleanupResult r = maintenanceService.cleanupExpiredCredentials();
@@ -48,13 +48,13 @@ public class ScheduledJobs {
     }
 
     /** 03:30 mỗi ngày: tự xác nhận các biên bản khách không phản hồi. */
-    @Scheduled(cron = "${app.jobs.autoconfirm-cron:0 30 3 * * *}", zone = "${app.jobs.zone:Asia/Ho_Chi_Minh}")
+    @Scheduled(cron = "#{@jobProperties.autoconfirmCronOrDefault()}", zone = "#{@jobProperties.zoneId().getId()}")
     public void autoConfirmHandovers() {
         run("auto-confirm-handovers", () -> log.info("Tự xác nhận bàn giao: {} biên bản", autoConfirmService.autoConfirmOverdue()));
     }
 
     /** 08:00 mỗi ngày: nhắc giấy tờ sắp hết hạn, giấy tờ còn thiếu và đơn chờ duyệt. Ba việc chạy độc lập nhau. */
-    @Scheduled(cron = "${app.jobs.reminder-cron:0 0 8 * * *}", zone = "${app.jobs.zone:Asia/Ho_Chi_Minh}")
+    @Scheduled(cron = "#{@jobProperties.reminderCronOrDefault()}", zone = "#{@jobProperties.zoneId().getId()}")
     public void sendReminders() {
         run("remind-expiring-documents", () -> log.info("Nhắc giấy tờ sắp hết hạn: {} đơn", reminderService.remindExpiringDocuments()));
         run("remind-missing-documents", () -> log.info("Nhắc bổ sung giấy tờ: {} đơn", reminderService.remindMissingDocuments()));
@@ -62,8 +62,8 @@ public class ScheduledJobs {
     }
 
     /** Mặc định 10 phút một lần (tính từ lúc lần trước kết thúc): cảnh báo mất GPS và trễ giờ. */
-    @Scheduled(fixedDelayString = "${app.jobs.trip-monitor-interval-ms:600000}",
-            initialDelayString = "${app.jobs.trip-monitor-initial-delay-ms:60000}")
+    @Scheduled(fixedDelayString = "#{@jobProperties.tripMonitorIntervalMs}",
+            initialDelayString = "#{@jobProperties.tripMonitorInitialDelayMs}")
     public void monitorRunningTrips() {
         run("monitor-running-trips", () -> {
             TripMonitorService.TripMonitorResult r = tripMonitorService.checkRunningTrips();

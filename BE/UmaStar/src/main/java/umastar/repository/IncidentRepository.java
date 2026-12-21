@@ -17,6 +17,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 public interface IncidentRepository extends JpaRepository<Incident, UUID>, JpaSpecificationExecutor<Incident> {
 
@@ -44,4 +46,12 @@ public interface IncidentRepository extends JpaRepository<Incident, UUID>, JpaSp
     @EntityGraph(attributePaths = {"trip", "trip.order", "trip.order.coordinator", "trip.order.customer",
             "trip.order.customer.user", "horse", "reportedBy", "resolvedBy"})
     Optional<Incident> findWithDetailsById(UUID id);
+
+    /**
+     * Khóa dòng sự cố (SELECT ... FOR UPDATE, không join) cho tới hết giao dịch để hai người đổi trạng thái cùng lúc không cùng đọc một
+     * trạng thái cũ rồi ghi đè nhau; người đến sau sẽ thấy trạng thái mới và bị máy trạng thái từ chối.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from Incident i where i.id = :id")
+    Optional<Incident> lockById(@Param("id") UUID id);
 }

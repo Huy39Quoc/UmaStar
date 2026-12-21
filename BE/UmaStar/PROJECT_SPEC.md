@@ -75,7 +75,7 @@
 | `umastar.config` | `class` | [`OpenApiConfig`](src/main/java/umastar/config/OpenApiConfig.java) | `@Configuration` |
 | `umastar.config` | `class` | [`OrderProperties`](src/main/java/umastar/config/OrderProperties.java) | Cấu hình nghiệp vụ đơn vận chuyển đọc từ {@code application.properties} / {@code .env}. |
 | `umastar.config` | `class` | [`ReportProperties`](src/main/java/umastar/config/ReportProperties.java) | Cấu hình báo cáo quản lý đọc từ {@code application.properties} / {@code .env}. |
-| `umastar.config` | `class` | [`SchedulingConfig`](src/main/java/umastar/config/SchedulingConfig.java) | Bật cơ chế {@code @Scheduled}; đặt {@code JOBS_ENABLED=false} để tắt toàn bộ tác vụ chạy nền. |
+| `umastar.config` | `class` | [`SchedulingConfig`](src/main/java/umastar/config/SchedulingConfig.java) | Bật cơ chế {@code @Scheduled}; đặt {@code JOBS_ENABLED=false} để tắt toàn bộ tác vụ chạy nền (để trống hoặc không khai báo là bật). |
 | `umastar.config` | `class` | [`SecurityConfig`](src/main/java/umastar/config/SecurityConfig.java) | Cau hinh Spring Security (stateless JWT, mo Swagger/Auth, tra JSON cho 401/403). |
 | `umastar.config` | `class` | [`SeedProperties`](src/main/java/umastar/config/SeedProperties.java) | Cau hinh danh sach tai khoan seed theo tung Role tu application.properties / .env. |
 | `umastar.config` | `class` | [`TrackingProperties`](src/main/java/umastar/config/TrackingProperties.java) | Ngưỡng theo dõi GPS và cảnh báo chuyến đang chạy, đọc từ {@code application.properties} / {@code .env}. |

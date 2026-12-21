@@ -173,6 +173,7 @@ class IncidentServiceImplTest {
         manager.setFullName("Manager A");
 
         when(incidentRepository.findWithDetailsById(inc.getId())).thenReturn(Optional.of(inc));
+        when(incidentRepository.lockById(inc.getId())).thenReturn(Optional.of(inc));
 
         // 1. OPEN -> RESOLVED rejected (must go through HANDLING) -> 409
         assertEquals(ErrorCode.INCIDENT_INVALID_STATUS_TRANSITION,

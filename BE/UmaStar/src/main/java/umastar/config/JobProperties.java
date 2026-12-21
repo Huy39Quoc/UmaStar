@@ -63,6 +63,40 @@ public class JobProperties {
         return zone == null || zone.isBlank() || ZoneId.getAvailableZoneIds().contains(zone.trim());
     }
 
+    /** Lịch dọn refresh token / mã đặt lại mật khẩu quá hạn (cron 6 trường theo {@link #zone}); bỏ trống dùng 03:00 mỗi ngày. */
+    private String cleanupCron = "0 0 3 * * *";
+
+    /** Lịch tự xác nhận bàn giao (cron 6 trường theo {@link #zone}); bỏ trống dùng 03:30 mỗi ngày. */
+    private String autoconfirmCron = "0 30 3 * * *";
+
+    /** Lịch gửi các nhắc nhở giấy tờ / đơn chờ duyệt (cron 6 trường theo {@link #zone}); bỏ trống dùng 08:00 mỗi ngày. */
+    private String reminderCron = "0 0 8 * * *";
+
+    /** Chu kỳ quét chuyến đang chạy (mili giây, tính từ lúc lần quét trước kết thúc). */
+    @Min(value = 1000, message = "JOBS_TRIP_MONITOR_INTERVAL_MS phải từ 1000 trở lên")
+    private long tripMonitorIntervalMs = 600_000;
+
+    /** Độ trễ trước lần quét chuyến đầu tiên sau khi ứng dụng khởi động (mili giây). */
+    @Min(value = 0, message = "JOBS_TRIP_MONITOR_INITIAL_DELAY_MS không được âm")
+    private long tripMonitorInitialDelayMs = 60_000;
+
+    /** Cron dọn xác thực; cấu hình để trống (chuỗi rỗng) thì dùng mặc định thay vì làm hỏng lịch. */
+    public String cleanupCronOrDefault() {
+        return orDefault(cleanupCron, "0 0 3 * * *");
+    }
+
+    public String autoconfirmCronOrDefault() {
+        return orDefault(autoconfirmCron, "0 30 3 * * *");
+    }
+
+    public String reminderCronOrDefault() {
+        return orDefault(reminderCron, "0 0 8 * * *");
+    }
+
+    private static String orDefault(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value.trim();
+    }
+
     /** Múi giờ đã chuẩn hóa; cấu hình trống thì dùng mặc định. */
     public ZoneId zoneId() {
         return ZoneId.of(zone == null || zone.isBlank() ? DEFAULT_ZONE : zone.trim());

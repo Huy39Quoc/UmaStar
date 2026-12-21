@@ -182,6 +182,8 @@ public class IncidentServiceImpl implements IncidentService {
     @Override
     @Transactional
     public IncidentResponse updateStatus(UUID userId, Role role, UUID incidentId, UpdateIncidentStatusRequest request) {
+        // Khóa dòng sự cố trước khi đọc trạng thái để hai lần đổi trạng thái đồng thời không ghi đè nhau.
+        incidentRepository.lockById(incidentId).orElseThrow(() -> new AppException(ErrorCode.INCIDENT_NOT_FOUND));
         Incident incident = incidentRepository.findWithDetailsById(incidentId)
                 .orElseThrow(() -> new AppException(ErrorCode.INCIDENT_NOT_FOUND));
         Trip trip = incident.getTrip();
