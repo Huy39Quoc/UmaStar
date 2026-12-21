@@ -26,6 +26,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -70,11 +71,20 @@ class RegulationControllerIntegrationTest {
         mockMvc.perform(get("/api/v1/regulations"))
                 .andExpect(status().isUnauthorized());
 
-        String managerToken = loginAs("mgr.reg@umastar.local", Role.LOGISTICS_MANAGER);
+        String driverToken = loginAs("drv.reg@umastar.local", Role.DRIVER);
         mockMvc.perform(get("/api/v1/regulations")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + driverToken))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(ErrorCode.FORBIDDEN.getCode()));
+
+        String managerToken = loginAs("mgr.reg@umastar.local", Role.LOGISTICS_MANAGER);
+        String customerToken = loginAs("cust.reg@umastar.local", Role.CUSTOMER);
+        mockMvc.perform(get("/api/v1/regulations")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/regulations")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isOk());
 
         Country jp = saveCountry("ZQ", "Japan Reg Test");
         Country vn = saveCountry("ZR", "Vietnam Reg Test");
@@ -127,6 +137,24 @@ class RegulationControllerIntegrationTest {
         assertTrue(idMatcher.find());
         String regId = idMatcher.group(1);
 
+        // Manager va Customer khong duoc tao quy dinh
+        mockMvc.perform(post("/api/v1/regulations")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "countryId": "%s", "requirementType": "QUARANTINE", "requiredDocTypes": ["IMPORT_PERMIT"] }
+                                """.formatted(jp.getId())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.FORBIDDEN.getCode()));
+        mockMvc.perform(post("/api/v1/regulations")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "countryId": "%s", "requirementType": "QUARANTINE", "requiredDocTypes": ["IMPORT_PERMIT"] }
+                                """.formatted(jp.getId())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.FORBIDDEN.getCode()));
+
         // Search returns nationwide regulation even when cityId is null
         mockMvc.perform(get("/api/v1/regulations")
                         .param("countryId", jp.getId().toString())
@@ -135,15 +163,36 @@ class RegulationControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].id", hasItem(regId)));
 
+        // Customer xem duoc quy dinh dang hieu luc
+        mockMvc.perform(get("/api/v1/regulations/{id}", regId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true));
+
         // Soft delete sets active=false
         mockMvc.perform(delete("/api/v1/regulations/{id}", regId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken))
                 .andExpect(status().isNoContent());
 
+        // Specialist va Manager van xem duoc quy dinh da vo hieu hoa; Customer khong thay
         mockMvc.perform(get("/api/v1/regulations/{id}", regId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + specToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(false));
+        mockMvc.perform(get("/api/v1/regulations/{id}", regId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+        mockMvc.perform(get("/api/v1/regulations/{id}", regId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.REGULATION_NOT_FOUND.getCode()));
+        mockMvc.perform(get("/api/v1/regulations")
+                        .param("countryId", jp.getId().toString())
+                        .param("active", "false")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", not(hasItem(regId))));
 
         // Update binds city and reactivates
         mockMvc.perform(put("/api/v1/regulations/{id}", regId)

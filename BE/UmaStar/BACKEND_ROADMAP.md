@@ -149,7 +149,7 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 > Tự động cập nhật bởi `java scripts/SyncDocs.java`.
 
 - **Tiến độ checklist:** `63/63` hạng mục (100%)
-- **Thành phần đã có trong code:** `24` Controllers (`103` endpoints), `37` Services, `27` Repositories
+- **Thành phần đã có trong code:** `24` Controllers (`104` endpoints), `37` Services, `27` Repositories
 
 ### Endpoints đã triển khai
 
@@ -180,6 +180,7 @@ Tài liệu theo dõi tiến độ triển khai Backend theo thứ tự ưu tiê
 | `CustomerController` | `GET` | `/api/v1/customers` | `searchCustomers()` |
 | `CustomerController` | `GET` | `/api/v1/customers/{id}` | `getCustomer()` |
 | `FileController` | `POST` | `/api/v1/files/upload` | `uploadFile()` |
+| `FileController` | `GET` | `/api/v1/files/{directory}/{year}/{month}/{filename}` | `loadLocalFile()` |
 | `HandoverController` | `POST` | `/api/v1/trips/{id}/handover` | `createHandover()` |
 | `HandoverController` | `GET` | `/api/v1/trips/{id}/handover` | `getHandoverByTrip()` |
 | `HandoverController` | `POST` | `/api/v1/handovers/{id}/confirm` | `confirmHandover()` |

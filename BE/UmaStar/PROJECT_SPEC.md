@@ -95,14 +95,14 @@
 | `umastar.controller` | `class` | [`OrderController`](src/main/java/umastar/controller/OrderController.java) | API đơn vận chuyển (Flow 1). |
 | `umastar.controller` | `class` | [`OrderFinalCostController`](src/main/java/umastar/controller/OrderFinalCostController.java) | Chốt chi phí thực tế của đơn (Flow 6). |
 | `umastar.controller` | `class` | [`ProfileController`](src/main/java/umastar/controller/ProfileController.java) | API xem và cập nhật hồ sơ cá nhân của người dùng đang đăng nhập. |
-| `umastar.controller` | `class` | [`RegulationController`](src/main/java/umastar/controller/RegulationController.java) | API quản lý quy định kiểm dịch (chỉ dành cho Transport Specialist). |
+| `umastar.controller` | `class` | [`RegulationController`](src/main/java/umastar/controller/RegulationController.java) | API quản lý quy định kiểm dịch (Transport Specialist CRUD; Logistics Manager xem tất cả; Customer chỉ xem quy định còn hiệu lực). |
 | `umastar.controller` | `class` | [`ReportController`](src/main/java/umastar/controller/ReportController.java) | Báo cáo quản lý (Flow 7): chỉ Logistics Manager xem. |
 | `umastar.controller` | `class` | [`RouteChangeController`](src/main/java/umastar/controller/RouteChangeController.java) | Đổi lộ trình khẩn cấp (Flow 5). Gốc {@code /api/v1} vì có API theo sự cố và API theo yêu cầu đổi lộ trình. |
 | `umastar.controller` | `class` | [`TrackingController`](src/main/java/umastar/controller/TrackingController.java) | Theo dõi lộ trình và bản đồ GPS (Flow 4). Gốc {@code /api/v1} vì các API theo đơn và theo chuyến. |
 | `umastar.controller` | `class` | [`TripController`](src/main/java/umastar/controller/TripController.java) | API lập kế hoạch chuyến vận chuyển (Flow 3). Gốc {@code /api/v1} vì có cả API theo đơn ({@code /orders/{orderId}/trips}) lẫn theo chuyến ({@code /trips/{id}}). |
 | `umastar.controller` | `class` | [`TripExecutionController`](src/main/java/umastar/controller/TripExecutionController.java) | Thực hiện chuyến trên đường (Flow 4): thao tác của Tài xế / Escort được phân công. Gốc {@code /api/v1} vì các API đều theo chuyến. |
 | `umastar.controller` | `class` | [`UserController`](src/main/java/umastar/controller/UserController.java) | API quản lý tài khoản nhân viên & người dùng (chỉ dành cho Logistics Manager). |
-| `umastar.controller` | `class` | [`VehicleController`](src/main/java/umastar/controller/VehicleController.java) | API quản lý phương tiện vận chuyển (chỉ dành cho Fleet Coordinator). |
+| `umastar.controller` | `class` | [`VehicleController`](src/main/java/umastar/controller/VehicleController.java) | API quản lý phương tiện vận chuyển (Fleet Coordinator quản lý toàn bộ; Logistics Manager chỉ xem). |
 | `umastar.dto.request` | `record` | [`AdjustStopStatusRequest`](src/main/java/umastar/dto/request/AdjustStopStatusRequest.java) | Coordinator điều chỉnh trạng thái một điểm dừng ({@code PATCH /api/v1/trips/{id}/stops/{stopId}/status}). Bắt buộc có lý do để truy vết. {@code occurredAt} là giờ sự việc thực sự xảy ra (bỏ trống nghĩa là bây giờ); chỉ dùng làm giờ đến khi chuyển sang ARRIVED. |
 | `umastar.dto.request` | `record` | [`ApproveOrderRequest`](src/main/java/umastar/dto/request/ApproveOrderRequest.java) | Yêu cầu duyệt đơn ({@code POST /api/v1/orders/{id}/approve}): báo giá (lớn hơn 0, tối đa 2 chữ số thập phân) kèm mã tiền tệ 3 chữ cái (được cắt khoảng trắng và viết hoa), và hai người phụ trách. Vai trò và trạng thái của hai người này do service kiểm tra. |
 | `umastar.dto.request` | `record` | [`AssignOrderRequest`](src/main/java/umastar/dto/request/AssignOrderRequest.java) | Yêu cầu phân công lại người phụ trách đơn ({@code PATCH /api/v1/orders/{id}/assign}). Chỉ đổi người được gửi lên; phải gửi ít nhất một trong hai (kiểm tra ở service). Vai trò và trạng thái của người được phân công do service kiểm tra. |
@@ -322,7 +322,7 @@
 | `umastar.service` | `interface` | [`OrderApprovalService`](src/main/java/umastar/service/OrderApprovalService.java) | Nghiệp vụ duyệt, từ chối và phân công phụ trách đơn vận chuyển (Flow 1, dành cho Logistics Manager). |
 | `umastar.service` | `interface` | [`OrderFinalCostService`](src/main/java/umastar/service/OrderFinalCostService.java) | Chốt chi phí thực tế của đơn sau khi giao hàng (Flow 6). |
 | `umastar.service` | `interface` | [`OrderService`](src/main/java/umastar/service/OrderService.java) | Nghiệp vụ đơn vận chuyển (Flow 1). Quyền theo role do controller kiểm tra, service lo phạm vi dữ liệu và quy tắc nghiệp vụ. |
-| `umastar.service` | `interface` | [`RegulationService`](src/main/java/umastar/service/RegulationService.java) | Nghiệp vụ quản lý quy định kiểm dịch theo quốc gia / thành phố (Transport Specialist). |
+| `umastar.service` | `interface` | [`RegulationService`](src/main/java/umastar/service/RegulationService.java) | Nghiệp vụ quản lý quy định kiểm dịch theo quốc gia / thành phố. |
 | `umastar.service` | `interface` | [`ReminderService`](src/main/java/umastar/service/ReminderService.java) | Nhắc nhở định kỳ (tác vụ chạy nền, Flow 7). Mỗi phương thức trả về số thông báo đã gửi. Việc chống gửi trùng dựa trên {@link NotificationService#existsSince}: cùng một đơn, cùng loại nhắc nhở và cùng mức (7 hoặc 3 ngày) chỉ được nhắc một lần trong khoảng thời gian của mức đó. |
 | `umastar.service` | `interface` | [`ReportExportService`](src/main/java/umastar/service/ReportExportService.java) | Xuất báo cáo quản lý ra tệp CSV để tải về (Flow 7). Nội dung lấy từ {@link ReportService} nên dùng chung ràng buộc khoảng ngày, cách tính và quyền truy cập với các API báo cáo dạng JSON. CSV có BOM UTF-8 và mở trực tiếp được bằng Excel; ở máy dùng dấu phân cách danh sách là dấu chấm phẩy (vd. Excel tiếng Việt) hãy dùng Data &gt; From Text/CSV để nhập. |
 | `umastar.service` | `interface` | [`ReportService`](src/main/java/umastar/service/ReportService.java) | Báo cáo quản lý (Flow 7): doanh thu, chi phí, giao đúng hạn và tổng quan, chỉ đọc. |
@@ -429,6 +429,7 @@
 | `CustomerController` | `GET` | `/api/v1/customers` | `searchCustomers()` | [LOGISTICS_MANAGER] Danh sách khách hàng |
 | `CustomerController` | `GET` | `/api/v1/customers/{id}` | `getCustomer()` | [LOGISTICS_MANAGER] Chi tiết khách hàng |
 | `FileController` | `POST` | `/api/v1/files/upload` | `uploadFile()` | [Mọi role đã đăng nhập] Tải ảnh hoặc tài liệu lên |
+| `FileController` | `GET` | `/api/v1/files/{directory}/{year}/{month}/{filename}` | `loadLocalFile()` | [Mọi role đã đăng nhập] Xem / tải tệp đã lưu cục bộ |
 | `HandoverController` | `POST` | `/api/v1/trips/{id}/handover` | `createHandover()` | [DRIVER, ESCORT] Lập biên bản bàn giao |
 | `HandoverController` | `GET` | `/api/v1/trips/{id}/handover` | `getHandoverByTrip()` | [Mọi vai trò liên quan] Xem biên bản bàn giao của chuyến |
 | `HandoverController` | `POST` | `/api/v1/handovers/{id}/confirm` | `confirmHandover()` | [CUSTOMER] Xác nhận bàn giao & đánh giá |
@@ -465,8 +466,8 @@
 | `OrderFinalCostController` | `PATCH` | `/api/v1/orders/{id}/final-cost` | `updateFinalCost()` | [LOGISTICS_MANAGER] Chốt chi phí thực tế của đơn |
 | `ProfileController` | `GET` | `/api/v1/profile` | `getProfile()` | [Mọi role đã đăng nhập] Xem hồ sơ cá nhân |
 | `ProfileController` | `PUT` | `/api/v1/profile` | `updateProfile()` | [Mọi role đã đăng nhập] Cập nhật hồ sơ cá nhân |
-| `RegulationController` | `GET` | `/api/v1/regulations` | `searchRegulations()` | [TRANSPORT_SPECIALIST] Danh sách quy định kiểm dịch |
-| `RegulationController` | `GET` | `/api/v1/regulations/{id}` | `getRegulation()` | [TRANSPORT_SPECIALIST] Chi tiết quy định kiểm dịch |
+| `RegulationController` | `GET` | `/api/v1/regulations` | `searchRegulations()` | [TRANSPORT_SPECIALIST, LOGISTICS_MANAGER, CUSTOMER] Danh sách quy định kiểm dịch |
+| `RegulationController` | `GET` | `/api/v1/regulations/{id}` | `getRegulation()` | [TRANSPORT_SPECIALIST, LOGISTICS_MANAGER, CUSTOMER] Chi tiết quy định kiểm dịch |
 | `RegulationController` | `POST` | `/api/v1/regulations` | `createRegulation()` | [TRANSPORT_SPECIALIST] Tạo quy định kiểm dịch |
 | `RegulationController` | `PUT` | `/api/v1/regulations/{id}` | `updateRegulation()` | [TRANSPORT_SPECIALIST] Cập nhật quy định kiểm dịch |
 | `RegulationController` | `DELETE` | `/api/v1/regulations/{id}` | `deactivateRegulation()` | [TRANSPORT_SPECIALIST] Vô hiệu hóa quy định kiểm dịch (xóa mềm) |
@@ -502,8 +503,8 @@
 | `UserController` | `GET` | `/api/v1/users` | `listUsers()` | [LOGISTICS_MANAGER] Danh sách người dùng |
 | `UserController` | `GET` | `/api/v1/users/{id}` | `getUser()` | [LOGISTICS_MANAGER] Chi tiết người dùng |
 | `UserController` | `PATCH` | `/api/v1/users/{id}/status` | `updateUserStatus()` | [LOGISTICS_MANAGER] Cập nhật trạng thái tài khoản |
-| `VehicleController` | `GET` | `/api/v1/vehicles` | `searchVehicles()` | [FLEET_COORDINATOR] Danh sách phương tiện |
-| `VehicleController` | `GET` | `/api/v1/vehicles/{id}` | `getVehicle()` | [FLEET_COORDINATOR] Chi tiết phương tiện |
+| `VehicleController` | `GET` | `/api/v1/vehicles` | `searchVehicles()` | [FLEET_COORDINATOR, LOGISTICS_MANAGER] Danh sách phương tiện |
+| `VehicleController` | `GET` | `/api/v1/vehicles/{id}` | `getVehicle()` | [FLEET_COORDINATOR, LOGISTICS_MANAGER] Chi tiết phương tiện |
 | `VehicleController` | `POST` | `/api/v1/vehicles` | `createVehicle()` | [FLEET_COORDINATOR] Tạo phương tiện |
 | `VehicleController` | `PUT` | `/api/v1/vehicles/{id}` | `updateVehicle()` | [FLEET_COORDINATOR] Cập nhật phương tiện |
 | `VehicleController` | `DELETE` | `/api/v1/vehicles/{id}` | `deleteVehicle()` | [FLEET_COORDINATOR] Xóa phương tiện |
@@ -595,7 +596,7 @@
   - `cancelOrder(UUID userId, Role role, UUID orderId, CancelOrderRequest request)` -> `OrderResponse`: Quyền hủy theo role được kiểm tra sau đồ thị trạng thái: từ IN_TRANSIT trở đi ai cũng nhận 409; từ READY khách hàng nhận 403 còn Manager hủy được. Mọi chuyến PLANNED gắn với đơn sẽ tự động bị hủy theo để giải phóng phương tiện và thông báo.
   - `getOrder(UUID userId, Role role, UUID orderId)` -> `OrderResponse`
 - **`RegulationServiceImpl`** (`src/main/java/umastar/service/impl/RegulationServiceImpl.java`)
-  - `getRegulation(UUID regulationId)` -> `RegulationResponse`
+  - `getRegulation(Role viewerRole, UUID regulationId)` -> `RegulationResponse`
   - `createRegulation(UUID actorId, CreateRegulationRequest request)` -> `RegulationResponse`: Các kiểm tra rẻ chạy trước (loại giấy tờ), sau đó quốc gia và thành phố. Quốc gia có thể đang bị vô hiệu hóa (để chuẩn bị quy định trước); thành phố, nếu có, phải thuộc đúng quốc gia đã chọn.
   - `updateRegulation(UUID actorId, UUID regulationId, UpdateRegulationRequest request)` -> `RegulationResponse`
   - `deactivateRegulation(UUID actorId, UUID regulationId)` -> `void`
