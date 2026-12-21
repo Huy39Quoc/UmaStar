@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080D16">
+<title>UmaStar — User Flow Storytelling (Three.js)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --obsidian: #080D16;
+  --midnight: #101828;
+  --steel: #24354B;
+  --champagne: #C9B79C;
+  --champagne-soft: #E5D6BE;
+  --ivory: #F4F1EB;
+  --text-body: #D6DFEB;
+  --text-muted: #9DB0C7;
+  --border: rgba(201, 183, 156, 0.25);
+  --border-soft: rgba(255, 255, 255, 0.11);
+
+  --ok-fg: #86EFAC;   --ok-bg: rgba(20, 83, 45, 0.42);   --ok-bd: rgba(134, 239, 172, 0.35);
+  --act-fg: #BFDBFE;  --act-bg: rgba(23, 37, 84, 0.55);  --act-bd: rgba(191, 219, 254, 0.35);
+  --warn-fg: #FDE68A; --warn-bg: rgba(69, 26, 3, 0.55);  --warn-bd: rgba(253, 230, 138, 0.35);
+  --err-fg: #FCA5A5;  --err-bg: rgba(69, 10, 10, 0.55);  --err-bd: rgba(252, 165, 165, 0.35);
+
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --pad: clamp(18px, 4.5vw, 68px);
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+body {
+  margin: 0;
+  background: var(--obsidian);
+  color: var(--ivory);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--champagne); color: var(--obsidian); }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--champagne); outline-offset: 3px; }
+
+/* Fixed Three.js 3D Stage */
+#world {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(ellipse at 58% 45%, #1A2D45 0%, #0D1726 52%, #080D16 100%);
+  pointer-events: none;
+}
+#stageCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.world-scrim {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 38%, rgba(8, 13, 22, 0.68) 100%),
+    linear-gradient(180deg, rgba(8, 13, 22, 0.68) 0%, transparent 18%, transparent 80%, rgba(8, 13, 22, 0.82) 100%);
+}
+
+/* Progress & Header */
+.read-progress {
+  position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+  background: linear-gradient(90deg, var(--steel), var(--champagne));
+  z-index: 60;
+}
+.topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 13px var(--pad);
+  background: rgba(8, 13, 22, 0.86);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-soft);
+}
+.brand {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--font-display); font-size: 23px; letter-spacing: -0.02em; white-space: nowrap;
+}
+.brand em { color: var(--champagne); font-style: normal; }
+.brand svg { width: 25px; height: 27px; stroke: var(--champagne); fill: none; stroke-width: 1.4; flex: none; }
+.brand small {
+  font-family: var(--font-sans); font-size: 11px; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--champagne-soft);
+  border-left: 1px solid var(--border); padding-left: 10px;
+}
+
+.nav-links { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.nav-links::-webkit-scrollbar { display: none; }
+.nav-links a {
+  font-size: 12.5px; font-weight: 500; color: var(--text-muted);
+  padding: 6px 10px; border-radius: 8px; white-space: nowrap;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease);
+}
+.nav-links a:hover { color: var(--ivory); background: rgba(255, 255, 255, 0.07); }
+.nav-links a[aria-current="true"] { background: var(--champagne); color: var(--obsidian); font-weight: 600; }
+
+.mode-btn {
+  border: 1px solid var(--border); background: rgba(16, 24, 40, 0.9); color: var(--champagne);
+  padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 500; white-space: nowrap;
+  transition: background 0.18s, color 0.18s;
+}
+.mode-btn:hover, .mode-btn.active { background: var(--champagne); color: var(--obsidian); font-weight: 600; }
+
+/* Right Progress Rail */
+.rail {
+  position: fixed; right: 18px; top: 50%; transform: translateY(-50%); z-index: 35;
+  display: flex; flex-direction: column; align-items: center; gap: 11px;
+}
+.rail button {
+  width: 11px; height: 11px; border-radius: 50%;
+  border: 1.5px solid rgba(201, 183, 156, 0.65); background: var(--obsidian);
+  position: relative; transition: transform 0.2s, background 0.2s;
+}
+.rail button[aria-current="true"] {
+  background: var(--champagne); border-color: var(--champagne);
+  transform: scale(1.25); box-shadow: 0 0 12px rgba(201, 183, 156, 0.65);
+}
+.rail button::after {
+  content: attr(data-label); position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+  background: rgba(16, 24, 40, 0.95); border: 1px solid var(--border); color: var(--champagne-soft);
+  font-size: 11.5px; padding: 4px 10px; border-radius: 6px; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity 0.16s;
+}
+.rail button:hover::after, .rail button:focus-visible::after { opacity: 1; }
+
+/* Bottom HUD */
+.hud-bottom { position: fixed; left: var(--pad); bottom: 16px; z-index: 30; pointer-events: none; }
+.hud-pill {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
+  background: rgba(8, 13, 22, 0.86); border: 1px solid var(--border-soft);
+  font-size: 12px; color: var(--champagne-soft); backdrop-filter: blur(8px);
+}
+.hud-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--champagne); box-shadow: 0 0 8px var(--champagne); }
+
+/* Layout Chapters */
+main { position: relative; z-index: 10; pointer-events: none; }
+.chapter { min-height: 112svh; padding: 104px var(--pad) 92px; display: flex; align-items: center; }
+.chapter--left { justify-content: flex-start; }
+.chapter--right { justify-content: flex-end; }
+.chapter--center { justify-content: center; min-height: auto; padding-bottom: 110px; }
+
+.flow-card {
+  pointer-events: auto;
+  width: min(740px, 100%);
+  background: rgba(11, 18, 30, 0.90);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: clamp(22px, 3vw, 34px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56);
+}
+.flow-card--wide { width: min(1040px, 100%); }
+
+.chapter-tag {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--champagne); margin-bottom: 10px;
+}
+.chapter-tag::before { content: ''; width: 20px; height: 1.5px; background: var(--champagne); }
+.pill-tag {
+  font-size: 11px; padding: 2px 9px; border-radius: 999px;
+  border: 1px solid var(--border); background: rgba(201, 183, 156, 0.12);
+  color: var(--champagne-soft); text-transform: none; letter-spacing: 0; font-weight: 600;
+}
+.pill-tag.opt { border-color: var(--warn-bd); background: var(--warn-bg); color: var(--warn-fg); }
+
+h1, h2 { font-family: var(--font-display); font-weight: 500; line-height: 1.12; margin: 0 0 12px; color: var(--ivory); }
+h1 { font-size: clamp(32px, 4.4vw, 50px); }
+h2 { font-size: clamp(24px, 2.8vw, 32px); }
+h1 em, h2 em { font-style: italic; color: var(--champagne); font-weight: 400; }
+
+.lead { color: var(--text-body); margin: 0 0 16px; }
+
+/* Legend for User Flow Nodes */
+.legend {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  padding: 10px 12px; border-radius: 10px;
+  background: rgba(16, 24, 40, 0.72); border: 1px solid var(--border-soft);
+  font-size: 12.5px; margin-bottom: 16px;
+}
+.legend-item { display: inline-flex; align-items: center; gap: 6px; color: var(--text-body); }
+.dot-sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.dot-sw.screen { background: var(--act-bg); border: 1px solid var(--act-bd); }
+.dot-sw.decision { background: var(--warn-bg); border: 1px solid var(--warn-bd); }
+.dot-sw.end { background: var(--ok-bg); border: 1px solid var(--ok-bd); }
+.dot-sw.err { background: var(--err-bg); border: 1px solid var(--err-bd); }
+
+/* Visual User Flow Diagram Strip */
+.uf-diagram {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(8, 13, 22, 0.72);
+  border: 1px solid var(--border-soft);
+  margin: 14px 0 18px;
+}
+.uf-node {
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  border: 1px solid var(--act-bd);
+  background: var(--act-bg);
+  color: var(--ivory);
+}
+.uf-node small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--act-fg);
+  margin-bottom: 1px;
+}
+.uf-node.decision { border-color: var(--warn-bd); background: var(--warn-bg); }
+.uf-node.decision small { color: var(--warn-fg); }
+.uf-node.end { border-color: var(--ok-bd); background: var(--ok-bg); }
+.uf-node.end small { color: var(--ok-fg); }
+.uf-node.err { border-color: var(--err-bd); background: var(--err-bg); }
+.uf-node.err small { color: var(--err-fg); }
+.uf-arrow {
+  color: var(--champagne);
+  font-weight: 700;
+  font-size: 15px;
+  user-select: none;
+}
+
+/* Detailed Screen-by-Screen User Flow Steps */
+.uf-steps { display: flex; flex-direction: column; gap: 10px; }
+.uf-step {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(16, 24, 40, 0.74);
+  border: 1px solid var(--border-soft);
+}
+.uf-num {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(201, 183, 156, 0.16); border: 1px solid var(--border);
+  color: var(--champagne); font-size: 12px; font-weight: 700;
+  display: grid; place-items: center; margin-top: 2px;
+}
+.uf-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px; margin-bottom: 5px;
+}
+.uf-actor {
+  font-size: 11.5px; font-weight: 600;
+  padding: 2px 9px; border-radius: 999px;
+  background: rgba(36, 53, 75, 0.75); border: 1px solid rgba(168, 181, 199, 0.25);
+  color: var(--champagne-soft);
+}
+.uf-screen {
+  font-size: 12px; font-weight: 600; color: var(--act-fg);
+}
+.uf-title {
+  font-weight: 600; font-size: 14.5px; color: var(--ivory); margin-bottom: 4px;
+}
+.uf-action {
+  margin: 0; font-size: 13.8px; color: var(--text-body);
+}
+.uf-action strong { color: var(--ivory); }
+.uf-ui-btn {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: rgba(201, 183, 156, 0.18);
+  border: 1px solid rgba(201, 183, 156, 0.42);
+  color: var(--champagne-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.uf-sys {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.uf-sys b { color: var(--champagne); font-weight: 600; }
+
+/* Branch Box */
+.branch-box {
+  margin-top: 14px;
+  padding: 12px 15px;
+  border-left: 3px solid var(--warn-fg);
+  border-radius: 0 10px 10px 0;
+  background: rgba(69, 26, 3, 0.25);
+  font-size: 13.5px;
+  color: var(--text-body);
+}
+.branch-box strong { display: block; color: var(--warn-fg); margin-bottom: 4px; }
+.branch-box ul { margin: 0; padding-left: 18px; }
+.branch-box li + li { margin-top: 4px; }
+
+/* Role Summary Cards */
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.role-card {
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(16, 24, 40, 0.78);
+  border: 1px solid var(--border-soft);
+}
+.role-card b { display: block; color: var(--champagne); font-size: 14.5px; margin-bottom: 6px; }
+.role-card p { margin: 0; font-size: 13.2px; color: var(--text-body); }
+
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 18px; border-radius: 9px; font-size: 13.5px; font-weight: 600;
+  transition: transform 0.16s, background 0.16s;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: var(--champagne); color: var(--obsidian); }
+.btn-primary:hover { background: var(--ivory); }
+.btn-outline { border: 1px solid var(--border); color: var(--ivory); background: rgba(16, 24, 40, 0.7); }
+.btn-outline:hover { border-color: var(--champagne); color: var(--champagne); }
+
+/* Static / Classic Mode */
+html.classic-mode #world,
+html.classic-mode .rail,
+html.classic-mode .hud-bottom { display: none !important; }
+html.classic-mode body { background: linear-gradient(180deg, #080D16 0%, #101828 50%, #080D16 100%); }
+html.classic-mode .chapter { min-height: auto; padding: 62px var(--pad); justify-content: center; }
+html.classic-mode .flow-card { width: min(880px, 100%); }
+
+@media (max-width: 980px) {
+  .chapter { justify-content: center !important; padding-top: 36svh; align-items: flex-end; }
+  .chapter--center { padding-top: 90px; align-items: center; }
+  .rail, .brand small { display: none; }
+  .role-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .nav-links { display: none; }
+  .role-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+
+<div id="world" aria-hidden="true">
+  <canvas id="stageCanvas"></canvas>
+  <div class="world-scrim"></div>
+</div>
+
+<div class="read-progress" id="readProgress"></div>
+
+<header class="topbar">
+  <a href="#flow-0" class="brand">
+    <svg viewBox="0 0 38 40"><path d="M7 34C7 22 17 19 16 12L15 4L23 10L29 6L29 15L35 25L29 29L22 24C17 28 19 33 24 36H7Z"/><path d="M4 36h28M23 16h2"/></svg>
+    <span>Uma<em>Star.</em></span>
+    <small>User Flows</small>
+  </a>
+
+  <nav class="nav-links" id="navLinks" aria-label="Điều hướng User Flow">
+    <a href="#flow-0">Đăng nhập</a>
+    <a href="#flow-1">Flow 1 · Đặt đơn</a>
+    <a href="#flow-2">Flow 2 · Giấy tờ</a>
+    <a href="#flow-3">Flow 3 · Điều phối</a>
+    <a href="#flow-4">Flow 4 · Theo dõi</a>
+    <a href="#flow-5">Flow 5 · Sự cố</a>
+    <a href="#flow-6">Flow 6 · Bàn giao</a>
+    <a href="#role-map">Theo vai trò</a>
+  </nav>
+
+  <button class="mode-btn" id="modeBtn">Đọc dạng phẳng</button>
+</header>
+
+<aside class="rail" id="rail" aria-label="Tiến độ User Flow"></aside>
+
+<div class="hud-bottom">
+  <div class="hud-pill">
+    <span class="hud-dot"></span>
+    <span id="hudText">00 · User Flow Đăng nhập &amp; Vào hệ thống</span>
+  </div>
+</div>
+
+<main>
+
+  <!-- FLOW 0: ĐĂNG NHẬP & VÀO HỆ THỐNG -->
+  <section class="chapter chapter--left" id="flow-0" data-label="00 · Đăng nhập & Bắt đầu">
+    <article class="flow-card">
+      <div class="chapter-tag">User Flow Nền tảng <span class="pill-tag">Trước khi vào 6 Flows</span></div>
+      <h1>Người dùng đi vào <em>hệ thống</em> như thế nào?</h1>
+      <p class="lead">
+        Tài liệu này mô tả <strong>User Flow (luồng thao tác từng bước trên giao diện)</strong> của tất cả người dùng trong UmaStar:
+        từ lúc mở trang web, đăng nhập, thao tác qua từng màn hình cho tới khi kết thúc trọn vẹn một chuyến vận chuyển ngựa đua.
+      </p>
+
+      <div class="legend">
+        <span class="legend-item"><i class="dot-sw screen"></i>Màn hình &amp; Thao tác chính</span>
+        <span class="legend-item"><i class="dot-sw decision"></i>Điểm rẽ nhánh / Duyệt</span>
+        <span class="legend-item"><i class="dot-sw end"></i>Kết thúc Flow</span>
+        <span class="legend-item"><i class="dot-sw err"></i>Nhánh từ chối / Hủy / Sự cố</span>
+      </div>
+
+      <div class="uf-diagram">
+        <div class="uf-node"><small>Trang chủ</small>Bấm Đặt vận chuyển / Đăng nhập</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node"><small>Màn hình Login</small>Đăng ký (Khách) hoặc Đăng nhập</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node decision"><small>Phân luồng theo Role</small>Chuyển tới Dashboard riêng</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node end"><small>Sẵn sàng</small>Bắt đầu Flow 1 → 6</div>
+      </div>
+
+      <div class="uf-steps">
+        <div class="uf-step">
+          <div class="uf-num">1</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Khách hàng mới</span><span class="uf-screen">Landing Page → Màn hình Đăng ký</span></div>
+            <div class="uf-title">Tạo tài khoản &amp; Hồ sơ Chủ ngựa / CLB</div>
+            <p class="uf-action">Khách bấm <span class="uf-ui-btn">Request transport / Đăng nhập</span> → chọn <span class="uf-ui-btn">Đăng ký tài khoản</span> → nhập họ tên, email, SĐT, mật khẩu → điền tên CLB/chủ ngựa, quốc gia, địa chỉ.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Tạo tài khoản Khách hàng và đưa thẳng vào <strong>Cổng Khách hàng (Customer Portal)</strong>.</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">2</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Nhân sự vận hành</span><span class="uf-screen">Màn hình Đăng nhập (Portal Bridge)</span></div>
+            <div class="uf-title">Đăng nhập bằng tài khoản nội bộ do Manager cấp</div>
+            <p class="uf-action">Manager, Specialist, Coordinator, Driver hoặc Escort nhập email + mật khẩu → bấm <span class="uf-ui-btn">Đăng nhập hệ thống</span> (nếu quên mật khẩu bấm <span class="uf-ui-btn">Quên mật khẩu?</span>).</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Kiểm tra tài khoản (sai 5 lần tự khóa 15 phút) rồi điều hướng đúng màn hình theo vai trò.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <a href="#flow-1" class="btn btn-primary">Đi tiếp tới User Flow 1 ↓</a>
+        <a href="#role-map" class="btn btn-outline">Xem sơ đồ theo từng vai trò</a>
+      </div>
+    </article>
+  </section>
+
+  <!-- FLOW 1 -->
+  <section class="chapter chapter--right" id="flow-1" data-label="Flow 1 · Tạo & Duyệt đơn">
+    <article class="flow-card">
+      <div class="chapter-tag">User Flow 1 <span class="pill-tag">Bắt buộc</span></div>
+      <h2>Luồng Tạo &amp; Phê duyệt <em>Yêu cầu Vận chuyển</em></h2>
+
+      <div class="uf-diagram">
+        <div class="uf-node"><small>Tab Ngựa của tôi</small>Thêm hồ sơ ngựa</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node"><small>Màn Đặt lịch (4 bước)</small>Chọn tuyến, ngựa, chăm sóc &amp; Gửi</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node decision"><small>Màn Manager</small>Xem hàng đợi &amp; Báo giá</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node end"><small>Duyệt xong</small>Sinh checklist giấy tờ (Flow 2)</div>
+        <span class="uf-arrow">/</span>
+        <div class="uf-node err"><small>Từ chối / Hủy</small>Đóng đơn + Báo lý do</div>
+      </div>
+
+      <div class="uf-steps">
+        <div class="uf-step">
+          <div class="uf-num">1</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Khách hàng</span><span class="uf-screen">Cổng Khách hàng → Tab Ngựa của tôi</span></div>
+            <div class="uf-title">Tải thông tin ngựa đua lên hệ thống</div>
+            <p class="uf-action">Khách mở mục <strong>Ngựa của tôi</strong> → bấm <span class="uf-ui-btn">+ Thêm ngựa</span> → nhập tên ngựa, mã microchip 15 số, số hộ chiếu, giống, giới tính, ngày sinh, cân nặng và lưu ý sức khỏe → bấm <span class="uf-ui-btn">Lưu hồ sơ ngựa</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Lưu con ngựa vào danh sách sở hữu của CLB/Chủ ngựa để chọn khi đặt chuyến.</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">2</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Khách hàng</span><span class="uf-screen">Màn hình Đặt lịch vận chuyển (4 bước)</span></div>
+            <div class="uf-title">Điền form 4 bước và gửi yêu cầu</div>
+            <p class="uf-action">
+              Tại màn hình chính bấm <span class="uf-ui-btn">+ Đặt vận chuyển</span>:
+              <strong>Bước 1</strong> chọn điểm đi/đến &amp; ngày đi/đến →
+              <strong>Bước 2</strong> tích chọn các chú ngựa cần đi (ngựa đang bận chuyến khác sẽ bị làm mờ) →
+              <strong>Bước 3</strong> chọn chế độ nhiệt độ, ăn uống, tách chuồng →
+              <strong>Bước 4</strong> xem cột Tóm tắt bên phải và bấm <span class="uf-ui-btn">Gửi yêu cầu vận chuyển</span>.
+            </p>
+            <div class="uf-sys"><b>Hệ thống:</b> Tự nhận diện đơn Nội địa hay Quốc tế, tạo mã đơn và đặt trạng thái <strong>Chờ duyệt</strong>. (Trong lúc chờ duyệt, khách có thể quay lại bấm <span class="uf-ui-btn">Sửa yêu cầu</span>).</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">3</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Logistics Manager</span><span class="uf-screen">Control Tower → Hàng đợi quyết định</span></div>
+            <div class="uf-title">Xem đơn mới, nhập giá báo và Phê duyệt</div>
+            <p class="uf-action">Manager thấy đơn mới nổi lên ở mục <strong>Hàng đợi quyết định</strong> → bấm <span class="uf-ui-btn">Báo giá</span> → xem tuyến đường, số lượng ngựa và yêu cầu đặc biệt → nhập số tiền báo giá &amp; đơn vị tiền tệ → bấm <span class="uf-ui-btn">Phê duyệt đơn</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Đối chiếu quy định của quốc gia/cửa khẩu đến để tự động tạo sẵn danh sách giấy tờ còn thiếu cho từng con ngựa, rồi gửi thông báo cho Khách hàng và Chuyên viên thủ tục.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="branch-box">
+        <strong>Luồng rẽ nhánh tại bước duyệt / hủy:</strong>
+        <ul>
+          <li><strong>Nếu Manager bấm <span class="uf-ui-btn">Từ chối</span>:</strong> Manager bắt buộc nhập lý do → đơn đóng ở trạng thái Từ chối và báo về màn hình của Khách hàng.</li>
+          <li><strong>Nếu Khách hàng hoặc Manager bấm <span class="uf-ui-btn">Hủy đơn</span>:</strong> Khách chỉ hủy được trước khi đơn đủ giấy tờ Sẵn sàng xuất phát; khi đã Sẵn sàng chỉ Manager được hủy; khi xe đã chạy thì nút Hủy bị khóa.</li>
+        </ul>
+      </div>
+    </article>
+  </section>
+
+  <!-- FLOW 2 -->
+  <section class="chapter chapter--left" id="flow-2" data-label="Flow 2 · Hồ sơ Pháp lý & Kiểm dịch">
+    <article class="flow-card">
+      <div class="chapter-tag">User Flow 2 <span class="pill-tag">Bắt buộc</span></div>
+      <h2>Luồng Quản lý Hồ sơ Pháp lý &amp; <em>Kiểm dịch Thông quan</em></h2>
+
+      <div class="uf-diagram">
+        <div class="uf-node"><small>Khách hàng</small>Bấm Tải hồ sơ &amp; Upload PDF/Ảnh</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node"><small>Màn Specialist</small>Kiểm tra &amp; Bấm Nộp cơ quan</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node decision"><small>Thẩm định kết quả</small>Đạt hay Bị trả?</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node end"><small>Đủ 100% đạt</small>Đơn sang Sẵn sàng xuất phát</div>
+      </div>
+
+      <div class="uf-steps">
+        <div class="uf-step">
+          <div class="uf-num">1</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Khách hàng</span><span class="uf-screen">Cổng Khách hàng → Việc cần bạn làm / Hồ sơ pháp lý</span></div>
+            <div class="uf-title">Xem giấy tờ còn thiếu và tải file lên</div>
+            <p class="uf-action">Khách thấy nhắc việc ở mục <strong>Việc cần bạn làm</strong> → bấm <span class="uf-ui-btn">Tải hồ sơ</span> → chọn từng ô giấy tờ đang báo Thiếu của mỗi chú ngựa → chọn file scan/PDF, điền số chứng từ, ngày cấp, ngày hết hạn → bấm <span class="uf-ui-btn">Tải lên</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Kiểm tra định dạng file (PDF/JPG/PNG ≤ 10 MB), ngày hết hạn phải còn sau ngày đến dự kiến, rồi chuyển giấy tờ sang <strong>Đã nộp</strong>.</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">2</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Transport Specialist</span><span class="uf-screen">Màn hình Kiểm dịch &amp; Pháp lý (Ma trận Ngựa × Giấy tờ)</span></div>
+            <div class="uf-title">Kiểm tra bản scan và Nộp cho cơ quan chức năng</div>
+            <p class="uf-action">Specialist chọn đơn đang xử lý → xem <strong>Ma trận hồ sơ</strong> → click vào từng ô giấy tờ → bấm <span class="uf-ui-btn">Xem PDF</span> để kiểm tra → chọn cơ quan tiếp nhận (Bộ Nông nghiệp / Hải quan / Kiểm dịch), nhập mã hồ sơ tham chiếu → bấm <span class="uf-ui-btn">Nộp cơ quan</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Chuyển trạng thái giấy tờ sang <strong>Đang chờ cơ quan thẩm định</strong>.</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">3</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Transport Specialist</span><span class="uf-screen">Chi tiết giấy tờ trên Ma trận</span></div>
+            <div class="uf-title">Cập nhật kết quả Duyệt hoặc Từ chối</div>
+            <p class="uf-action">Khi cơ quan chức năng trả kết quả, Specialist mở lại ô giấy tờ tương ứng và bấm <span class="uf-ui-btn">Duyệt</span> (nếu đạt) hoặc <span class="uf-ui-btn">Từ chối</span> (nếu sai/mờ).</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Ngay khi ô cuối cùng trên ma trận (100% giấy tờ của mọi chú ngựa) chuyển thành Duyệt, hệ thống tự động mở khóa đơn sang trạng thái <strong>Sẵn sàng xuất phát</strong> và bắn thông báo hoàn tất thông quan.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="branch-box">
+        <strong>Luồng rẽ nhánh khi giấy tờ bị từ chối hoặc quá hạn:</strong>
+        <ul>
+          <li>Specialist bấm <span class="uf-ui-btn">Từ chối</span> và nhập lý do (hoặc bấm <span class="uf-ui-btn">Nhắc khách bổ sung</span>) → Khách hàng nhận thông báo đỏ trên màn hình và quay lại <strong>Bước 1</strong> để tải bản thay thế.</li>
+        </ul>
+      </div>
+    </article>
+  </section>
+
+  <!-- FLOW 3 -->
+  <section class="chapter chapter--right" id="flow-3" data-label="Flow 3 · Lộ trình & Điều phối">
+    <article class="flow-card">
+      <div class="chapter-tag">User Flow 3 <span class="pill-tag">Bắt buộc</span></div>
+      <h2>Luồng Lập Kế hoạch Lộ trình &amp; <em>Điều phối Phương tiện</em></h2>
+
+      <div class="uf-diagram">
+        <div class="uf-node"><small>Màn Manager</small>Bấm + Lập kế hoạch chuyến &amp; chọn Xe</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node"><small>Màn Coordinator</small>Dựng danh sách Điểm dừng</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node"><small>Màn Manager</small>Gán Tài xế, Escort &amp; Bấm Xác nhận</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node end"><small>App Mobile</small>Tài xế / Escort nhận lịch</div>
+      </div>
+
+      <div class="uf-steps">
+        <div class="uf-step">
+          <div class="uf-num">1</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Logistics Manager</span><span class="uf-screen">Control Tower → Lập kế hoạch chuyến</span></div>
+            <div class="uf-title">Tạo chặng chuyến đi và chọn Phương tiện</div>
+            <p class="uf-action">Từ đơn đã duyệt, Manager bấm <span class="uf-ui-btn">+ Lập kế hoạch chuyến</span> → chọn phương tiện chuyên dụng đang rảnh (xe tải, khoang máy bay, thùng stall đủ sức chứa), nhập số hiệu chuyến bay (nếu có), thời gian dự kiến và chọn Coordinator phụ trách → bấm <span class="uf-ui-btn">Lưu chuyến</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Tạo chuyến đi ở trạng thái <strong>Đã lên kế hoạch</strong> (nếu đi quốc tế có thể tạo nhiều chặng nối tiếp nhau).</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">2</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Fleet Coordinator</span><span class="uf-screen">Màn hình Điều phối &amp; Lộ trình</span></div>
+            <div class="uf-title">Thiết kế và sắp xếp chuỗi điểm dừng</div>
+            <p class="uf-action">Coordinator mở chuyến đi → bấm <span class="uf-ui-btn">Chỉnh sửa tuyến</span> → thêm điểm xuất phát, các trạm nghỉ/tiếp nhiên liệu/cửa khẩu/kiểm dịch (bắt buộc với đơn quốc tế) và điểm đích kèm giờ đến dự kiến → bấm <span class="uf-ui-btn">Sắp xếp điểm dừng</span> để khóa đúng thứ tự.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Kiểm tra điểm đầu là Nơi đón, điểm cuối là Nơi giao, giờ đến tăng dần theo thứ tự.</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">3</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Logistics Manager</span><span class="uf-screen">Tài nguyên chuyến → Phân công nhân sự</span></div>
+            <div class="uf-title">Gán Tài xế, Escort và Xác nhận kế hoạch</div>
+            <p class="uf-action">Manager bấm <span class="uf-ui-btn">Gán nhân sự</span> → chọn Tài xế (cho chặng đường bộ) và Nhân viên đi kèm (Escort) không bị trùng lịch → kiểm tra đủ điểm dừng &amp; người → bấm <span class="uf-ui-btn">Xác nhận kế hoạch</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Đánh dấu chuyến đã xác nhận và gửi thông báo công việc mới cho toàn bộ đội lái.</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">4</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Driver &amp; Escort</span><span class="uf-screen">Mobile App → Chuyến của tôi</span></div>
+            <div class="uf-title">Xem lịch trình và vị trí chuồng ngựa được giao</div>
+            <p class="uf-action">Tài xế và Escort mở điện thoại vào mục <strong>Chuyến của tôi</strong> → chạm vào chuyến vừa nhận để xem danh sách điểm dừng, giờ giấc và số chuồng của từng chú ngựa.</p>
+            <div class="uf-sys"><b>Kết thúc Flow 3:</b> Đội ngũ sẵn sàng chờ đến giờ xuất phát (khi giấy tờ ở Flow 2 cũng đã xong).</div>
+          </div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- FLOW 4 -->
+  <section class="chapter chapter--left" id="flow-4" data-label="Flow 4 · Di chuyển & Theo dõi">
+    <article class="flow-card">
+      <div class="chapter-tag">User Flow 4 <span class="pill-tag">Bắt buộc</span></div>
+      <h2>Luồng Cập nhật Trạng thái &amp; <em>Nhật ký Lộ trình</em></h2>
+
+      <div class="uf-diagram">
+        <div class="uf-node"><small>Mobile (Màn 1)</small>Bấm Bắt đầu chuyến đi</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node"><small>Mỗi điểm dừng</small>Bấm Báo mốc + Gửi GPS</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node"><small>Mobile (Màn 2)</small>Chọn chip sức khỏe + Ảnh ngựa</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node end"><small>Cổng Khách hàng</small>Xem bản đồ &amp; timeline trực tiếp</div>
+      </div>
+
+      <div class="uf-steps">
+        <div class="uf-step">
+          <div class="uf-num">1</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Driver hoặc Escort</span><span class="uf-screen">Mobile App → Màn ① Chuyến của tôi</span></div>
+            <div class="uf-title">Bấm nút Khởi hành tại điểm xuất phát</div>
+            <p class="uf-action">Khi đơn đã Sẵn sàng xuất phát (Flow 2) và chuyến đã Xác nhận (Flow 3), Tài xế bấm <span class="uf-ui-btn">Bắt đầu chuyến đi</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Đổi trạng thái phương tiện sang Đang sử dụng, ghi giờ khởi hành thực tế và chuyển đơn hàng sang <strong>Đang vận chuyển</strong>.</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">2</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Driver / Escort (hoặc Coordinator)</span><span class="uf-screen">Mobile Màn ① / Màn hình Coordinator</span></div>
+            <div class="uf-title">Báo cáo mốc khi qua từng điểm dừng &amp; gửi GPS</div>
+            <p class="uf-action">Khi xe tới trạm nghỉ hoặc hoàn tất hải quan, Tài xế bấm <span class="uf-ui-btn">Báo mốc tiếp theo</span> → chụp ảnh biên bản/hiện trường (nếu có) → bấm xác nhận. Trong lúc chạy, app tự động gửi tọa độ GPS định kỳ về hệ thống. (Coordinator có thể bấm <span class="uf-ui-btn">Ghi mốc</span> hỗ trợ trên web nếu tài xế mất sóng).</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Cập nhật tiến độ điểm dừng theo thứ tự và gửi thông báo cập nhật cho Khách hàng.</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">3</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Escort / Driver</span><span class="uf-screen">Mobile App → Màn ② Phúc lợi ngựa</span></div>
+            <div class="uf-title">Ghi nhận tình trạng sức khỏe từng chú ngựa</div>
+            <p class="uf-action">Bấm <span class="uf-ui-btn">Ghi sức khỏe</span> → chọn tên chú ngựa → chạm chọn chip tình trạng (<em>Sức khỏe ổn / Bỏ ăn / Căng thẳng / Đổi khí hậu</em>) → nhập ghi chú (bắt buộc nếu bất thường) và chụp tối đa 5 ảnh → bấm <span class="uf-ui-btn">Lưu nhật ký sức khỏe</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Nếu chọn Bỏ ăn hoặc Căng thẳng, hệ thống tự động đẩy cảnh báo cho Coordinator theo dõi.</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">4</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Khách hàng</span><span class="uf-screen">Cổng Khách hàng → Spotlight Hành trình / Theo dõi chi tiết</span></div>
+            <div class="uf-title">Theo dõi tiến độ và sức khỏe ngựa theo thời gian thực</div>
+            <p class="uf-action">Khách mở trang chủ CLB → xem ngay thanh tiến độ chặng đang chạy hoặc bấm <span class="uf-ui-btn">Theo dõi chi tiết</span> để xem giờ qua trạm (theo múi giờ địa phương), vị trí GPS gần nhất và nhật ký sức khỏe từng con ngựa.</p>
+            <div class="uf-sys"><b>Kết thúc Flow 4:</b> Đoàn xe lần lượt đi qua hết các trạm và dừng tại điểm Đích cuối cùng.</div>
+          </div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- FLOW 5 -->
+  <section class="chapter chapter--right" id="flow-5" data-label="Flow 5 · Sự cố & Đổi lộ trình">
+    <article class="flow-card">
+      <div class="chapter-tag">User Flow 5 <span class="pill-tag opt">Mở rộng / Khẩn cấp</span></div>
+      <h2>Luồng Xử lý Sự cố &amp; <em>Điều chỉnh Lộ trình Khẩn cấp</em></h2>
+
+      <div class="uf-diagram">
+        <div class="uf-node err"><small>Mobile / Web</small>Bấm SOS khẩn cấp &amp; Chụp ảnh</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node"><small>Màn Coordinator</small>Mở sự cố &amp; Đề xuất đường mới</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node decision"><small>Màn Manager</small>So sánh Diff &amp; Duyệt chi phí</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node end"><small>Sau duyệt</small>Tự cập nhật điểm dừng mới</div>
+      </div>
+
+      <div class="uf-steps">
+        <div class="uf-step">
+          <div class="uf-num">1</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Driver / Escort / Coordinator</span><span class="uf-screen">Mobile nút SOS / Web + Báo sự cố mới</span></div>
+            <div class="uf-title">Gửi báo cáo sự cố khẩn cấp ngay tại hiện trường</div>
+            <p class="uf-action">Khi gặp tắc biên giới, hỏng xe hoặc ngựa ốm, người dùng bấm nút <span class="uf-ui-btn">SOS khẩn cấp</span> → chọn loại sự cố, mức độ (Thấp → Khẩn cấp), chọn chú ngựa (nếu là sự cố y tế), gõ mô tả &amp; đính kèm ảnh → bấm <span class="uf-ui-btn">Gửi báo cáo</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Tạo phiếu sự cố ở trạng thái Mới mở, bắn cảnh báo ngay cho Coordinator &amp; Manager (và báo luôn cho Khách hàng nếu mức Cao/Khẩn cấp).</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">2</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Fleet Coordinator</span><span class="uf-screen">Màn hình Sự cố &amp; Đổi lộ trình</span></div>
+            <div class="uf-title">Tiếp nhận xử lý và lập đề xuất đổi lộ trình</div>
+            <p class="uf-action">Coordinator chọn sự cố ở danh sách bên trái → chuyển trạng thái sang <strong>Đang xử lý</strong> → điền lý do, tóm tắt lộ trình mới, giờ đến dự kiến mới và chi phí phát sinh thêm → bấm <span class="uf-ui-btn">Gửi đề xuất đổi tuyến</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Mỗi chuyến chỉ cho phép 1 đề xuất đang chờ duyệt để tránh xung đột.</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">3</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Logistics Manager</span><span class="uf-screen">Màn Sự cố (Bảng so sánh Diff) / Hàng đợi quyết định</span></div>
+            <div class="uf-title">So sánh lộ trình cũ vs mới và bấm Phê duyệt</div>
+            <p class="uf-action">Manager xem bảng so sánh từng chặng cũ–mới và phần chi phí phát sinh bên dưới → nhập ghi chú phê duyệt → bấm <span class="uf-ui-btn">Phê duyệt &amp; Cập nhật TripStop</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Tự động cập nhật danh sách điểm dừng mới, giờ dự kiến mới, cộng chi phí phát sinh và gửi thông báo đổi lộ trình cho cả tổ lái lẫn Khách hàng. (Nếu từ chối, Manager bấm <span class="uf-ui-btn">Từ chối đề xuất</span> + ghi lý do).</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">4</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Coordinator / Manager</span><span class="uf-screen">Chi tiết sự cố</span></div>
+            <div class="uf-title">Đóng sự cố khi đã khắc phục xong</div>
+            <p class="uf-action">Sau khi đoàn xe vượt qua điểm tắc/xử lý ổn thỏa, nhập ghi chú cách giải quyết → chuyển sự cố sang <strong>Đã giải quyết</strong>.</p>
+            <div class="uf-sys"><b>Kết thúc Flow 5:</b> Đoàn xe tiếp tục đi theo lộ trình mới về đích ở Flow 6.</div>
+          </div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- FLOW 6 -->
+  <section class="chapter chapter--left" id="flow-6" data-label="Flow 6 · Bàn giao & Nghiệm thu">
+    <article class="flow-card">
+      <div class="chapter-tag">User Flow 6 <span class="pill-tag opt">Mở rộng / Kết thúc</span></div>
+      <h2>Luồng Bàn giao &amp; <em>Nghiệm thu Chuyến đi</em></h2>
+
+      <div class="uf-diagram">
+        <div class="uf-node"><small>Mobile (Màn 3)</small>Chụp ảnh + Ký tay người nhận</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node"><small>Cổng Khách hàng</small>Xác nhận nhận ngựa &amp; Đánh giá 5★</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node"><small>Màn Manager</small>Chốt chi phí thực tế</div>
+        <span class="uf-arrow">→</span>
+        <div class="uf-node end"><small>Hoàn thành</small>Lên Báo cáo hiệu suất</div>
+      </div>
+
+      <div class="uf-steps">
+        <div class="uf-step">
+          <div class="uf-num">1</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Driver hoặc Escort</span><span class="uf-screen">Mobile App → Màn ③ Bàn giao tại chuồng</span></div>
+            <div class="uf-title">Lập biên bản bàn giao và lấy chữ ký người nhận</div>
+            <p class="uf-action">Khi xe tới chuồng đích, Tài xế mở màn Bàn giao → nhập tên &amp; SĐT người nhận, ghi tình trạng ngựa khi tới nơi, chụp ảnh bàn giao → đưa điện thoại cho người nhận ký trực tiếp trên màn hình → bấm <span class="uf-ui-btn">Hoàn tất bàn giao</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Chuyển chuyến thành <strong>Đã giao</strong>, trả xe về trạng thái Rảnh. Nếu mọi chặng của đơn đều xong, đơn chuyển thành <strong>Đã giao</strong> và báo tin cho Khách hàng.</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">2</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Khách hàng</span><span class="uf-screen">Cổng Khách hàng → Việc cần bạn làm / Biên bản HND</span></div>
+            <div class="uf-title">Xác nhận đã nhận ngựa an toàn &amp; đánh giá dịch vụ</div>
+            <p class="uf-action">Khách bấm nút <span class="uf-ui-btn">Xác nhận</span> ở đơn Đã giao → xem lại ảnh, chữ ký và tình trạng ngựa trên biên bản điện tử → chọn số sao (1–5★) và viết nhận xét → bấm <span class="uf-ui-btn">Khách xác nhận &amp; Đánh giá</span>.</p>
+            <div class="uf-sys"><b>Hệ thống:</b> Đơn hàng chính thức khép lại ở trạng thái <strong>Hoàn thành</strong>. (Nếu khách quên xác nhận sau N ngày, tác vụ nền tự động xác nhận giúp chốt đơn).</div>
+          </div>
+        </div>
+        <div class="uf-step">
+          <div class="uf-num">3</div>
+          <div>
+            <div class="uf-head"><span class="uf-actor">Logistics Manager</span><span class="uf-screen">Màn Bàn giao &amp; Nghiệm thu → Tab Báo cáo hiệu suất</span></div>
+            <div class="uf-title">Chốt chi phí thực tế và xem báo cáo tổng hợp</div>
+            <p class="uf-action">Manager kiểm tra bảng đối soát giá báo ban đầu + chi phí phát sinh sự cố → nhập và lưu <strong>Chi phí thực tế cuối cùng</strong> → chuyển sang tab <strong>Báo cáo hiệu suất</strong> để xem biểu đồ Doanh thu vs Chi phí, tỷ lệ đúng hạn (OTD) và bấm <span class="uf-ui-btn">Xuất báo cáo</span>.</p>
+            <div class="uf-sys"><b>Kết thúc toàn bộ hành trình:</b> Đơn hàng hoàn tất trọn vẹn từ bước đặt lịch đầu tiên đến khi chốt sổ nghiệm thu.</div>
+          </div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- TÓM TẮT USER FLOW THEO TỪNG VAI TRÒ -->
+  <section class="chapter chapter--center" id="role-map" data-label="Bản đồ User Flow theo Vai trò">
+    <article class="flow-card flow-card--wide">
+      <div class="chapter-tag">Tổng kết User Flow <span class="pill-tag">Theo góc nhìn từng người dùng</span></div>
+      <h2>Mỗi người dùng sẽ đi qua <em>những màn hình nào?</em></h2>
+      <p class="lead">
+        Thay vì nhìn theo từng flow rời rạc, đây là chuỗi thao tác thực tế của <strong>từng vai trò</strong> từ lúc đăng nhập đến lúc xong việc:
+      </p>
+
+      <div class="role-grid">
+        <div class="role-card">
+          <b>1. Khách hàng (Customer)</b>
+          <p>Đăng ký / Đăng nhập → Thêm hồ sơ ngựa → Bấm <em>Đặt vận chuyển</em> (4 bước) → Upload giấy tờ còn thiếu → Theo dõi hành trình live → Xác nhận biên bản &amp; đánh giá 5★.</p>
+        </div>
+        <div class="role-card">
+          <b>2. Logistics Manager</b>
+          <p>Control Tower → Duyệt &amp; Báo giá đơn mới → Lập Trip &amp; gán Xe → Phân công Tài xế/Escort → Bấm Xác nhận kế hoạch → Duyệt đổi lộ trình nếu có sự cố → Chốt chi phí thực &amp; xem Báo cáo.</p>
+        </div>
+        <div class="role-card">
+          <b>3. Transport Specialist</b>
+          <p>Quản lý Quy định kiểm dịch → Mở Ma trận hồ sơ đơn hàng → Kiểm tra PDF khách tải lên → Nộp cơ quan chức năng → Bấm Duyệt (đủ 100% mở khóa đơn) hoặc Từ chối &amp; nhắc bổ sung.</p>
+        </div>
+        <div class="role-card">
+          <b>4. Fleet Coordinator</b>
+          <p>Quản lý danh sách Xe → Mở Trip mới của Manager → Dựng &amp; sắp xếp chuỗi Điểm dừng (TripStop) → Theo dõi bản đồ &amp; nhật ký mốc → Xử lý sự cố &amp; gửi Đề xuất đổi lộ trình.</p>
+        </div>
+        <div class="role-card">
+          <b>5. Vehicle Driver (Mobile)</b>
+          <p>Mở <em>Chuyến của tôi</em> → Xem điểm dừng &amp; chuồng ngựa → Bấm <em>Bắt đầu chuyến đi</em> → Bấm <em>Báo mốc tiếp theo</em> ở từng trạm (GPS tự gửi) → Bấm <em>SOS</em> nếu gặp sự cố → Lấy chữ ký Bàn giao tại đích.</p>
+        </div>
+        <div class="role-card">
+          <b>6. Equine Escort (Mobile)</b>
+          <p>Mở <em>Chuyến của tôi</em> → Mở màn <em>Phúc lợi ngựa</em> → Chạm chip tình trạng + chụp ảnh sức khỏe định kỳ → Bấm <em>SOS</em> ngay nếu ngựa có dấu hiệu y tế → Phối hợp chụp ảnh &amp; bàn giao tại chuồng đích.</p>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <a href="#flow-0" class="btn btn-primary">Quay lại từ đầu ↑</a>
+        <button class="btn btn-outline" id="modeBtn2">Bật / Tắt hiệu ứng 3D</button>
+      </div>
+    </article>
+  </section>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+
+const chapters = [...document.querySelectorAll('.chapter')];
+const navLinks = [...document.querySelectorAll('#navLinks a')];
+const railEl = document.getElementById('rail');
+const hudText = document.getElementById('hudText');
+const readProgress = document.getElementById('readProgress');
+
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let classicMode = reduced || new URLSearchParams(location.search).has('classic');
+
+function syncMode() {
+  document.documentElement.classList.toggle('classic-mode', classicMode);
+  const label = classicMode ? 'Bật hiệu ứng 3D' : 'Đọc dạng phẳng';
+  document.getElementById('modeBtn').textContent = label;
+  document.getElementById('modeBtn').classList.toggle('active', classicMode);
+}
+document.getElementById('modeBtn').addEventListener('click', () => { classicMode = !classicMode; syncMode(); });
+document.getElementById('modeBtn2').addEventListener('click', () => { classicMode = !classicMode; syncMode(); });
+syncMode();
+
+chapters.forEach((sec, i) => {
+  const b = document.createElement('button');
+  b.dataset.label = sec.dataset.label || `Bước ${i}`;
+  b.setAttribute('aria-label', b.dataset.label);
+  b.addEventListener('click', () => sec.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }));
+  railEl.appendChild(b);
+});
+const railBtns = [...railEl.querySelectorAll('button')];
+
+/* Three.js 3D Continuous User-Flow Flythrough */
+function buildThreeScene(canvas) {
+  const T = window.THREE;
+  if (!T) return null;
+  let renderer;
+  try {
+    renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+  } catch (e) {
+    return null;
+  }
+
+  const STEP = 52, VIEW = 17;
+  const GOLD = 0xC9B79C, GOLD_LIGHT = 0xF5E6CC, BLUE = 0x5E7E9F, GREEN = 0x34D399, RED = 0xEF4444;
+
+  const scene = new T.Scene();
+  scene.fog = new T.FogExp2(0x080D16, 0.0095);
+  renderer.setClearColor(0x080D16, 0);
+
+  const camera = new T.PerspectiveCamera(55, 1, 0.1, 460);
+  scene.add(new T.AmbientLight(0x9BB5D5, 0.78));
+  const key = new T.DirectionalLight(0xE8F0FF, 1.2);
+  key.position.set(-5, 7, 9);
+  scene.add(key);
+
+  const makeLine = (pts, color, opacity = 1) =>
+    new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: false }));
+
+  const makeRing = (r, color, opacity = 0.5, seg = 96) => {
+    const pts = [];
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2;
+      pts.push(new T.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
+    }
+    return makeLine(pts, color, opacity);
+  };
+
+  // Particles
+  const starPos = [], starCol = [];
+  let seed = 73856;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 1500; i++) {
+    const a = rnd() * Math.PI * 2, r = 3 + Math.pow(rnd(), 0.78) * 32;
+    starPos.push(Math.cos(a) * r, Math.sin(a) * r * 0.8, 12 - rnd() * (STEP * 8.2));
+    const c = new T.Color(rnd() > 0.82 ? GOLD : BLUE).multiplyScalar(0.45 + rnd() * 0.55);
+    starCol.push(c.r, c.g, c.b);
+  }
+  const starGeo = new T.BufferGeometry();
+  starGeo.setAttribute('position', new T.Float32BufferAttribute(starPos, 3));
+  starGeo.setAttribute('color', new T.Float32BufferAttribute(starCol, 3));
+  scene.add(new T.Points(starGeo, new T.PointsMaterial({ size: 0.08, vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false })));
+
+  // Continuous User-Flow Path Spine along Z
+  const spinePts = Array.from({ length: 80 }, (_, i) => new T.Vector3(Math.sin(i * 0.25) * 1.4, Math.cos(i * 0.2) * 0.5, -i * 5.2));
+  scene.add(makeLine(spinePts, GOLD, 0.22));
+
+  const stations = Array.from({ length: 8 }, (_, i) => {
+    const g = new T.Group();
+    g.position.z = -STEP * i - VIEW;
+    scene.add(g);
+    return g;
+  });
+
+  // 0: Login Portal Core + 6 Role Satellites
+  const core0 = new T.Mesh(new T.OctahedronGeometry(1.3, 1), new T.MeshPhongMaterial({ color: 0x24354B, wireframe: true }));
+  stations[0].add(core0, makeRing(3.1, GOLD, 0.4), makeRing(4.2, BLUE, 0.2));
+  const orbs0 = Array.from({ length: 6 }, (_, i) => {
+    const orb = new T.Mesh(new T.SphereGeometry(0.18, 14, 12), new T.MeshBasicMaterial({ color: GOLD_LIGHT }));
+    stations[0].add(orb);
+    return { orb, a: (i / 6) * Math.PI * 2 };
+  });
+
+  // 1: Flow 1 — Booking Screen Card -> Approve / Reject Fork
+  const card1 = new T.Mesh(new T.BoxGeometry(2.5, 3.5, 0.3), new T.MeshPhongMaterial({ color: 0x162438, shininess: 35, specular: GOLD }));
+  const wire1 = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(2.55, 3.55, 0.34)), new T.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.78 }));
+  stations[1].add(card1, wire1,
+    makeLine([new T.Vector3(1.4, 0.3, 0), new T.Vector3(3.8, 1.5, -0.4)], GREEN, 0.85),
+    makeLine([new T.Vector3(1.4, -0.3, 0), new T.Vector3(3.8, -1.5, -0.4)], RED, 0.55));
+
+  // 2: Flow 2 — 4 Document Seals Locking Together
+  const seals2 = Array.from({ length: 4 }, (_, i) => {
+    const r = 1.45 + i * 0.72, grp = new T.Group();
+    grp.add(makeRing(r, i === 3 ? GREEN : GOLD, 0.6), new T.Mesh(new T.TorusGeometry(r, 0.035, 10, 64), new T.MeshBasicMaterial({ color: i === 3 ? GREEN : GOLD, transparent: true, opacity: 0.45 })));
+    grp.position.z = -i * 0.55;
+    stations[2].add(grp);
+    return grp;
+  });
+
+  // 3: Flow 3 — 3D Route Globe
+  const globe3 = new T.Group();
+  stations[3].add(globe3);
+  const R = 3.45;
+  globe3.add(new T.Mesh(new T.SphereGeometry(R, 44, 34), new T.MeshPhongMaterial({ color: 0x1B3048, shininess: 18, specular: 0x4A6785 })));
+  const vec3 = (lo, la, rad = 1) => {
+    const l = lo * Math.PI / 180, p = la * Math.PI / 180;
+    return new T.Vector3(Math.cos(p) * Math.sin(l) * rad, Math.sin(p) * rad, Math.cos(p) * Math.cos(l) * rad);
+  };
+  for (let lo = -180; lo < 180; lo += 30) globe3.add(makeLine(Array.from({ length: 61 }, (_, j) => vec3(lo, -90 + j * 3, R * 1.003)), BLUE, 0.2));
+  for (let la = -60; la <= 60; la += 30) globe3.add(makeLine(Array.from({ length: 121 }, (_, j) => vec3(-180 + j * 3, la, R * 1.003)), BLUE, 0.2));
+  const aPt = vec3(106.66, 10.82), mPt = vec3(126.45, 37.46), bPt = vec3(139.69, 35.68);
+  const makeArc = (p1, p2) => {
+    const ang = p1.angleTo(p2), sin = Math.sin(ang) || 1;
+    const at = t => p1.clone().multiplyScalar(Math.sin((1 - t) * ang) / sin).addScaledVector(p2, Math.sin(t * ang) / sin).normalize().multiplyScalar(R * (1.02 + 0.14 * Math.sin(Math.PI * t)));
+    return { curve: new T.CatmullRomCurve3(Array.from({ length: 56 }, (_, i) => at(i / 55))), at };
+  };
+  const arc1 = makeArc(aPt, mPt), arc2 = makeArc(mPt, bPt);
+  [arc1, arc2].forEach(ar => globe3.add(new T.Mesh(new T.TubeGeometry(ar.curve, 56, 0.028, 6, false), new T.MeshBasicMaterial({ color: GOLD }))));
+  const flyer3 = new T.Mesh(new T.SphereGeometry(0.09, 12, 10), new T.MeshBasicMaterial({ color: GOLD_LIGHT }));
+  globe3.add(flyer3);
+
+  // 4: Flow 4 — 5 Milestone Checkpoints
+  const beacons4 = [], linePts4 = [];
+  for (let i = 0; i < 5; i++) {
+    const x = (i % 2 - 0.5) * 2.1, y = (2 - i) * 1.0, z = -i * 1.5;
+    const g = new T.Group(); g.position.set(x, y, z);
+    const dot = new T.Mesh(new T.SphereGeometry(0.19, 14, 12), new T.MeshBasicMaterial({ color: GOLD_LIGHT }));
+    g.add(makeRing(0.65, GOLD, 0.7), dot);
+    stations[4].add(g);
+    beacons4.push(dot); linePts4.push(new T.Vector3(x, y, z));
+  }
+  stations[4].add(makeLine(linePts4, GOLD, 0.45));
+
+  // 5: Flow 5 — Incident Pulse & Reroute Fork
+  const alert5 = Array.from({ length: 4 }, (_, i) => {
+    const rg = makeRing(1.7 + i * 1.05, i % 2 === 0 ? RED : GOLD, 0.65 - i * 0.12);
+    stations[5].add(rg);
+    return rg;
+  });
+  stations[5].add(
+    makeLine(new T.CatmullRomCurve3([new T.Vector3(-4, -0.4, 0.4), new T.Vector3(-0.5, -0.8, 0), new T.Vector3(3.8, -1.8, -0.4)]).getPoints(40), RED, 0.8),
+    makeLine(new T.CatmullRomCurve3([new T.Vector3(-4, -0.4, 0.4), new T.Vector3(-0.2, 1.4, 0.4), new T.Vector3(3.8, 1.8, -0.4)]).getPoints(40), GREEN, 0.95)
+  );
+
+  // 6: Flow 6 — Handover Arrival Gates
+  const gates6 = Array.from({ length: 6 }, (_, i) => {
+    const rg = makeRing(2.1 + i * 0.65, i === 0 ? GREEN : GOLD, 0.68 - i * 0.09);
+    rg.position.z = -i * 1.3;
+    stations[6].add(rg);
+    return rg;
+  });
+
+  // 7: Role Map Horizon
+  stations[7].add(makeRing(6.2, GOLD, 0.28), makeRing(4.6, BLUE, 0.22));
+
+  let narrow = false;
+  function layout(w, h) {
+    narrow = w < 980;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    const halfH = VIEW * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const halfW = halfH * camera.aspect;
+    const sides = [0.43, -0.43, 0.43, -0.43, 0.43, -0.43, 0.43, 0];
+    stations.forEach((g, i) => {
+      g.position.x = narrow ? 0 : sides[i] * halfW;
+      g.position.y = narrow ? halfH * 0.34 : 0;
+      g.scale.setScalar(narrow ? 0.58 : 1);
+    });
+    if (!narrow) stations[3].scale.setScalar(Math.min(halfW * 0.4 / R, halfH * 0.65 / R));
+  }
+
+  function frame(f, px, py, now) {
+    camera.position.set(Math.sin(f * 0.75) * 0.55 + px * 0.65, Math.cos(f * 0.55) * 0.2 + py * 0.4, -STEP * f);
+    camera.lookAt(camera.position.x * 0.7, camera.position.y * 0.7, camera.position.z - 22);
+    stations.forEach((g, i) => { const d = VIEW + (i - f) * STEP; g.visible = d > 4 && d < 125; });
+
+    core0.rotation.y = now * 0.00035;
+    orbs0.forEach((o, i) => {
+      const a = o.a + now * 0.0004;
+      o.orb.position.set(Math.cos(a) * 3.1, Math.sin(a) * 3.1, Math.sin(now * 0.001 + i) * 0.3);
+    });
+    card1.rotation.y = Math.sin(now * 0.0006) * 0.28 + px * 0.25;
+    wire1.rotation.y = card1.rotation.y;
+    seals2.forEach((g, i) => { g.rotation.z = now * 0.00025 * (i % 2 ? 1 : -1); });
+    globe3.rotation.y = -2.1 + Math.sin(now * 0.00025) * 0.35;
+    globe3.rotation.x = 0.35;
+    const t = (now / 4000) % 2;
+    flyer3.position.copy(t < 1 ? arc1.at(t) : arc2.at(t - 1));
+    beacons4.forEach((b, i) => b.scale.setScalar(1 + 0.22 * Math.sin(now * 0.003 - i)));
+    alert5.forEach((r, i) => r.scale.setScalar(1 + ((now * 0.0005 + i * 0.25) % 1) * 0.32));
+    gates6.forEach((g, i) => { g.rotation.z = Math.sin(now * 0.0004 + i * 0.4) * 0.14; });
+
+    renderer.render(scene, camera);
+  }
+
+  return { layout, frame };
+}
+
+(function run() {
+  const canvas = document.getElementById('stageCanvas');
+  const three = classicMode ? null : buildThreeScene(canvas);
+  const ctx = three ? null : canvas.getContext('2d');
+
+  let W = innerWidth, H = innerHeight, centers = [];
+  let target = 0, current = 0, last = 0, mx = 0, my = 0, px = 0, py = 0, active = -1;
+
+  function measure() {
+    W = innerWidth; H = innerHeight;
+    if (three) three.layout(W, H);
+    else if (ctx) {
+      const dpr = Math.min(devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    centers = chapters.map(el => el.offsetTop + el.offsetHeight / 2);
+    onScroll();
+  }
+
+  function onScroll() {
+    const doc = document.documentElement;
+    readProgress.style.width = `${(scrollY / Math.max(1, doc.scrollHeight - innerHeight)) * 100}%`;
+    const mid = scrollY + innerHeight / 2;
+    let t = 0;
+    for (let i = 0; i < centers.length - 1; i++) {
+      if (mid >= centers[i + 1]) t = i + 1;
+      else if (mid > centers[i]) { t = i + (mid - centers[i]) / Math.max(1, centers[i + 1] - centers[i]); break; }
+      else break;
+    }
+    target = Math.max(0, Math.min(chapters.length - 1, t));
+  }
+
+  addEventListener('resize', measure);
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    mx = e.clientX / Math.max(1, W) - 0.5;
+    my = e.clientY / Math.max(1, H) - 0.5;
+  }, { passive: true });
+
+  measure();
+  current = target;
+
+  function drawFallback() {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, W, H);
+    const camZ = current * 52, F = H / (2 * Math.tan(Math.PI / 6));
+    for (let i = 0; i < chapters.length; i++) {
+      const z = 17 + i * 52 - camZ;
+      if (z < 2 || z > 120) continue;
+      const side = i % 2 === 0 ? 0.72 : 0.28;
+      const ox = W * (W < 980 ? 0.5 : side) - px * 50;
+      const oy = H * (W < 980 ? 0.24 : 0.5) - py * 35;
+      ctx.strokeStyle = i === 5 ? 'rgba(239,68,68,0.42)' : 'rgba(201,183,156,0.4)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(ox, oy, Math.max(14, (210 / z) * (F / 120)), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  function tick(now) {
+    requestAnimationFrame(tick);
+    if (classicMode || document.hidden) { last = 0; return; }
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    last = now;
+    const ease = 1 - Math.exp(-8 * dt);
+    current += (target - current) * ease;
+    px += (mx - px) * ease;
+    py += (my - py) * ease;
+
+    if (three) three.frame(current, px, py, now);
+    else drawFallback();
+
+    const idx = Math.round(current);
+    if (idx !== active) {
+      active = idx;
+      navLinks.forEach((a, i) => a.setAttribute('aria-current', String(i === idx)));
+      railBtns.forEach((b, i) => b.setAttribute('aria-current', String(i === idx)));
+      hudText.textContent = chapters[idx]?.dataset.label || '';
+    }
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
