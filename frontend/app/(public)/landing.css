@@ -1,0 +1,855 @@
+/* ============================================================================
+   UmaStar Public Landing Styles (3D Camera Fly-through)
+   Scoped to .uma-landing so operational (app) routes stay completely unaffected.
+   ============================================================================ */
+
+html:has(.uma-landing),
+html:has(.uma-landing) body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html:has(.uma-landing)::-webkit-scrollbar,
+html:has(.uma-landing) body::-webkit-scrollbar {
+  display: none;
+}
+
+.uma-landing {
+  --uma-pad: clamp(24px, 7vw, 112px);
+  --uma-muted-on-dark: #aebbd0;
+  --uma-line-on-dark: rgba(255, 255, 255, 0.14);
+  position: relative;
+  min-height: 100vh;
+  background: var(--uma-obsidian);
+  color: var(--uma-ivory);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+.uma-landing ::selection {
+  background: var(--uma-champagne);
+  color: var(--uma-obsidian);
+}
+
+/* ---------- Topbar ---------- */
+.uma-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px var(--uma-pad) 18px;
+  background: linear-gradient(rgba(8, 13, 22, 0.92), rgba(8, 13, 22, 0));
+}
+
+.uma-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--uma-ivory);
+}
+
+.uma-brand small {
+  font-size: inherit;
+  color: var(--uma-champagne);
+}
+
+.uma-brand svg {
+  width: 30px;
+  height: 33px;
+  fill: none;
+  stroke: var(--uma-champagne);
+  stroke-width: 1.35;
+}
+
+.uma-nav-actions {
+  display: flex;
+  align-items: center;
+}
+
+.uma-nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(201, 183, 156, 0.55);
+  background: transparent;
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--uma-champagne);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.uma-nav-cta:hover {
+  background: var(--uma-champagne);
+  color: var(--uma-obsidian);
+}
+
+.uma-menu-btn {
+  display: none;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--uma-line-on-dark);
+  border-radius: 8px;
+  background: rgba(8, 13, 22, 0.72);
+  color: var(--uma-ivory);
+}
+
+/* ---------- Shared Typography & Buttons ---------- */
+.uma-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--uma-champagne);
+}
+
+.uma-eyebrow::before {
+  content: "";
+  width: 24px;
+  height: 1px;
+  background: currentColor;
+}
+
+.uma-landing h1,
+.uma-landing h2,
+.uma-landing h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+}
+
+.uma-landing h2 {
+  font-size: clamp(36px, 5vw, 72px);
+}
+
+.uma-landing h1 em,
+.uma-landing h2 em {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--uma-champagne);
+}
+
+.uma-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px 24px;
+  min-height: 50px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  white-space: nowrap;
+}
+
+.uma-btn:hover {
+  transform: translateY(-2px);
+}
+
+.uma-btn.primary {
+  background: var(--uma-champagne);
+  color: var(--uma-obsidian);
+}
+
+.uma-btn.primary:hover {
+  background: var(--uma-ivory);
+}
+
+.uma-btn.outline {
+  border-color: rgba(255, 255, 255, 0.36);
+  background: rgba(8, 13, 22, 0.35);
+  color: var(--uma-ivory);
+}
+
+.uma-btn.outline:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ---------- Full-page Preloader ---------- */
+.uma-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 45%,
+      #111d30 0%,
+      var(--uma-obsidian) 68%);
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+
+.uma-preloader.done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.uma-preloader-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px;
+}
+
+.uma-preloader-horse {
+  width: 126px;
+  height: 84px;
+  color: var(--uma-champagne);
+  overflow: visible;
+  filter: drop-shadow(0 4px 18px rgba(201, 183, 156, 0.22));
+}
+
+.uma-gallop-body {
+  transform-box: view-box;
+  transform-origin: 62px 42px;
+  animation: uma-gallop-body 0.68s ease-in-out infinite;
+}
+
+.uma-gallop-tail {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: uma-gallop-tail 0.68s ease-in-out infinite;
+}
+
+.uma-leg {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.uma-front-near {
+  animation: uma-stride-swing 0.68s ease-in-out infinite;
+}
+
+.uma-front-far {
+  animation: uma-stride-swing 0.68s ease-in-out -0.22s infinite;
+}
+
+.uma-hind-near {
+  animation: uma-stride-swing 0.68s ease-in-out -0.34s infinite;
+}
+
+.uma-hind-far {
+  animation: uma-stride-swing 0.68s ease-in-out -0.52s infinite;
+}
+
+.uma-preloader-track {
+  position: relative;
+  width: 176px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.uma-preloader-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+      transparent 0%,
+      var(--uma-champagne) 50%,
+      transparent 100%);
+  animation: uma-loader-slide 1.25s ease-in-out infinite;
+}
+
+/* ---------- Hero Media & Controls ---------- */
+.uma-hero-media {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--uma-obsidian);
+}
+
+.uma-hero-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+
+.uma-hero-video.ready {
+  opacity: 1;
+}
+
+.uma-hero-copy {
+  max-width: 720px;
+  position: relative;
+  z-index: 2;
+}
+
+.uma-hero h1 {
+  font-size: clamp(46px, 7vw, 108px);
+  margin: 22px 0;
+  line-height: 0.98;
+}
+
+.uma-hero h1 em {
+  display: block;
+}
+
+.uma-hero-copy p {
+  max-width: 480px;
+  color: #c8d2df;
+  font-size: 15.5px;
+  line-height: 1.65;
+  margin: 22px 0 32px;
+}
+
+.uma-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.uma-hero-bottom {
+  position: absolute;
+  bottom: 24px;
+  left: var(--uma-pad);
+  right: var(--uma-pad);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--uma-line-on-dark);
+  padding-top: 16px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e5d5bc;
+}
+
+.uma-scrollcue {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.uma-scrollcue-icon {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  width: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 50%;
+  animation: uma-bob 2s infinite;
+}
+
+/* ---------- Flight Stage & 5 Chapters ---------- */
+.uma-flight-world {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 54% 49%, #182b41 0%, #0e1a2b 44%, #080d16 100%);
+}
+
+.uma-flight-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.uma-film-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  will-change: opacity;
+  overflow: hidden;
+}
+
+.uma-film-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(8, 13, 22, 0.92), rgba(8, 13, 22, 0.6) 38%, rgba(8, 13, 22, 0.14) 76%),
+    linear-gradient(0deg, #080d16 0%, transparent 28%, transparent 78%, rgba(8, 13, 22, 0.42));
+  pointer-events: none;
+}
+
+.uma-flight-object {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  transform-origin: center;
+  will-change: transform, opacity;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.uma-flight-object.in-view {
+  visibility: visible;
+}
+
+.uma-flight-object.interactive {
+  pointer-events: auto;
+}
+
+.uma-media-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid rgba(201, 183, 156, 0.28);
+  background: var(--uma-obsidian);
+  box-shadow:
+    0 28px 80px rgba(4, 8, 15, 0.72),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.uma-media-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: saturate(0.9) contrast(1.04) brightness(0.92);
+}
+
+.uma-media-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center,
+      rgba(8, 13, 22, 0) 52%,
+      rgba(8, 13, 22, 0.56) 100%);
+  pointer-events: none;
+}
+
+.uma-globe-wrap {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.uma-globe-canvas {
+  width: 100%;
+  height: calc(100% - 34px);
+  display: block;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.uma-globe-canvas:active {
+  cursor: grabbing;
+}
+
+.uma-landing.three-active .uma-flight-object .uma-globe-canvas {
+  opacity: 0;
+}
+
+.uma-globe-legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12%;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #b6c4d4;
+  letter-spacing: 0.1em;
+}
+
+.uma-globe-legend button {
+  border: 0;
+  background: transparent;
+  color: var(--uma-champagne);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 8px;
+}
+
+.uma-landing.is-flight main {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.uma-landing.is-flight main a,
+.uma-landing.is-flight main button,
+.uma-landing.is-flight main input {
+  pointer-events: auto;
+}
+
+.uma-hero,
+.uma-care,
+.uma-globe-section,
+.uma-journey,
+.uma-final-cta {
+  background: transparent;
+  color: var(--uma-ivory);
+  min-height: 100svh;
+  position: relative;
+  margin: 0 0 32svh;
+  display: flex;
+  align-items: center;
+  padding: 110px var(--uma-pad) 90px;
+}
+
+.uma-care {
+  justify-content: flex-end;
+}
+
+.uma-care-content,
+.uma-journey-content {
+  width: min(46%, 580px);
+}
+
+.uma-care h2 {
+  margin: 18px 0 22px;
+}
+
+.uma-care-lead {
+  color: #b8c4d5;
+  max-width: 480px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.uma-feature-lines {
+  margin-top: 28px;
+  border-top: 1px solid var(--uma-line-on-dark);
+}
+
+.uma-feature-row {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 14px;
+  border-bottom: 1px solid var(--uma-line-on-dark);
+  padding: 16px 0;
+}
+
+.uma-feature-code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--uma-champagne);
+  padding-top: 2px;
+}
+
+.uma-feature-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.uma-feature-detail {
+  font-size: 13.5px;
+  color: #b8c4d5;
+  line-height: 1.55;
+}
+
+.uma-globe-copy {
+  width: min(46%, 560px);
+}
+
+.uma-globe-copy h2 {
+  font-size: clamp(36px, 4.8vw, 72px);
+  margin: 18px 0 20px;
+}
+
+.uma-globe-copy p {
+  max-width: 430px;
+  color: var(--uma-muted-on-dark);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.uma-micro {
+  margin-top: 18px;
+  font-size: 11.5px;
+  color: #9eacbd;
+}
+
+.uma-journey {
+  justify-content: flex-end;
+}
+
+.uma-journey-head {
+  margin-bottom: 24px;
+}
+
+.uma-journey-head h2 {
+  font-size: clamp(34px, 4.4vw, 64px);
+  margin-top: 18px;
+}
+
+.uma-journey-head p {
+  margin-top: 14px;
+  max-width: 440px;
+  color: #b8c4d5;
+  font-size: 14.5px;
+}
+
+.uma-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--uma-line-on-dark);
+}
+
+.uma-step {
+  padding: 16px 14px;
+  border-bottom: 1px solid var(--uma-line-on-dark);
+}
+
+.uma-step-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--uma-champagne);
+}
+
+.uma-step h3 {
+  font-size: clamp(18px, 1.8vw, 24px);
+  margin: 6px 0;
+}
+
+.uma-step p {
+  font-size: 12.5px;
+  color: #b8c4d5;
+  line-height: 1.6;
+}
+
+.uma-final-cta {
+  justify-content: center;
+  text-align: center;
+  margin-bottom: 0;
+}
+
+.uma-final-cta .uma-eyebrow {
+  justify-content: center;
+}
+
+.uma-final-cta h2 {
+  max-width: 900px;
+  margin: 20px auto;
+}
+
+.uma-final-cta p {
+  color: var(--uma-muted-on-dark);
+  max-width: 520px;
+  margin: 0 auto 28px;
+  font-size: 15px;
+}
+
+.uma-foot {
+  position: relative;
+  z-index: 5;
+  background: var(--uma-obsidian);
+  padding: 28px var(--uma-pad);
+  border-top: 1px solid var(--uma-line-on-dark);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  color: #9eacbd;
+  font-size: 12px;
+}
+
+.uma-foot-links {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.uma-foot a:hover {
+  color: var(--uma-champagne);
+}
+
+.uma-flight-copy {
+  will-change: opacity, transform;
+}
+
+.uma-flight-copy:focus-within {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+/* ---------- Chapter Status ---------- */
+.uma-flight-status {
+  position: fixed;
+  z-index: 15;
+  bottom: 22px;
+  left: var(--uma-pad);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--uma-champagne);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.uma-flight-status.show {
+  opacity: 1;
+}
+
+.uma-flight-status b {
+  font-weight: 500;
+  color: var(--uma-muted-on-dark);
+  margin-left: 10px;
+}
+
+@keyframes uma-gallop-body {
+
+  0%,
+  100% {
+    transform: translateY(1.2px) rotate(1.6deg);
+  }
+
+  50% {
+    transform: translateY(-2.4px) rotate(-2.2deg);
+  }
+}
+
+@keyframes uma-gallop-tail {
+
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes uma-stride-swing {
+
+  0%,
+  100% {
+    transform: rotate(-8deg);
+  }
+
+  50% {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes uma-loader-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+@keyframes uma-bob {
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 750px) {
+  .uma-nav-actions {
+    display: none;
+  }
+
+  .uma-menu-btn {
+    display: inline-flex;
+  }
+
+  .uma-mobile-drawer {
+    position: fixed;
+    top: 72px;
+    left: 0;
+    right: 0;
+    z-index: 29;
+    background: rgba(16, 24, 40, 0.98);
+    border-bottom: 1px solid var(--uma-line-on-dark);
+    padding: 16px var(--uma-pad) 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .uma-mobile-drawer a {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--uma-line-on-dark);
+    font-size: 14px;
+  }
+
+  .uma-hero {
+    align-items: flex-end;
+    padding: 96px var(--uma-pad) 140px;
+  }
+
+  .uma-hero-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    bottom: 20px;
+  }
+
+  .uma-care,
+  .uma-globe-section,
+  .uma-journey {
+    align-items: flex-end;
+    min-height: 112svh;
+    padding: 38svh var(--uma-pad) 8svh;
+    margin-bottom: 24svh;
+  }
+
+  .uma-care-content,
+  .uma-journey-content,
+  .uma-globe-copy {
+    width: 100%;
+    background: linear-gradient(180deg, rgba(8, 13, 22, 0), rgba(8, 13, 22, 0.92) 14%, rgba(8, 13, 22, 0.96) 100%);
+    padding: 16px 0;
+  }
+
+  .uma-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .uma-globe-legend {
+    font-size: 9px;
+    padding: 0 6%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .uma-gallop-body,
+  .uma-gallop-tail,
+  .uma-leg,
+  .uma-preloader-fill,
+  .uma-scrollcue-icon {
+    animation: none !important;
+    transform: none !important;
+  }
+}
