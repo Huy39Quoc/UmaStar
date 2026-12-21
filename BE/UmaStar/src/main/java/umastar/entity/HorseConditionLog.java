@@ -2,6 +2,7 @@ package umastar.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 import java.time.*;
 import java.util.*;
 import umastar.enums.*;
@@ -35,6 +36,7 @@ public class HorseConditionLog extends BaseEntity {
 
     /** Danh sách URL ảnh tình trạng ngựa (Cloudinary, tối đa 5 ảnh). */
     @ElementCollection(fetch = FetchType.LAZY)
+    @BatchSize(size = 50)
     @CollectionTable(name = "horse_condition_photos",
             joinColumns = @JoinColumn(name = "log_id"))
     @Column(name = "photo_url", length = 500)

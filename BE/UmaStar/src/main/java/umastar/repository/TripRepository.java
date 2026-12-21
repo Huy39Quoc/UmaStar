@@ -4,6 +4,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import umastar.entity.Trip;
@@ -24,9 +25,19 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     @EntityGraph(attributePaths = {"assignments", "assignments.user"})
     List<Trip> findByOrderIdAndStatus(UUID orderId, TripStatus status);
 
-    /** Chuyến kèm đơn, Coordinator phụ trách đơn, phương tiện, người lập kế hoạch và phân công để xử lý/dựng response không phát sinh thêm truy vấn. */
-    @EntityGraph(attributePaths = {"order", "order.coordinator", "vehicle", "plannedBy", "assignments", "assignments.user", "assignments.assignedBy"})
+    /** Chuyến kèm đơn, Coordinator phụ trách đơn, Customer, phương tiện, người lập kế hoạch và phân công để xử lý/dựng response không phát sinh thêm truy vấn. */
+    @EntityGraph(attributePaths = {"order", "order.coordinator", "order.customer", "order.customer.user",
+            "vehicle", "plannedBy", "assignments", "assignments.user", "assignments.assignedBy"})
     Optional<Trip> findWithDetailsById(UUID id);
+
+    /**
+     * Ghi vị trí mới nhất của chuyến bằng một câu UPDATE trực tiếp, cố ý không qua entity: cập nhật GPS diễn ra liên tục và không được
+     * làm tăng {@code version} của chuyến, nếu không sẽ gây xung đột (409) với các thao tác quan trọng cùng lúc như báo mốc lộ trình.
+     * Vì bỏ qua persistence context, entity đã nạp trong cùng transaction sẽ không thấy giá trị mới.
+     */
+    @Modifying
+    @Query("update Trip t set t.currentLat = :lat, t.currentLng = :lng, t.lastLocationAt = :at where t.id = :id")
+    int updateLocation(@Param("id") UUID id, @Param("lat") double lat, @Param("lng") double lng, @Param("at") Instant at);
 
     /** Các chuyến mà người dùng được phân công (mọi vai trò, mọi trạng thái), kèm đơn và phương tiện; phân trang theo {@code pageable}. */
     @Query(value = "select t from Trip t join fetch t.order join fetch t.vehicle "
@@ -62,4 +73,8 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
                                                   @Param("statuses") Collection<TripStatus> statuses,
                                                   @Param("start") Instant start,
                                                   @Param("end") Instant end);
+
+    /** Mọi chuyến của một đơn theo thứ tự chặng, kèm phương tiện và người được phân công (điểm dừng nạp lười theo từng chuyến). */
+    @EntityGraph(attributePaths = {"vehicle", "assignments", "assignments.user"})
+    List<Trip> findByOrderIdOrderBySequenceNoAsc(UUID orderId);
 }
