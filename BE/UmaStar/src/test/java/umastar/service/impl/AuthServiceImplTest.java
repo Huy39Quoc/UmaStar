@@ -210,6 +210,15 @@ class AuthServiceImplTest {
         AppException lockedEx = assertThrows(AppException.class,
                 () -> authService.login(new LoginRequest("locked@umastar.local", "MatKhau123"), null, null));
         assertEquals(ErrorCode.ACCOUNT_LOCKED, lockedEx.getErrorCode());
+        assertEquals(ErrorCode.ACCOUNT_LOCKED.getMessage(), lockedEx.getMessage());
+
+        User adminLocked = activeUser("admin.locked@umastar.local", "MatKhau123");
+        adminLocked.setStatus(UserStatus.LOCKED);
+        when(userRepository.findByEmailIgnoreCase("admin.locked@umastar.local")).thenReturn(Optional.of(adminLocked));
+        AppException adminLockedEx = assertThrows(AppException.class,
+                () -> authService.login(new LoginRequest("admin.locked@umastar.local", "MatKhau123"), null, null));
+        assertEquals(ErrorCode.ACCOUNT_LOCKED, adminLockedEx.getErrorCode());
+        assertTrue(adminLockedEx.getMessage().contains("quản trị viên"));
 
         User disabled = activeUser("disabled@umastar.local", "MatKhau123");
         disabled.setStatus(UserStatus.INACTIVE);

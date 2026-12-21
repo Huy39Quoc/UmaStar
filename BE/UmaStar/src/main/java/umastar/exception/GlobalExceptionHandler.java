@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import umastar.dto.response.ErrorResponse;
@@ -48,7 +49,9 @@ public class GlobalExceptionHandler {
             "uk_countries_iso_code", ErrorCode.COUNTRY_CODE_ALREADY_EXISTS,
             "uk_city_country_name", ErrorCode.CITY_NAME_ALREADY_EXISTS,
             "uk_trip_stop_seq", ErrorCode.TRIP_STOP_INVALID,
-            "uk_trip_user_role", ErrorCode.TRIP_ASSIGNEE_ALREADY_ASSIGNED
+            "uk_trip_user_role", ErrorCode.TRIP_ASSIGNEE_ALREADY_ASSIGNED,
+            "uk_handovers_trip_id", ErrorCode.HANDOVER_ALREADY_EXISTS,
+            "uk_order_horse", ErrorCode.INVALID_REQUEST
     );
 
     // ========================= Loi nghiep vu =========================
@@ -109,7 +112,8 @@ public class GlobalExceptionHandler {
             HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class,
-            MissingServletRequestPartException.class
+            MissingServletRequestPartException.class,
+            MultipartException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequest(Exception ex, HttpServletRequest req) {
         return build(ErrorCode.INVALID_REQUEST, null, req, null);

@@ -61,6 +61,8 @@ public class AuthServiceImpl implements AuthService {
     static final int MAX_FAILED_ATTEMPTS = 5;
     static final Duration LOCK_DURATION = Duration.ofMinutes(15);
     private static final int MAX_COOLDOWN_ENTRIES = 10_000;
+    private static final String ADMIN_LOCKED_MESSAGE =
+            "Tài khoản đã bị quản trị viên khóa";
     private static final String FORGOT_PASSWORD_ACK =
             "Nếu email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi";
 
@@ -165,9 +167,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         Instant now = clock.instant();
-        if (isCurrentlyLocked(user, now)) {
-            throw new AppException(ErrorCode.ACCOUNT_LOCKED);
-        }
+        requireNotLocked(user, now);
 
         if (user.getLockedUntil() != null) {
             user.setFailedLoginAttempts(0);
@@ -227,7 +227,7 @@ public class AuthServiceImpl implements AuthService {
             throw new AppException(ErrorCode.ACCOUNT_DISABLED);
         }
         if (user.getStatus() == UserStatus.LOCKED) {
-            throw new AppException(ErrorCode.ACCOUNT_LOCKED);
+            throw new AppException(ErrorCode.ACCOUNT_LOCKED, ADMIN_LOCKED_MESSAGE);
         }
 
         String rawRefreshToken = SecureTokenGenerator.generate();
@@ -273,9 +273,7 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
-        if (isCurrentlyLocked(user, now)) {
-            throw new AppException(ErrorCode.ACCOUNT_LOCKED);
-        }
+        requireNotLocked(user, now);
         if (user.getLockedUntil() != null) {
             user.setFailedLoginAttempts(0);
             user.setLockedUntil(null);
@@ -340,7 +338,7 @@ public class AuthServiceImpl implements AuthService {
             throw new AppException(ErrorCode.ACCOUNT_DISABLED);
         }
         if (user.getStatus() == UserStatus.LOCKED) {
-            throw new AppException(ErrorCode.ACCOUNT_LOCKED);
+            throw new AppException(ErrorCode.ACCOUNT_LOCKED, ADMIN_LOCKED_MESSAGE);
         }
         if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
             throw new AppException(ErrorCode.NEW_PASSWORD_SAME_AS_OLD);
@@ -406,9 +404,13 @@ public class AuthServiceImpl implements AuthService {
         return authMapper.toAuthResponse(accessToken, rawRefreshToken, jwtService.getAccessTokenTtlSeconds(), user);
     }
 
-    private static boolean isCurrentlyLocked(User user, Instant now) {
-        return user.getStatus() == UserStatus.LOCKED
-                || (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now));
+    private static void requireNotLocked(User user, Instant now) {
+        if (user.getStatus() == UserStatus.LOCKED) {
+            throw new AppException(ErrorCode.ACCOUNT_LOCKED, ADMIN_LOCKED_MESSAGE);
+        }
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) {
+            throw new AppException(ErrorCode.ACCOUNT_LOCKED);
+        }
     }
 
     private void handleFailedPasswordAttempt(User user, Instant now) {

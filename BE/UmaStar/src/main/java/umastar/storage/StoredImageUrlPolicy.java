@@ -8,8 +8,9 @@ import umastar.config.CloudinaryProperties;
 import java.util.regex.Pattern;
 
 /**
- * Kiểm tra đường dẫn / URL ảnh có thực sự do API upload ảnh của hệ thống ({@code FileCategory.IMAGE}) sinh ra theo
- * cấu hình {@code STORAGE_PROVIDER} hiện hành hay không. Chặn URL ngoài, path traversal hoặc file thuộc nhóm khác.
+ * Kiểm tra đường dẫn / URL ảnh có thực sự do API upload của hệ thống sinh ra theo cấu hình {@code STORAGE_PROVIDER} hiện hành hay
+ * không: {@link #isValid(String)} cho ảnh thường ({@code FileCategory.IMAGE}) và {@link #isValidSignature(String)} cho chữ ký
+ * ({@code FileCategory.SIGNATURE}). Chặn URL ngoài, path traversal hoặc file thuộc nhóm khác.
  */
 @Component
 public class StoredImageUrlPolicy {
@@ -18,24 +19,35 @@ public class StoredImageUrlPolicy {
     private static final String CLOUDINARY_CDN_BASE = "https://res.cloudinary.com";
     private static final Pattern LOCAL_IMAGE_PATH = Pattern.compile(
             "^images/\\d{4}/(0[1-9]|1[0-2])/[0-9a-fA-F-]{36}\\.(jpg|jpeg|png)$");
+    private static final Pattern LOCAL_SIGNATURE_PATH = Pattern.compile(
+            "^signatures/\\d{4}/(0[1-9]|1[0-2])/[0-9a-fA-F-]{36}\\.(jpg|jpeg|png)$");
 
     private final boolean cloudinaryMode;
     private final String cloudinaryImagePrefix;
-    private final String cloudinaryFolderPrefix;
+    private final String cloudinaryBaseFolder;
 
     @Autowired
     public StoredImageUrlPolicy(@Value("${app.storage.provider:local}") String provider,
                                 CloudinaryProperties cloudinaryProperties) {
         this.cloudinaryMode = "cloudinary".equalsIgnoreCase(provider == null ? "" : provider.trim());
         String cloudName = cloudinaryProperties.getCloudName() == null ? "" : cloudinaryProperties.getCloudName().trim();
-        String folder = trimSlashes(cloudinaryProperties.getFolder() == null || cloudinaryProperties.getFolder().isBlank()
+        this.cloudinaryBaseFolder = trimSlashes(cloudinaryProperties.getFolder() == null || cloudinaryProperties.getFolder().isBlank()
                 ? "umastar"
                 : cloudinaryProperties.getFolder().trim());
         this.cloudinaryImagePrefix = cloudName.isEmpty() ? null : CLOUDINARY_CDN_BASE + "/" + cloudName + "/image/upload/";
-        this.cloudinaryFolderPrefix = folder + "/" + FileCategory.IMAGE.getDirectory() + "/";
     }
 
+    /** Ảnh thường (ngựa, nhật ký sức khỏe, sự cố, bàn giao...). */
     public boolean isValid(String rawUrl) {
+        return isValid(rawUrl, FileCategory.IMAGE, LOCAL_IMAGE_PATH);
+    }
+
+    /** Ảnh chữ ký người nhận khi bàn giao. */
+    public boolean isValidSignature(String rawUrl) {
+        return isValid(rawUrl, FileCategory.SIGNATURE, LOCAL_SIGNATURE_PATH);
+    }
+
+    private boolean isValid(String rawUrl, FileCategory category, Pattern localPattern) {
         if (rawUrl == null || rawUrl.isBlank() || rawUrl.length() > MAX_URL_LENGTH) {
             return false;
         }
@@ -43,12 +55,12 @@ public class StoredImageUrlPolicy {
             return false;
         }
         if (cloudinaryMode) {
-            return isValidCloudinaryImageUrl(rawUrl);
+            return isValidCloudinaryUrl(rawUrl, category, localPattern);
         }
-        return LOCAL_IMAGE_PATH.matcher(rawUrl).matches();
+        return localPattern.matcher(rawUrl).matches();
     }
 
-    private boolean isValidCloudinaryImageUrl(String url) {
+    private boolean isValidCloudinaryUrl(String url, FileCategory category, Pattern localPattern) {
         if (cloudinaryImagePrefix == null || !url.startsWith(cloudinaryImagePrefix)) {
             return false;
         }
@@ -59,11 +71,13 @@ public class StoredImageUrlPolicy {
                 remainder = remainder.substring(remainder.indexOf('/') + 1);
             }
         }
-        if (!remainder.startsWith(cloudinaryFolderPrefix)) {
+        String folderPrefix = cloudinaryBaseFolder + "/" + category.getDirectory() + "/";
+        if (!remainder.startsWith(folderPrefix)) {
             return false;
         }
-        String fileTail = remainder.substring(cloudinaryFolderPrefix.length() - FileCategory.IMAGE.getDirectory().length() - 1);
-        return LOCAL_IMAGE_PATH.matcher(fileTail).matches();
+        // Phần đuôi bắt đầu từ thư mục loại file (vd. images/2026/12/{uuid}.jpg) phải khớp đúng mẫu do hệ thống sinh ra.
+        String fileTail = remainder.substring(cloudinaryBaseFolder.length() + 1);
+        return localPattern.matcher(fileTail).matches();
     }
 
     private static boolean containsUnsafeCharacters(String value) {

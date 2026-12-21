@@ -67,9 +67,22 @@ class VehicleControllerIntegrationTest {
         mockMvc.perform(get("/api/v1/vehicles"))
                 .andExpect(status().isUnauthorized());
 
+        String customerToken = loginAs("cust.vehicle@umastar.local", Role.CUSTOMER);
+        mockMvc.perform(get("/api/v1/vehicles")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.FORBIDDEN.getCode()));
+
         String managerToken = loginAs("mgr.vehicle@umastar.local", Role.LOGISTICS_MANAGER);
         mockMvc.perform(get("/api/v1/vehicles")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/vehicles")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "vehicleType": "HORSE_TRUCK", "codeOrPlate": "51A-MGR1", "capacityHorses": 4 }
+                                """))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(ErrorCode.FORBIDDEN.getCode()));
 
@@ -98,6 +111,16 @@ class VehicleControllerIntegrationTest {
         Matcher idMatcher = ID_PATTERN.matcher(createdJson);
         assertTrue(idMatcher.find());
         String vehicleId = idMatcher.group(1);
+
+        // Logistics Manager chi duoc xem chi tiet, khong duoc sua/xoa
+        mockMvc.perform(get("/api/v1/vehicles/{id}", vehicleId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codeOrPlate").value("51A-88888"));
+        mockMvc.perform(delete("/api/v1/vehicles/{id}", vehicleId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.FORBIDDEN.getCode()));
 
         mockMvc.perform(put("/api/v1/vehicles/{id}", vehicleId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + fleetToken)

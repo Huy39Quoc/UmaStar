@@ -129,15 +129,15 @@ class TrackingControllerIntegrationTest {
     @Test
     void tripAndOrderTrackingReturnFullTimelineGpsOpenIncidentsAndLatestHorseConditions() throws Exception {
         Customer owner = saveCustomer("trk-cust@umastar.test", "CLB Tracking");
-        Customer otherCust = saveCustomer("trk-other-cust@umastar.test", "CLB Khác");
-        User manager = saveUser("trk-mgr@umastar.test", "Manager Tracking", Role.LOGISTICS_MANAGER);
-        User specialist = saveUser("trk-spec@umastar.test", "Specialist Tracking", Role.TRANSPORT_SPECIALIST);
+        saveCustomer("trk-other-cust@umastar.test", "CLB Khác");
+        saveUser("trk-mgr@umastar.test", "Manager Tracking", Role.LOGISTICS_MANAGER);
+        saveUser("trk-spec@umastar.test", "Specialist Tracking", Role.TRANSPORT_SPECIALIST);
         User coord = saveUser("trk-coord@umastar.test", "Coord Tracking", Role.FLEET_COORDINATOR);
-        User otherCoord = saveUser("trk-coord2@umastar.test", "Other Coord", Role.FLEET_COORDINATOR);
+        saveUser("trk-coord2@umastar.test", "Other Coord", Role.FLEET_COORDINATOR);
         User driver1 = saveUser("trk-driver1@umastar.test", "Driver 1", Role.DRIVER);
         User escort1 = saveUser("trk-escort1@umastar.test", "Escort 1", Role.ESCORT);
         User driver2 = saveUser("trk-driver2@umastar.test", "Driver 2", Role.DRIVER);
-        User outsiderDriver = saveUser("trk-driver3@umastar.test", "Driver 3", Role.DRIVER);
+        saveUser("trk-driver3@umastar.test", "Driver 3", Role.DRIVER);
 
         Country country = saveCountry("JP", "Japan");
         City city = saveCity(country, "Tokyo");
@@ -153,7 +153,7 @@ class TrackingControllerIntegrationTest {
         Instant now = Instant.now();
         Trip leg1 = saveTrip(order, v1, coord, driver1, escort1, 1, TripStatus.IN_TRANSIT,
                 now.minus(3, ChronoUnit.HOURS), now.plus(3, ChronoUnit.HOURS), 35.6895, 139.6917, now.minus(1, ChronoUnit.MINUTES));
-        Trip leg2 = saveTrip(order, v2, coord, driver2, null, 2, TripStatus.PLANNED,
+        saveTrip(order, v2, coord, driver2, null, 2, TripStatus.PLANNED,
                 now.plus(4, ChronoUnit.HOURS), now.plus(8, ChronoUnit.HOURS), null, null, null);
 
         // Status logs on leg 1

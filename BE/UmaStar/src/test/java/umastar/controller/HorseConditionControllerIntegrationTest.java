@@ -117,12 +117,12 @@ class HorseConditionControllerIntegrationTest {
         Customer owner = saveCustomer("hc-cust@umastar.test", "CLB Sức Khỏe");
         Customer otherCust = saveCustomer("hc-other-cust@umastar.test", "CLB Khác");
         User manager = saveUser("hc-mgr@umastar.test", "Manager Health", Role.LOGISTICS_MANAGER);
-        User specialist = saveUser("hc-spec@umastar.test", "Specialist Health", Role.TRANSPORT_SPECIALIST);
+        saveUser("hc-spec@umastar.test", "Specialist Health", Role.TRANSPORT_SPECIALIST);
         User coord = saveUser("hc-coord@umastar.test", "Coord Health", Role.FLEET_COORDINATOR);
-        User otherCoord = saveUser("hc-coord2@umastar.test", "Other Coord", Role.FLEET_COORDINATOR);
+        saveUser("hc-coord2@umastar.test", "Other Coord", Role.FLEET_COORDINATOR);
         User driver = saveUser("hc-driver@umastar.test", "Driver Health", Role.DRIVER);
         User escort = saveUser("hc-escort@umastar.test", "Escort Health", Role.ESCORT);
-        User otherDriver = saveUser("hc-driver2@umastar.test", "Other Driver", Role.DRIVER);
+        saveUser("hc-driver2@umastar.test", "Other Driver", Role.DRIVER);
 
         Country country = saveCountry("HP", "Japan");
         City city = saveCity(country, "Osaka");
