@@ -13,6 +13,7 @@ import umastar.entity.Regulation;
 import umastar.entity.User;
 import umastar.enums.DocType;
 import umastar.enums.RequirementType;
+import umastar.enums.Role;
 import umastar.exception.AppException;
 import umastar.exception.ErrorCode;
 import umastar.mapper.RegulationMapper;
@@ -124,6 +125,13 @@ class RegulationServiceImplTest {
         service().deactivateRegulation(actorId, regId);
         assertFalse(stored.isActive());
         verify(regulationRepository).save(stored);
+
+        // Specialist va Manager xem duoc quy dinh da vo hieu hoa; Customer nhan 404
+        assertFalse(service().getRegulation(Role.TRANSPORT_SPECIALIST, regId).active());
+        assertFalse(service().getRegulation(Role.LOGISTICS_MANAGER, regId).active());
+        AppException hiddenFromCustomer = assertThrows(AppException.class,
+                () -> service().getRegulation(Role.CUSTOMER, regId));
+        assertEquals(ErrorCode.REGULATION_NOT_FOUND, hiddenFromCustomer.getErrorCode());
     }
 
     private static Country country(UUID id, String iso, String name) {

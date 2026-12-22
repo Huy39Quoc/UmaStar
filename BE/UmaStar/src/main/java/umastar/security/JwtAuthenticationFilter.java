@@ -13,6 +13,7 @@ import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 import umastar.config.SecurityConfig;
+import umastar.enums.UserStatus;
 import umastar.exception.AppException;
 import umastar.exception.ErrorCode;
 
@@ -85,6 +86,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private void validateUserState(UserPrincipal principal, AccessTokenClaims claims) {
         if (!principal.isEnabled()) {
             throw new AppException(ErrorCode.ACCOUNT_DISABLED);
+        }
+        if (principal.getStatus() == UserStatus.LOCKED) {
+            throw new AppException(ErrorCode.ACCOUNT_LOCKED, "Tài khoản đã bị quản trị viên khóa");
         }
         if (!principal.isAccountNonLocked()) {
             throw new AppException(ErrorCode.ACCOUNT_LOCKED);

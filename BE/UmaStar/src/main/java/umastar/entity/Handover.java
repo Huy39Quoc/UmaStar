@@ -5,12 +5,13 @@ import lombok.*;
 import java.time.*;
 
 @Entity
-@Table(name = "handovers")
+@Table(name = "handovers",
+        uniqueConstraints = @UniqueConstraint(name = "uk_handovers_trip_id", columnNames = {"trip_id"}))
 @Getter @Setter @NoArgsConstructor
 public class Handover extends BaseEntity {
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "trip_id", nullable = false, unique = true)
+    @JoinColumn(name = "trip_id", nullable = false)
     private Trip trip;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

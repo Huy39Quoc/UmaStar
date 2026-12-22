@@ -25,11 +25,11 @@ import umastar.service.RegulationService;
 
 import java.util.UUID;
 
-/** API quản lý quy định kiểm dịch (chỉ dành cho Transport Specialist). */
+/** API quản lý quy định kiểm dịch (Transport Specialist CRUD; Logistics Manager xem tất cả; Customer chỉ xem quy định còn hiệu lực). */
 @RestController
 @RequestMapping("/api/v1/regulations")
-@PreAuthorize("hasRole('TRANSPORT_SPECIALIST')")
-@Tag(name = "Regulations", description = "Quản lý quy định kiểm dịch — [Chỉ TRANSPORT_SPECIALIST]")
+@PreAuthorize("hasAnyRole('TRANSPORT_SPECIALIST', 'LOGISTICS_MANAGER', 'CUSTOMER')")
+@Tag(name = "Regulations", description = "Quản lý quy định kiểm dịch — [TRANSPORT_SPECIALIST: CRUD; LOGISTICS_MANAGER: chỉ xem; CUSTOMER: xem quy định hiệu lực]")
 public class RegulationController {
 
     private final RegulationService regulationService;
@@ -38,9 +38,9 @@ public class RegulationController {
         this.regulationService = regulationService;
     }
 
-    /** Danh sách quy định (kể cả đã vô hiệu hóa) có lọc theo quốc gia, thành phố, loại yêu cầu, trạng thái, từ khóa và phân trang. */
-    @Operation(summary = "[TRANSPORT_SPECIALIST] Danh sách quy định kiểm dịch",
-            description = "Quyền truy cập: Chỉ TRANSPORT_SPECIALIST (xem cả quy định đang hiệu lực và đã vô hiệu hóa).")
+    /** Danh sách quy định có lọc theo quốc gia, thành phố, loại yêu cầu, trạng thái, từ khóa và phân trang (Customer chỉ thấy quy định đang hiệu lực). */
+    @Operation(summary = "[TRANSPORT_SPECIALIST, LOGISTICS_MANAGER, CUSTOMER] Danh sách quy định kiểm dịch",
+            description = "Quyền truy cập: TRANSPORT_SPECIALIST và LOGISTICS_MANAGER (xem cả quy định đang hiệu lực và đã vô hiệu hóa); CUSTOMER (chỉ xem quy định đang hiệu lực).")
     @GetMapping
     public PageResponse<RegulationResponse> searchRegulations(
             @RequestParam(required = false) UUID countryId,
@@ -52,20 +52,21 @@ public class RegulationController {
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String sort) {
         return regulationService.searchRegulations(
-                countryId, cityId, requirementType, active, keyword, page, size, sort);
+                SecurityUtils.getCurrentRole(), countryId, cityId, requirementType, active, keyword, page, size, sort);
     }
 
-    /** Xem chi tiết một quy định theo ID (kể cả đã vô hiệu hóa). */
-    @Operation(summary = "[TRANSPORT_SPECIALIST] Chi tiết quy định kiểm dịch",
-            description = "Quyền truy cập: Chỉ TRANSPORT_SPECIALIST.")
+    /** Xem chi tiết một quy định theo ID (Customer chỉ xem được quy định đang hiệu lực). */
+    @Operation(summary = "[TRANSPORT_SPECIALIST, LOGISTICS_MANAGER, CUSTOMER] Chi tiết quy định kiểm dịch",
+            description = "Quyền truy cập: TRANSPORT_SPECIALIST, LOGISTICS_MANAGER (mọi quy định) và CUSTOMER (chỉ quy định đang hiệu lực).")
     @GetMapping("/{id}")
     public RegulationResponse getRegulation(@PathVariable UUID id) {
-        return regulationService.getRegulation(id);
+        return regulationService.getRegulation(SecurityUtils.getCurrentRole(), id);
     }
 
     /** Tạo quy định mới: quốc gia (và thành phố nếu có) phải tồn tại, phải có ít nhất một loại giấy tờ bắt buộc. */
     @Operation(summary = "[TRANSPORT_SPECIALIST] Tạo quy định kiểm dịch",
             description = "Quyền truy cập: Chỉ TRANSPORT_SPECIALIST.")
+    @PreAuthorize("hasRole('TRANSPORT_SPECIALIST')")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public RegulationResponse createRegulation(@Valid @RequestBody CreateRegulationRequest request) {
@@ -75,6 +76,7 @@ public class RegulationController {
     /** Cập nhật toàn bộ quy định; gửi {@code active = true} để kích hoạt lại quy định đã vô hiệu hóa. */
     @Operation(summary = "[TRANSPORT_SPECIALIST] Cập nhật quy định kiểm dịch",
             description = "Quyền truy cập: Chỉ TRANSPORT_SPECIALIST.")
+    @PreAuthorize("hasRole('TRANSPORT_SPECIALIST')")
     @PutMapping("/{id}")
     public RegulationResponse updateRegulation(@PathVariable UUID id,
                                                @Valid @RequestBody UpdateRegulationRequest request) {
@@ -84,6 +86,7 @@ public class RegulationController {
     /** Xóa mềm quy định: chỉ đặt {@code active = false}, dữ liệu vẫn được giữ lại. */
     @Operation(summary = "[TRANSPORT_SPECIALIST] Vô hiệu hóa quy định kiểm dịch (xóa mềm)",
             description = "Quyền truy cập: Chỉ TRANSPORT_SPECIALIST.")
+    @PreAuthorize("hasRole('TRANSPORT_SPECIALIST')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deactivateRegulation(@PathVariable UUID id) {

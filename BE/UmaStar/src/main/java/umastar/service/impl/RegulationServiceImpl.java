@@ -17,6 +17,7 @@ import umastar.entity.Regulation;
 import umastar.entity.User;
 import umastar.enums.DocType;
 import umastar.enums.RequirementType;
+import umastar.enums.Role;
 import umastar.exception.AppException;
 import umastar.exception.ErrorCode;
 import umastar.mapper.RegulationMapper;
@@ -60,20 +61,25 @@ public class RegulationServiceImpl implements RegulationService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<RegulationResponse> searchRegulations(UUID countryId, UUID cityId,
+    public PageResponse<RegulationResponse> searchRegulations(Role viewerRole, UUID countryId, UUID cityId,
                                                               RequirementType requirementType, Boolean active,
                                                               String keyword, Integer page, Integer size, String sort) {
+        Boolean effectiveActive = viewerRole == Role.CUSTOMER ? Boolean.TRUE : active;
         Pageable pageable = PageableFactory.of(
                 page, size, sort, ALLOWED_SORT_FIELDS, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<Regulation> result = regulationRepository.findAll(
-                buildSearchSpec(countryId, cityId, requirementType, active, keyword), pageable);
+                buildSearchSpec(countryId, cityId, requirementType, effectiveActive, keyword), pageable);
         return PageResponse.from(result, regulationMapper::toRegulationResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public RegulationResponse getRegulation(UUID regulationId) {
-        return regulationMapper.toRegulationResponse(findRegulationOrThrow(regulationId));
+    public RegulationResponse getRegulation(Role viewerRole, UUID regulationId) {
+        Regulation regulation = findRegulationOrThrow(regulationId);
+        if (viewerRole == Role.CUSTOMER && !regulation.isActive()) {
+            throw new AppException(ErrorCode.REGULATION_NOT_FOUND);
+        }
+        return regulationMapper.toRegulationResponse(regulation);
     }
 
     /**

@@ -25,11 +25,11 @@ import umastar.service.VehicleService;
 
 import java.util.UUID;
 
-/** API quản lý phương tiện vận chuyển (chỉ dành cho Fleet Coordinator). */
+/** API quản lý phương tiện vận chuyển (Fleet Coordinator quản lý toàn bộ; Logistics Manager chỉ xem). */
 @RestController
 @RequestMapping("/api/v1/vehicles")
-@PreAuthorize("hasRole('FLEET_COORDINATOR')")
-@Tag(name = "Vehicles", description = "Quản lý phương tiện vận chuyển — [Chỉ FLEET_COORDINATOR]")
+@PreAuthorize("hasAnyRole('FLEET_COORDINATOR', 'LOGISTICS_MANAGER')")
+@Tag(name = "Vehicles", description = "Quản lý phương tiện vận chuyển — [FLEET_COORDINATOR: CRUD; LOGISTICS_MANAGER: chỉ xem]")
 public class VehicleController {
 
     private final VehicleService vehicleService;
@@ -39,8 +39,8 @@ public class VehicleController {
     }
 
     /** Danh sách phương tiện có lọc theo từ khóa (biển số/mã, đơn vị vận chuyển), loại, trạng thái và phân trang. */
-    @Operation(summary = "[FLEET_COORDINATOR] Danh sách phương tiện",
-            description = "Quyền truy cập: Chỉ FLEET_COORDINATOR.")
+    @Operation(summary = "[FLEET_COORDINATOR, LOGISTICS_MANAGER] Danh sách phương tiện",
+            description = "Quyền truy cập: FLEET_COORDINATOR và LOGISTICS_MANAGER.")
     @GetMapping
     public PageResponse<VehicleResponse> searchVehicles(
             @RequestParam(required = false) String keyword,
@@ -53,8 +53,8 @@ public class VehicleController {
     }
 
     /** Xem chi tiết một phương tiện theo ID. */
-    @Operation(summary = "[FLEET_COORDINATOR] Chi tiết phương tiện",
-            description = "Quyền truy cập: Chỉ FLEET_COORDINATOR.")
+    @Operation(summary = "[FLEET_COORDINATOR, LOGISTICS_MANAGER] Chi tiết phương tiện",
+            description = "Quyền truy cập: FLEET_COORDINATOR và LOGISTICS_MANAGER.")
     @GetMapping("/{id}")
     public VehicleResponse getVehicle(@PathVariable UUID id) {
         return vehicleService.getVehicle(id);
@@ -63,6 +63,7 @@ public class VehicleController {
     /** Tạo phương tiện mới (trạng thái ban đầu AVAILABLE): biển số/mã không trùng, sức chứa từ 1 con trở lên. */
     @Operation(summary = "[FLEET_COORDINATOR] Tạo phương tiện",
             description = "Quyền truy cập: Chỉ FLEET_COORDINATOR.")
+    @PreAuthorize("hasRole('FLEET_COORDINATOR')")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public VehicleResponse createVehicle(@Valid @RequestBody CreateVehicleRequest request) {
@@ -72,6 +73,7 @@ public class VehicleController {
     /** Cập nhật toàn bộ thông tin; trạng thái chỉ đổi qua lại AVAILABLE và MAINTENANCE, không đổi được khi đang IN_USE. */
     @Operation(summary = "[FLEET_COORDINATOR] Cập nhật phương tiện",
             description = "Quyền truy cập: Chỉ FLEET_COORDINATOR.")
+    @PreAuthorize("hasRole('FLEET_COORDINATOR')")
     @PutMapping("/{id}")
     public VehicleResponse updateVehicle(@PathVariable UUID id,
                                          @Valid @RequestBody UpdateVehicleRequest request) {
@@ -81,6 +83,7 @@ public class VehicleController {
     /** Xóa phương tiện (xóa thật); không xóa được nếu đang IN_USE hoặc đã từng gắn với chuyến nào. */
     @Operation(summary = "[FLEET_COORDINATOR] Xóa phương tiện",
             description = "Quyền truy cập: Chỉ FLEET_COORDINATOR.")
+    @PreAuthorize("hasRole('FLEET_COORDINATOR')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteVehicle(@PathVariable UUID id) {
