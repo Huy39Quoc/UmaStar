@@ -36,10 +36,19 @@
   --ring: var(--uma-steel);
 
   /* Sidebar & Selection */
-  --sidebar: var(--uma-midnight);
-  --sidebar-foreground: var(--uma-ivory);
-  --sidebar-muted: #a8b5c7;
-  --sidebar-border: #24354b;
+  --sidebar: rgb(255 237 218 / 18%);
+  --sidebar-foreground: var(--uma-midnight);
+  --sidebar-muted: #526174;
+  --sidebar-border: #e2ddd4;
+
+  /* App shell (Figma: horse backdrop + ivory panel) */
+  --app-backdrop: url("/images/app-backdrop.jpg");
+  --chart-track: rgb(207 199 192 / 64%);
+  --chart-bar: linear-gradient(95deg, #eca85f, #d99a82 50%, #ae91a4);
+  --decision-surface: linear-gradient(115deg, #6a4b37, #29272a 50%, #17191d);
+  --glass-panel: rgb(244 241 235 / 88%);
+  --glass-card: rgb(255 255 255 / 50%);
+  --glass-border: rgb(255 255 255 / 85%);
   --selection-bg: #e8eef7;
   --selection-ring: var(--uma-midnight);
 
@@ -76,7 +85,7 @@
   --status-neutral-border: #cbd5e1;
 
   /* 4. Layout Metrics */
-  --sidebar-width: 248px;
+  --sidebar-width: 224px;
   --topbar-height: 64px;
 }
 

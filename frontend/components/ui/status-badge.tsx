@@ -1,11 +1,3 @@
-import {
-  AlertTriangle,
-  CheckCircle2,
-  CircleDot,
-  Clock,
-  Info,
-  ShieldAlert,
-} from "lucide-react";
 import type { StatusTone } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +6,7 @@ export interface StatusBadgeProps {
   tone?: StatusTone;
   code?: string;
   showCode?: boolean;
+  dot?: boolean;
   className?: string;
 }
 
@@ -31,30 +24,12 @@ const TONE_STYLES: Record<StatusTone, string> = {
     "text-[var(--status-neutral-fg)] bg-[var(--status-neutral-bg)] border-[var(--status-neutral-border)]",
 };
 
-function StatusIcon({ tone }: { tone: StatusTone }) {
-  const iconClass = "h-3.5 w-3.5 shrink-0";
-  switch (tone) {
-    case "success":
-      return <CheckCircle2 className={iconClass} aria-hidden="true" />;
-    case "info":
-      return <Info className={iconClass} aria-hidden="true" />;
-    case "warning":
-      return <Clock className={iconClass} aria-hidden="true" />;
-    case "danger":
-      return <AlertTriangle className={iconClass} aria-hidden="true" />;
-    case "inspection":
-      return <ShieldAlert className={iconClass} aria-hidden="true" />;
-    case "neutral":
-    default:
-      return <CircleDot className={iconClass} aria-hidden="true" />;
-  }
-}
-
 export function StatusBadge({
   label,
   tone = "neutral",
   code,
   showCode = false,
+  dot = false,
   className,
 }: StatusBadgeProps) {
   return (
@@ -65,7 +40,7 @@ export function StatusBadge({
         className,
       )}
     >
-      <StatusIcon tone={tone} />
+      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}
       <span>{label}</span>
       {showCode && code && (
         <span className="font-mono text-[11px] opacity-75">· {code}</span>

@@ -1,194 +1,202 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Compass, ShieldCheck, UserCheck } from "lucide-react";
-import { authService } from "@/services";
-import {
-  formatDateTime,
-  ORDER_STATUS_META,
-  ROLE_LABELS,
-  USER_STATUS_META,
-} from "@/lib/format";
-import { useAuthStore } from "@/stores";
-import type { UserProfile } from "@/types/domain";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Inbox } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadState } from "@/components/ui/load-state";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Skeleton } from "@/components/ui/loading";
+import { useAsync } from "@/hooks";
+import { INCIDENT_TYPE_LABELS, ORDER_STATUS_META, ROLE_LABELS } from "@/lib/format";
+import { managerService, orderService } from "@/services";
+import { useAuthStore } from "@/stores";
+
+const CARD = "rounded-2xl border bg-card";
+const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [profileError, setProfileError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    authService
-      .getProfile()
-      .then((data) => {
-        if (active) setProfile(data);
-      })
-      .catch((err: unknown) => {
-        if (active) {
-          setProfileError(
-            err instanceof Error ? err.message : "Không thể tải hồ sơ cá nhân",
-          );
-        }
-      });
-    return () => {
-      active = false;
+  const isManager = user?.role === "LOGISTICS_MANAGER";
+  const overview = useAsync(async () => {
+    if (!isManager) return null;
+    const to = new Date();
+    const from = new Date(to.getFullYear(), to.getMonth() - 5, 1);
+    const [fromDay, toDay] = [from, to].map((d) => d.toISOString().slice(0, 10));
+    const [revenue, costs, onTime, orders, changes, incidents] = await Promise.all([
+      managerService.revenue(fromDay, toDay),
+      managerService.costs(fromDay, toDay),
+      managerService.onTime(fromDay, toDay),
+      orderService.search({ page: 0, size: 5 }),
+      managerService.routeChanges(),
+      managerService.incidents(),
+    ]);
+    const change = changes.find((item) => item.status === "PENDING");
+    return {
+      revenue,
+      costs,
+      onTime,
+      orders: orders.content,
+      change,
+      incident: incidents.find((item) => item.id === change?.incidentId),
+      related: change ? await orderService.get(change.orderId) : null,
     };
-  }, []);
+  }, String(isManager));
 
-  const currentRole = profile?.role ?? user?.role;
-  const userStatusMeta = profile ? USER_STATUS_META[profile.status] : null;
-  const transitSampleMeta = ORDER_STATUS_META.IN_TRANSIT;
+  if (!user) return null;
+
+  if (!isManager) {
+    const mobile = user.role === "DRIVER" || user.role === "ESCORT";
+    return (
+      <EmptyState
+        icon={Inbox}
+        title={`Chào ${user.fullName}`}
+        description={
+          mobile
+            ? "Chuyến đi của bạn được quản lý trên ứng dụng di động UmaStar."
+            : `Trang tổng quan cho ${ROLE_LABELS[user.role]} đang được hoàn thiện.`
+        }
+      />
+    );
+  }
+
+  if (!overview.data) return <LoadState error={overview.error} onRetry={overview.reload} />;
+
+  const { revenue, costs, onTime, orders, change, incident, related } = overview.data;
+  // shortcut: chỉ lấy loại tiền đầu tiên, cần tách theo tiền tệ khi có đơn không dùng USD.
+  const money = costs.summaries[0];
+  const currency = money?.currency ?? "USD";
+  const completed = revenue.totals.find((item) => item.currency === currency);
+  const months = revenue.groups.filter((g) => g.currency === currency).slice(-6);
+  const latest = months[months.length - 1];
+  const max = Math.max(1, ...months.map((g) => g.totalRevenue));
+  const margin =
+    money && money.totalQuotedPrice > 0
+      ? `${number.format(((money.totalQuotedPrice - money.totalActualCost) / money.totalQuotedPrice) * 100)}%`
+      : "—";
+  const stats = [
+    ["Doanh thu đã hoàn tất", completed ? `${number.format(completed.totalRevenue)} ${currency}` : "—"],
+    ["Biên lợi nhuận gộp", margin],
+    ["Tỷ lệ đúng hạn", onTime.onTimeRatePercent === null ? "—" : `${number.format(onTime.onTimeRatePercent)}%`],
+  ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-foreground">
-            Bảng điều hành UmaStar
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Xin chào{" "}
-            <span className="font-medium text-foreground">
-              {profile?.fullName ?? user?.fullName ?? "bạn"}
-            </span>
-            {currentRole ? ` · ${ROLE_LABELS[currentRole]}` : ""}
-          </p>
+    <div className="space-y-5">
+      <header className="min-h-[58px] lg:pr-[340px]">
+        <h1 className="text-2xl font-semibold">Tổng quan điều hành</h1>
+        <p className="text-[13px] text-muted-foreground">
+          Đơn vận chuyển, tiến độ chuyến và các quyết định đang chờ.
+        </p>
+      </header>
+
+      <div className="grid gap-[21px] xl:grid-cols-[minmax(0,675fr)_minmax(0,367fr)]">
+        <div className="space-y-5">
+          <section className={`${CARD} grid gap-3 p-3.5 sm:min-h-[89px] sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border-subtle`}>
+            {stats.map(([label, value]) => (
+              <div key={label} className="sm:px-3.5 sm:first:pl-0">
+                <p className="text-sm text-muted-foreground">{label}</p>
+                <p className="text-2xl font-semibold tabular-nums">{value}</p>
+              </div>
+            ))}
+          </section>
+
+          <section className={`${CARD} flex min-h-[256px] flex-wrap gap-4 p-5`}>
+            <div className="flex w-[220px] flex-col">
+              <h2 className="whitespace-nowrap text-[21px] font-semibold">Doanh thu theo tháng</h2>
+              <p className="mt-2 text-[30px] font-semibold tabular-nums">
+                {latest ? `${number.format(latest.totalRevenue)} ${currency}` : "—"}
+              </p>
+              <p className="text-sm">{latest?.label}</p>
+              <p className="mt-auto text-[13px] text-muted-foreground">
+                {months.length > 0 && `T${Number(months[0].key.slice(5, 7))} – T${Number(latest.key.slice(5, 7))}`}
+              </p>
+            </div>
+            <ul className="flex flex-1 items-end gap-[43px] pb-3">
+              {months.map((g) => (
+                <li key={g.key} className="flex flex-col items-center gap-3 text-xs">
+                  <span
+                    className="flex h-[139px] w-[18px] items-end rounded-lg bg-[var(--chart-track)]"
+                    title={`${number.format(g.totalRevenue)} ${currency}`}
+                  >
+                    <span
+                      className="w-full rounded-lg bg-[image:var(--chart-bar)]"
+                      style={{ height: `${(g.totalRevenue / max) * 84}%` }}
+                    />
+                  </span>
+                  T{Number(g.key.slice(5, 7))}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className={`${CARD} min-h-[301px] overflow-x-auto px-[21px] py-3`}>
+            <h2 className="text-[22px] font-semibold">Đơn vận chuyển</h2>
+            <table className="mt-1 w-full min-w-[520px] table-fixed text-left text-[15px]">
+              <thead className="text-[13px] text-muted-foreground">
+                <tr className="border-b border-border-subtle">
+                  <th className="w-[188px] pb-1 font-medium">Mã đơn</th>
+                  <th className="w-[222px] pb-1 font-medium">Tuyến vận chuyển</th>
+                  <th className="pb-1 font-medium">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.map((order) => (
+                  <tr key={order.id} className="h-[38px] border-b border-border-subtle last:border-0">
+                    <td className="font-medium">
+                      <Link href={`/orders/${order.id}`}>{order.orderCode}</Link>
+                    </td>
+                    <td>
+                      {order.origin.cityName} → {order.destination.cityName}
+                    </td>
+                    <td>
+                      <StatusBadge
+                        label={ORDER_STATUS_META[order.status].label}
+                        tone={ORDER_STATUS_META[order.status].tone}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {orders.length === 0 && <p className="py-3 text-sm">Chưa có đơn vận chuyển.</p>}
+          </section>
         </div>
 
-        {userStatusMeta && (
-          <StatusBadge
-            label={userStatusMeta.label}
-            tone={userStatusMeta.tone}
-            code={userStatusMeta.code}
-            showCode
-          />
-        )}
-      </div>
-
-      {/* Live Journey Corridor Surface (dark per docs/v3/README.md Rule #1) */}
-      <Card variant="journey">
-        <CardHeader className="border-b border-journey-border pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Compass className="h-4 w-4 text-accent" aria-hidden="true" />
-              <span className="text-xs font-medium uppercase tracking-[0.18em] text-accent">
-                Hành lang vận chuyển
-              </span>
-            </div>
-            <StatusBadge
-              label={transitSampleMeta.label}
-              tone={transitSampleMeta.tone}
-              code={transitSampleMeta.code}
-              showCode
-            />
-          </div>
-          <CardTitle className="pt-2 text-journey-foreground">
-            Khung điều hành vận chuyển ngựa đua xuyên quốc gia
-          </CardTitle>
-          <CardDescription className="text-journey-muted">
-            Bề mặt tối chỉ dùng cho khu vực hành trình đang chạy (corridor /
-            spotlight / live rail). Khi Backend hoàn tất P4–P7, dữ liệu chuyến
-            thực tế sẽ hiển thị tại đây.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-journey-muted">
-            <span>
-              Base frontend đã sẵn sàng với Next.js 16.4.6 · Zustand JWT
-              Rotation · DESIGN.md v3 tokens
-            </span>
-            <Link
-              href="/profile"
-              className="inline-flex items-center gap-1.5 font-medium text-accent hover:underline"
-            >
-              <span>Kiểm tra hồ sơ & đổi mật khẩu</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-5 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <UserCheck className="h-4 w-4" aria-hidden="true" />
-              <span className="text-xs font-medium uppercase tracking-wider">
-                Phiên đăng nhập hiện tại (Live BE P0)
-              </span>
-            </div>
-            <CardTitle>Thông tin tài khoản</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            {profileError ? (
-              <p className="text-[var(--status-danger-fg)]">{profileError}</p>
-            ) : profile ? (
-              <dl className="grid grid-cols-2 gap-y-2.5 text-sm">
-                <dt className="text-muted-foreground">Email</dt>
-                <dd className="font-medium text-right">{profile.email}</dd>
-                <dt className="text-muted-foreground">Số điện thoại</dt>
-                <dd className="font-mono text-right tabular-nums">
-                  {profile.phone ?? "Chưa cập nhật"}
-                </dd>
-                <dt className="text-muted-foreground">Đăng nhập gần nhất</dt>
-                <dd className="text-right tabular-nums">
-                  {formatDateTime(profile.lastLoginAt)}
-                </dd>
-                <dt className="text-muted-foreground">Ngày tạo</dt>
-                <dd className="text-right tabular-nums">
-                  {formatDateTime(profile.createdAt)}
-                </dd>
-              </dl>
+        <div className="space-y-6">
+          <section className="min-h-[308px] rounded-[17px] bg-[image:var(--decision-surface)] p-[22px] text-uma-white shadow-lg">
+            <p className="text-sm font-semibold text-uma-champagne">Chờ Manager duyệt</p>
+            {change ? (
+              <>
+                <h2 className="mt-4 text-2xl font-semibold">Đề xuất đổi lộ trình</h2>
+                <p className="mt-2 text-[13px] opacity-80">
+                  {change.orderCode}
+                  {incident && `   ·   ${INCIDENT_TYPE_LABELS[incident.incidentType]}`}
+                </p>
+                <p className="mt-5 min-h-[38px] max-w-[290px] text-[15px] leading-[19px]">
+                  {incident?.description ?? change.newRouteSummary}
+                </p>
+                <Link
+                  href={change.incidentId ? `/incidents/${change.incidentId}` : "/incidents"}
+                  className="mt-[27px] inline-flex min-h-[40px] items-center rounded-[10px] bg-accent px-9 text-sm font-semibold text-accent-foreground"
+                >
+                  Xem phương án
+                </Link>
+              </>
             ) : (
-              <div className="space-y-2.5" aria-busy="true">
-                <Skeleton variant="text" className="h-4 w-full" />
-                <Skeleton variant="text" className="h-4 w-5/6" />
-                <Skeleton variant="text" className="h-4 w-3/4" />
-                <Skeleton variant="text" className="h-4 w-2/3" />
-              </div>
+              <p className="mt-3 text-[15px]">Không có đề xuất đổi lộ trình nào đang chờ.</p>
             )}
-          </CardContent>
-        </Card>
+          </section>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              <span className="text-xs font-medium uppercase tracking-wider">
-                Lộ trình tích hợp Backend
-              </span>
-            </div>
-            <CardTitle>Các module đã sẵn sàng nối API</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2.5 text-sm text-muted-foreground">
-            <p>
-              • <strong className="text-foreground">P0 (Đã xong ở BE):</strong>{" "}
-              Auth JWT + Refresh Rotation, Hồ sơ cá nhân, Quản lý nhân viên,
-              Upload file.
-            </p>
-            <p>
-              • <strong className="text-foreground">P1 (Đã xong ở BE):</strong>{" "}
-              Quốc gia, Thành phố, Phương tiện (`vehicles`), Quy định kiểm dịch
-              (`regulations`).
-            </p>
-            <p>
-              • <strong className="text-foreground">P2–P10 (Tiếp theo):</strong>{" "}
-              Ngựa đua, Đơn vận chuyển, Hồ sơ pháp lý, Lộ trình, Sự cố & Bàn
-              giao.
-            </p>
-          </CardContent>
-        </Card>
+          {related && (
+            <Link href={`/orders/${related.id}`} className={`${CARD} block min-h-[147px] p-5`}>
+              <p className="text-sm text-muted-foreground">Chuyến liên quan</p>
+              <p className="mt-2 text-[22px] font-semibold">
+                {related.origin.cityName} → {related.destination.cityName}
+              </p>
+              <p className="mt-4 text-sm text-muted-foreground">
+                {related.customerName}   ·   {related.horseCount} ngựa
+              </p>
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );

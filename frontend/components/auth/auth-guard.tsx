@@ -1,15 +1,10 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores";
-import type { Role } from "@/types/domain";
+import type { AuthGuardProps } from "@/interfaces/app-shell";
 import { FullPageLoading } from "@/components/ui/loading";
-
-export interface AuthGuardProps {
-  children: ReactNode;
-  allowedRoles?: Role[];
-}
 
 export function AuthGuard({ children, allowedRoles }: AuthGuardProps) {
   const router = useRouter();

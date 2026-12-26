@@ -140,12 +140,76 @@ export function formatDateTime(
   const date = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return "—";
 
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
+  const time = new Intl.DateTimeFormat("vi-VN", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   }).format(date);
+  return `${formatDate(date)} ${time}`;
+}
+
+export const SEVERITY_META = {
+  LOW: { label: "Thấp", tone: "neutral" },
+  MEDIUM: { label: "Trung bình", tone: "info" },
+  HIGH: { label: "Cao", tone: "warning" },
+  CRITICAL: { label: "Khẩn cấp", tone: "danger" },
+} as const;
+
+export const INCIDENT_STATUS_META = {
+  OPEN: { label: "Mới báo cáo", tone: "warning" },
+  HANDLING: { label: "Đang xử lý", tone: "info" },
+  RESOLVED: { label: "Đã giải quyết", tone: "success" },
+} as const;
+
+export const INCIDENT_TYPE_LABELS = {
+  VEHICLE_BREAKDOWN: "Hỏng xe",
+  TRAFFIC_JAM: "Kẹt xe",
+  HORSE_MEDICAL: "Y tế ngựa",
+  BAD_WEATHER: "Thời tiết xấu",
+  BORDER_CONGESTION: "Tắc cửa khẩu",
+  ROUTE_DEVIATION: "Lệch tuyến",
+  UNEXPECTED_STOP: "Dừng bất thường",
+} as const;
+
+export const CHANGE_STATUS_META = {
+  PENDING: { label: "Chờ duyệt", tone: "warning" },
+  APPROVED: { label: "Đã duyệt", tone: "success" },
+  REJECTED: { label: "Từ chối", tone: "danger" },
+} as const;
+
+export const ROLE_SHORT: Record<Role, string> = {
+  LOGISTICS_MANAGER: "Logistics Manager",
+  TRANSPORT_SPECIALIST: "Chuyên viên Kiểm dịch",
+  FLEET_COORDINATOR: "Điều phối viên Đội xe",
+  DRIVER: "Tài xế",
+  ESCORT: "Nhân viên đi kèm",
+  CUSTOMER: "Khách hàng",
+};
+
+export const ROLE_TAGLINES: Record<Role, string> = {
+  LOGISTICS_MANAGER: "Điều hành logistics",
+  TRANSPORT_SPECIALIST: "Thủ tục & Kiểm dịch",
+  FLEET_COORDINATOR: "Điều hành đội xe",
+  DRIVER: "Vận chuyển",
+  ESCORT: "Chăm sóc ngựa",
+  CUSTOMER: "Cổng chủ ngựa",
+};
+
+export const AGENCY_LABELS = {
+  MINISTRY_OF_AGRICULTURE: "Bộ Nông nghiệp (MOA)",
+  CUSTOMS: "Hải quan",
+  QUARANTINE_UNIT: "Đơn vị kiểm dịch",
+} as const;
+
+export const HORSE_SEX_LABELS = {
+  STALLION: "Đực (Stallion)",
+  MARE: "Cái (Mare)",
+  GELDING: "Thiến (Gelding)",
+  COLT: "Đực non (Colt)",
+  FILLY: "Cái non (Filly)",
+} as const;
+
+/** Backend ghi giờ dạng ISO vào chuỗi mô tả lộ trình cũ; đổi sang giờ hiển thị. */
+export function formatRouteSummary(value: string | null): string {
+  return value ? value.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, (iso) => formatDateTime(iso)) : "—";
 }

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { ApiError } from "@/api";
 import { authService } from "@/services";
-import { formatDateTime, ROLE_LABELS, USER_STATUS_META } from "@/lib/format";
+import { formatDateTime, ROLE_LABELS } from "@/lib/format";
+import * as ui from "@/lib/figma-classes";
 import type { UserProfile } from "@/types/domain";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { StaffHeader } from "@/components/ui/staff-header";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -129,30 +130,11 @@ export default function ProfilePage() {
     router.replace("/login");
   }
 
-  const statusMeta = profile ? USER_STATUS_META[profile.status] : null;
-
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
-            Hồ sơ cá nhân
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Quản lý thông tin liên hệ và bảo mật tài khoản của bạn.
-          </p>
-        </div>
-        {statusMeta && (
-          <StatusBadge
-            label={statusMeta.label}
-            tone={statusMeta.tone}
-            code={statusMeta.code}
-            showCode
-          />
-        )}
-      </div>
+    <div className={ui.PAGE}>
+      <StaffHeader title="Hồ sơ cá nhân" description="Quản lý thông tin liên hệ và bảo mật tài khoản của bạn." />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-[18px] lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Thông tin cơ bản</CardTitle>

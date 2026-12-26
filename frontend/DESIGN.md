@@ -7,13 +7,15 @@
 
 UmaStar is a cross-border racehorse transport platform. Its visual identity should feel like a premium equestrian brand and its authenticated product should behave like dependable logistics software.
 
+**Source of truth for UI:** the team's Figma file (`KZYnel5MBMEK6j1ijsvDh2`), role pages. When this document and Figma disagree, Figma wins and this document is updated.
+
 **Design thesis:** The public website tells a cinematic story of care, precision and movement across borders. The application turns that promise into clear, efficient workflows. Keep these two experiences distinct but recognizable as one brand.
 
 - Brand attributes: refined, confident, protective, international, precise.
 - Visual language: midnight blue, champagne silver, ivory, editorial typography, controlled lighting, generous whitespace, realistic materials.
 - Signature motif: thin orbital arcs and route lines, used as quiet visual accents rather than decoration everywhere.
 - Copywriting language: natural **Vietnamese** across both the public landing page and authenticated UI; keep the English tagline **Beyond borders. With care.** only on hero/brand touchpoints where explicitly retained.
-- Never use generic neon cyberpunk, excessive gold, gaming-style HUDs, gratuitous glassmorphism, or animation on every component; never expose internal developer jargon (`JWT`, `Zustand`, `Mock`, `Three.js`) in public or user-facing UI.
+- Never use generic neon cyberpunk, excessive gold, gaming-style HUDs, translucent effects outside the app shell described in §7.2, or animation on every component; never expose internal developer jargon (`JWT`, `Zustand`, `Mock`, `Three.js`) in public or user-facing UI.
 - Do not claim certifications, unverified customer counts, live GPS telemetry, or guarantees without verified data.
 
 ## 2. Design tokens
@@ -64,8 +66,8 @@ The canonical implementation source is `frontend/styles/tokens.css`, mapped to T
 | `--accent-text` | `#806b50` | `var(--uma-champagne)` |
 | `--destructive` | `#8c2f2f` | `#fca5a5` |
 | `--ring` | `var(--uma-steel)` | `var(--uma-champagne)` |
-| `--sidebar` | `var(--uma-midnight)` | `var(--uma-midnight)` |
-| `--sidebar-foreground` | `var(--uma-ivory)` | `var(--uma-ivory)` |
+| `--sidebar` | `rgb(244 241 235 / 55%)` | `var(--uma-midnight)` |
+| `--sidebar-foreground` | `var(--uma-midnight)` | `var(--uma-ivory)` |
 | `--journey-surface` | `var(--uma-midnight)` | `var(--uma-midnight)` |
 
 - Scope dark/cinematic overrides to `[data-theme="dark"]` and `[data-theme="cinematic"]` (used by `frontend/app/(public)/layout.tsx` and the left brand panel of `frontend/app/(auth)/layout.tsx`).
@@ -87,7 +89,7 @@ Desaturated, WCAG-oriented light pairs and dark overrides defined in `frontend/s
 | Inspection / Under review (`inspection`) | `#5b4b8a` / `#efebf7` / `#cfc4e8` | `#ddd6fe` / `#3b0764` / `#581c87` |
 | Draft / Inactive / Neutral (`neutral`) | `#475569` / `#f1f5f9` / `#cbd5e1` | `#cbd5e1` / `#1e293b` / `#334155` |
 
-Expose these tokens via `--status-*-fg`, `--status-*-bg`, and `--status-*-border`. Mapped explicitly in `frontend/lib/format.ts`. Always pair icon + Vietnamese label + color (`StatusBadge` in `components/ui/status-badge.tsx`); omit internal enum codes (`showCode={false}`) on end-user operational screens unless an audit view specifically requires them.
+Expose these tokens via `--status-*-fg`, `--status-*-bg`, and `--status-*-border`. Mapped explicitly in `frontend/lib/format.ts`. Always pair a Vietnamese label with color; no icon, as in Figma (`StatusBadge` in `components/ui/status-badge.tsx`); omit internal enum codes (`showCode={false}`) on end-user operational screens unless an audit view specifically requires them.
 
 ## 3. Typography, geometry and layout
 
@@ -100,7 +102,7 @@ Expose these tokens via `--status-*-fg`, `--status-*-bg`, and `--status-*-border
 - Tabular numerals (`.tabular-nums`) for costs, distance, timestamps, KPI values. Keep Vietnamese copy readable; avoid tight tracking on diacritics.
 - Spacing: 4, 8, 12, 16, 24, 32, 48, 64, 96, 128px. Public gutters `clamp(24px, 7vw, 112px)`. App content max width `1440px`.
 - Public cards: 4–12px radius, understated borders. App cards: 12px (`rounded-xl`); controls: 8–10px (`rounded-lg` / `rounded-[10px]`).
-- Authenticated shell (`frontend/components/layout/app-shell.tsx` & `tokens.css`): desktop sidebar `248px` (`--sidebar-width: 248px`), sticky header `64px` (`--topbar-height: 64px` — shows mobile drawer toggle + `UmaStar Operations` + profile email chip), page padding `16–32px`. Mobile uses a slide-out sidebar drawer with `44px` minimum touch targets.
+- Authenticated shells: see §7.2. No top bar on desktop. App content max width `1360px`; touch targets `44px` minimum.
 - Use `lucide-react` line icons; no mixed icon families. Use `44px` minimum touch targets (`min-h-[44px]`) for primary navigation and mobile controls.
 
 ## 4. Public website — immersive camera fly-through
@@ -184,14 +186,12 @@ Native scroll remains active (scrollbar visually hidden only inside `.uma-landin
 
 ### 7.2 Authenticated App (`frontend/app/(app)/`)
 
-- Uses light operational palette by default (Pearl Ivory canvas, Midnight Navy `248px` sidebar, white cards, desaturated status pills). Dark `--journey-surface` (`Card variant="journey"`) is reserved strictly for live shipment corridor/spotlight cards.
-- **Role-based navigation (`frontend/lib/navigation.ts`)**:
-  - `LOGISTICS_MANAGER`: `/dashboard`, `/orders`, `/regulations`, `/vehicles`, `/locations`, `/users`, `/profile`
-  - `TRANSPORT_SPECIALIST`: `/dashboard`, `/regulations`, `/profile`
-  - `FLEET_COORDINATOR`: `/dashboard`, `/trips`, `/vehicles`, `/profile`
-  - `DRIVER` & `ESCORT`: `/dashboard`, `/trips`, `/profile`
-  - `CUSTOMER`: `/dashboard`, `/orders`, `/regulations`, `/profile`
-- **Current implementation status**: `(app)/dashboard/page.tsx` (starter operational overview shell) and `(app)/profile/page.tsx` are implemented with live `authService` integration and `AuthGuard`; role-specific workspace routes (`/orders`, `/regulations`, `/trips`, `/vehicles`, `/locations`, `/users`) are not yet built in `frontend/app/(app)/`. *(Note: `dashboard/page.tsx` still contains starter developer notes/enum badge codes awaiting cleanup when replacing with the role dashboards.)*
+Web roles: Logistics Manager, Transport Specialist, Fleet Coordinator, Customer. **Driver and Escort are a separate React Native app** and get no web workspace.
+
+- **Staff shell (Manager, Specialist, Coordinator)**, `components/layout/staff-shell.tsx`: full-viewport horse backdrop (`--app-backdrop`, `public/images/app-backdrop.jpg`), one large ivory panel (`.uma-glass`, radius 24px, inset 40px on desktop), light `224px` sidebar with grouped items inside the panel, notification button and name chip top-right. Cards inside the panel are translucent white with white borders; dialogs stay opaque. From `lg` up the page itself never scrolls: the panel fits the viewport and only the content area (and the sidebar, if too tall) scrolls.
+- **Customer shell**, `components/layout/customer-shell.tsx`: horse backdrop hero band with a horizontal navigation, content in one centred column on ivory. No sidebar, no dashboard grid; large headings, one primary action per block.
+- Dark `journey` surface is reserved for the single most urgent or live item on a screen.
+- Navigation lives in `frontend/lib/navigation.ts` and follows the Figma sidebars.
 
 ### Role-specific treatment
 
@@ -200,7 +200,7 @@ Native scroll remains active (scrollbar visually hidden only inside `.uma-landin
 | Logistics Manager | KPI, booking/approval queue, route-change & emergency cost approvals, handover sign-off & revenue/OTD reports, locations & staff CRUD, vehicle/regulation oversight | No 3D in core operational flow |
 | Transport Specialist | Horse records, legal/quarantine documents, checklist | No 3D |
 | Fleet & Route Coordinator | Route planning, vehicle assignments, stops, stage progress | 2D map primary; optional pitched overview only |
-| Vehicle Driver / Escort | Mobile assigned itinerary, horses, rest stops, journey/welfare updates | No 3D |
+| Vehicle Driver / Escort | React Native app (not in `frontend/`) | No 3D |
 | Customer | Booking, documents, trip progress, notifications | 2D map + timeline always primary |
 
 ### Tracking and maps
@@ -237,3 +237,19 @@ Use actual trip legs and timestamps. Distinguish planned vs completed vs current
 - [ ] Decide/sync desktop topbar removal (`app-shell.tsx`) if removing the 64px top header to match updated Figma screens, and implement role routes (`/orders`, `/regulations`, `/trips`, `/vehicles`, `/locations`, `/users`).
 
 **Definition of success:** UmaStar feels refined and distinctive before sign-in and crisp, reliable, and role-accurate after sign-in.
+
+## Incidents (Manager)
+
+Redesigned at the user's request; it differs from the Figma frames 03/03c. List: pending route-change proposals first, filters for status, severity and type. Detail: incident card, before/after proposal card, a floating action card whose buttons follow the incident state (`OPEN → HANDLING → RESOLVED`), and a timeline. Reasons and resolution notes are asked in a dialog. Only the dashboard keeps the top-right notification and name chip.
+
+## Documents (Manager)
+
+Redesigned at the user's request; it differs from the Figma frames. List: orders with rejected or missing documents first, then by departure; days left before departure; filtering covers every order, not just one page. Detail: summary card, one tab per horse with the number of unapproved documents, and the shared `ListTable` with problem documents on top. Read-only for the Manager.
+
+## Locations and users (Manager)
+
+Redesigned at the user's request: adding and editing happen in dialogs (there are no `/locations/new` or `/users/new` pages), hiding a location or deactivating / locking an account asks for confirmation, countries show a flag from `flag-icons`.
+
+## Reports (Manager)
+
+Redesigned at the user's request: one currency at a time (never summed), gross profit = quoted price minus actual cost over orders that have an actual cost, quick period presets, an over-quote table and an on-time table by transport type.

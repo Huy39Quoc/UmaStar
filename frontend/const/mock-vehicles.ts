@@ -23,6 +23,16 @@ export const MOCK_VEHICLES: Vehicle[] = [
     updatedAt: "2026-11-28T10:00:00Z",
   },
   {
+    id: "44444444-4444-4444-8444-444444444405",
+    vehicleType: "HORSE_TRUCK",
+    codeOrPlate: "DXB-48213",
+    capacityHorses: 4,
+    carrierName: "Dubai Equine Transport",
+    status: "AVAILABLE",
+    createdAt: "2026-10-20T03:00:00Z",
+    updatedAt: "2026-11-30T08:00:00Z",
+  },
+  {
     id: "44444444-4444-4444-8444-444444444403",
     vehicleType: "AIR_STALL",
     codeOrPlate: "STALL-EK-09A",

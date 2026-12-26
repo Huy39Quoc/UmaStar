@@ -5,3 +5,5 @@ export * from "./mock-regulations";
 export * from "./mock-orders";
 export * from "./landing-data";
 export * from "./globe-geo";
+export * from "./mock-order-details";
+export * from "./mock-manager";

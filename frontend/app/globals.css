@@ -87,3 +87,25 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* App shell theo Figma: nền ảnh đàn ngựa + khung ivory */
+.uma-backdrop {
+  background-color: var(--uma-midnight);
+  background-image: var(--app-backdrop);
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
+}
+
+.uma-glass {
+  --card: var(--glass-card);
+  background-color: var(--glass-panel);
+}
+
+.uma-glass .bg-card {
+  border-color: var(--glass-border);
+}
+
+.uma-glass [role="dialog"] {
+  --card: var(--uma-white);
+}

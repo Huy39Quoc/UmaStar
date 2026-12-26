@@ -189,3 +189,90 @@ export interface Regulation {
   createdAt: string;
   updatedAt: string;
 }
+
+export type TransportType = "DOMESTIC" | "INTERNATIONAL";
+
+export interface OrderPlace {
+  countryId: string;
+  countryName: string;
+  cityId: string;
+  cityName: string;
+  address: string | null;
+}
+
+export interface OrderSummary {
+  id: string;
+  orderCode: string;
+  customerId: string;
+  customerName: string;
+  transportType: TransportType;
+  status: OrderStatus;
+  origin: OrderPlace;
+  destination: OrderPlace;
+  requestedDeparture: string;
+  requestedArrival: string | null;
+  horseCount: number;
+  quotedPrice: number | null;
+  currency: string | null;
+  createdAt: string;
+}
+
+export interface OrderHorse {
+  horseId: string;
+  horseName: string;
+  microchipNo: string;
+  stallNumber: string | null;
+  specialNote: string | null;
+  preTransportNote: string | null;
+  preTransportPhotoUrls: string[];
+}
+
+export interface OrderDetail extends OrderSummary {
+  specialRequirements: string | null;
+  rejectReason: string | null;
+  cancelReason: string | null;
+  approvedAt: string | null;
+  specialist: UserSummary | null;
+  coordinator: UserSummary | null;
+  assignedAt: string | null;
+  horses: OrderHorse[];
+  updatedAt: string;
+}
+
+export interface OrderSearchParams {
+  status?: OrderStatus;
+  transportType?: TransportType;
+  departureFrom?: string;
+  sort?: string;
+  keyword?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface ApproveOrderRequest {
+  quotedPrice: number;
+  currency: string;
+  specialistId: string;
+  coordinatorId: string;
+}
+
+export interface AssignOrderRequest {
+  specialistId?: string;
+  coordinatorId?: string;
+}
+
+export interface SummaryReport {
+  generatedAt: string;
+  ordersByStatus: Partial<Record<OrderStatus, number>>;
+  activeTrips: number;
+  openIncidents: number;
+  highSeverityOpenIncidents: number;
+  pendingRouteChanges: number;
+  last30Days: {
+    from: string;
+    to: string;
+    completedOrders: number;
+    revenue: { currency: string; orderCount: number; totalRevenue: number }[];
+    onTimeRatePercent: number | null;
+  };
+}
