@@ -46,3 +46,17 @@ Các quy chuẩn dưới đây được đúc kết trong quá trình xây dựn
 - Yêu cầu của người dùng khác Figma (như mục 5, 6) thì theo người dùng và cập nhật `DESIGN.md`.
 - **Phạm vi web:** Manager, Chuyên viên, Điều phối, Khách hàng. Driver và Escort là app React Native riêng, không làm trong `frontend/`.
 - **Sửa bố cục xong phải nhìn lại trên trình duyệt** ở khoảng 1536×800: ảnh chụp đủ lớn để thấy lỗi (dải nền lạ, lệch cột, bị cắt), và đo `scrollHeight` so với `clientHeight` khi liên quan đến cuộn. Build qua chưa có nghĩa giao diện đúng.
+
+## 8. Cách làm việc với người dùng
+- Trả lời bằng **tiếng Việt**, ngắn, dễ hiểu; người dùng là frontend developer của dự án.
+- Người dùng chuyển sang màn mới: **nói màn đó để làm gì** (theo backend), chỉ ra chỗ chưa ổn, đề xuất, rồi **đợi duyệt** mới sửa. Đã duyệt thì làm hết đề xuất.
+- Làm xong phải tự bấm thử trên trình duyệt, nói rõ cái gì chưa thử (nhất là backend thật).
+- Chỉ **commit, push** khi người dùng bảo.
+- Cần khóa API, thẻ thanh toán hay đăng ký tài khoản: người dùng tự làm, khóa để trong `.env`, không dán vào chat.
+
+## 9. Quy tắc thao tác đã chốt
+- Thêm và sửa dùng **hộp thoại**, không làm trang riêng.
+- Vô hiệu hóa, khóa, tạm ẩn, từ chối, hủy: **hỏi xác nhận** trước (lý do bắt buộc thì nhập trong hộp thoại đó).
+- Nhãn loại có icon thì đặt icon **trước** chữ.
+- Bảng dùng `ListTable`: đã có sắp xếp, nút Làm mới (bỏ luôn sắp xếp) và khung xương khi tải.
+- Lọc, đếm và sắp xếp phải đúng trên **toàn bộ** dữ liệu, không chỉ trang đang xem. Tiền khác loại không cộng chung.
