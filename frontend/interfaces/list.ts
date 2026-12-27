@@ -19,6 +19,9 @@ export interface ListTableProps<T> {
   rowKey: (row: T) => string;
   /** Có đường dẫn thì cả dòng là một liên kết. */
   rowHref?: (row: T) => string;
+  /** Bấm vào dòng để chọn, dùng khi chi tiết hiện ngay trên trang. */
+  onRowClick?: (row: T) => void;
+  selectedKey?: string;
   minWidth: number;
   /** Đơn vị đếm ở chân bảng: "đơn", "phương tiện"... */
   noun: string;

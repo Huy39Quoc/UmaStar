@@ -253,3 +253,46 @@ Redesigned at the user's request: adding and editing happen in dialogs (there ar
 ## Reports (Manager)
 
 Redesigned at the user's request: one currency at a time (never summed), gross profit = quoted price minus actual cost over orders that have an actual cost, quick period presets, an over-quote table and an on-time table by transport type.
+
+## Fleet Coordinator: planning (frames 02, 02b, 03, 04, 04b–04g)
+
+Routes: `/planning`, `/planning/[id]`, `/trips`, `/trips/[id]`, `/trips/[id]/map`. Differences from Figma:
+
+- No rule or explanation boxes (AGENTS.md §5.8). The confirm card lists only what is still missing.
+- The backend has no trip code, so a trip is shown as order code plus trip number.
+- A trip is created in a dialog from the order detail; frame 04 edits it afterwards.
+- The route map is the shared `RouteMap`, not the dotted drawing.
+
+Missing backend APIs are listed in [BACKEND_GAPS.md](./BACKEND_GAPS.md).
+
+## Fleet Coordinator: tracking (frames 05, 05b–05e)
+
+Routes: `/trips/[id]/tracking` once a trip has departed, `/trips/[id]/map` for both planned and running trips. Differences from Figma:
+
+- Manual milestone (05b) is a dialog, not a page. The "manual" checkbox is gone: the server marks it by itself.
+- Handover and health log are read-only dialogs. A handover has no document code.
+- The incident and route-change cards have no links until the Coordinator incident screens exist.
+- The map draws the planned stops and the current position. A proposed route cannot be drawn: route changes have no coordinates.
+
+## Fleet Coordinator: incidents (frames 06, 06b, 06c, 07)
+
+The Coordinator shares the Manager's incident pages; approve and reject stay with the Manager. Reporting (06c) and proposing a route change (07) are dialogs. Not built because the backend has no API for them: the internal handling note, and the distance and cost comparison of frame 07.
+
+## Fleet Coordinator: overview and vehicles (frames 01, 08, 09)
+
+`/dashboard` renders `CoordinatorOverview`; `/vehicles` is shared with the Manager and gains add, edit and delete for the Coordinator. Vehicle add/edit is a dialog, not frame 09's page; the rule boxes, the "next steps" box and the four count tiles of frame 08 are left out (the counts stay in the page description). Notifications and profile are the shared pages.
+
+## Fleet Coordinator: map-based planning (`/trips/[id]`)
+
+Redesigned at the user's request; it replaces frame 04. The map is the main surface: click or search to add a stop, drag a pin to move it, click a line to switch leg. Each trip of the order is one leg card in the side panel (stops, vehicle cards, times, crew, confirm); changes save at once. A new leg starts with its origin and destination filled in.
+
+## Transport Specialist (frames 01–04, 02b–02f, 03b)
+
+Routes: `/dashboard`, `/documents`, `/documents/[id]`, `/regulations`, `/horses`, plus read-only `/orders/[id]` and `/orders/[id]/journey`. Differences from Figma, most of them requested by the user:
+
+- No rule or explanation boxes (AGENTS.md §5.8), no "read only" chip.
+- `/documents/[id]` follows the order detail layout (also for the Manager): documents grouped by horse with every detail inline, and a floating progress card. No document detail page or popup.
+- Upload, agency submission and result (frame 02c) are dialogs, as is the regulation form (frame 03b).
+- Country flags sit next to country and city names.
+- The journey screen uses the shared `RouteMap`; customs milestones show only passed or not yet.
+- The backend lets a Specialist read and act on every order; the web only shows the assigned ones.

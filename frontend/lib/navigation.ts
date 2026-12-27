@@ -59,7 +59,7 @@ export const APP_NAVIGATION: NavItem[] = [
   },
   {
     label: "Đơn chờ lập chuyến",
-    href: "/orders",
+    href: "/planning",
     icon: "clipboard-list",
     group: "Điều hành",
     roles: ["FLEET_COORDINATOR"],

@@ -36,10 +36,10 @@ export const MOCK_CUSTOMERS: Customer[] = [
 ];
 
 export const MOCK_HORSE_LIST: Horse[] = [
-  { id: "h5", ownerName: "Trường đua Lam Sơn", name: "Storm Dancer", microchipNo: "985112004819209", breed: "Thoroughbred", sex: "STALLION", weightKg: 485 },
-  { id: "h6", ownerName: "Trường đua Lam Sơn", name: "Desert Mirage", microchipNo: "985112004819215", breed: "Thoroughbred", sex: "MARE", weightKg: 472 },
-  { id: "h3", ownerName: "CLB Hoàng Gia", name: "Champagne Comet", microchipNo: "985112004819202", breed: "Thoroughbred", sex: "STALLION", weightKg: 478 },
-  { id: "h1", ownerName: "CLB Đua Ngựa Hoàng Gia", name: "Midnight Sovereign", microchipNo: "985112004819201", breed: "Thoroughbred", sex: "STALLION", weightKg: 492 },
+  { id: "h5", ownerName: "Trường đua Lam Sơn", name: "Storm Dancer", microchipNo: "985112004819209", breed: "Thoroughbred", sex: "STALLION", weightKg: 485, passportNo: "FEI-FR-2025-881", birthDate: "2021-04-14", color: "Nâu đỏ", healthNotes: "Đã tiêm phòng cúm ngựa và uốn ván đầy đủ. Nhạy cảm với tiếng ồn lớn khi lên xe." },
+  { id: "h6", ownerName: "Trường đua Lam Sơn", name: "Desert Mirage", microchipNo: "985112004819215", breed: "Thoroughbred", sex: "MARE", weightKg: 472, passportNo: "FEI-FR-2024-512", birthDate: "2020-03-02", color: "Xám", healthNotes: "Cần cho uống nước định kỳ trên chặng dài." },
+  { id: "h3", ownerName: "CLB Hoàng Gia", name: "Champagne Comet", microchipNo: "985112004819202", breed: "Thoroughbred", sex: "STALLION", weightKg: 478, passportNo: "FEI-VN-2024-207", birthDate: "2020-08-19", color: "Vàng nhạt", healthNotes: "Thể trạng ổn định, đã quen thùng vận chuyển hàng không." },
+  { id: "h1", ownerName: "CLB Hoàng Gia", name: "Midnight Sovereign", microchipNo: "985112004819201", breed: "Thoroughbred", sex: "STALLION", weightKg: 492, passportNo: "FEI-VN-2023-118", birthDate: "2019-05-07", color: "Đen", healthNotes: "Nhạy cảm với tiếng ồn động cơ, kiểm tra thân nhiệt trước khi lên khoang." },
 ];
 
 export const MOCK_REVENUE: RevenueReport = {

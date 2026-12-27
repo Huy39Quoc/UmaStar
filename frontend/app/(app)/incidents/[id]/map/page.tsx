@@ -47,7 +47,7 @@ export default function RouteComparePage() {
   const original = points === route ? undefined : route.map((point) => point.at);
 
   return (
-    <AuthGuard allowedRoles={["LOGISTICS_MANAGER"]}>
+    <AuthGuard allowedRoles={["LOGISTICS_MANAGER", "FLEET_COORDINATOR"]}>
       <div className={ui.PAGE}>
         <StaffHeader
           title="Bản đồ so sánh lộ trình"

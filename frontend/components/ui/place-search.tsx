@@ -1,0 +1,49 @@
+"use client";
+
+import { useState } from "react";
+import { Search } from "lucide-react";
+import { useAsync, useDebounce } from "@/hooks";
+import type { PlaceSearchProps } from "@/interfaces/trip";
+import { searchPlaces } from "@/lib/geoapify";
+
+export function PlaceSearch({ onPick }: PlaceSearchProps) {
+  const [text, setText] = useState("");
+  // Chờ gõ xong mới tìm để đỡ tốn lượt gọi.
+  const query = useDebounce(text.trim(), 500);
+  const { data } = useAsync(async () => (query.length >= 3 ? searchPlaces(query) : []), query);
+  const results = text.trim().length >= 3 ? (data ?? []) : [];
+
+  return (
+    <div className="rounded-xl border bg-card shadow-lg">
+      <label className="flex h-11 items-center gap-2 px-3">
+        <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Tìm địa điểm để thêm điểm dừng"
+          placeholder="Tìm địa điểm để thêm điểm dừng..."
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+        />
+      </label>
+      {results.length > 0 && (
+        <ul className="max-h-56 overflow-y-auto border-t text-xs">
+          {results.map((place) => (
+            <li key={`${place.latitude},${place.longitude}`}>
+              <button
+                type="button"
+                className="w-full px-3 py-2.5 text-left hover:bg-muted"
+                onClick={() => {
+                  setText("");
+                  onPick(place);
+                }}
+              >
+                {place.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

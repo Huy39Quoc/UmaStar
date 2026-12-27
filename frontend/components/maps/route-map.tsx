@@ -6,16 +6,9 @@ import "leaflet/dist/leaflet.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { RouteMapProps } from "@/interfaces/staff";
 import { flightArc } from "@/lib/flight-arc";
-import { fetchTruckRoute, GEOAPIFY_KEY } from "@/lib/geoapify";
+import { fetchTruckRoute } from "@/lib/geoapify";
+import { latLng, MAP_STYLE } from "@/lib/map";
 import { cn } from "@/lib/utils";
-
-// Chưa khai khóa Geoapify thì dùng nền OpenFreeMap và đường thẳng.
-const MAP_STYLE = GEOAPIFY_KEY
-  ? `https://maps.geoapify.com/v1/styles/osm-bright/style.json?apiKey=${GEOAPIFY_KEY}`
-  : "https://tiles.openfreemap.org/styles/liberty";
-
-/** Chuyển sang [vĩ độ, kinh độ] của Leaflet. */
-const latLng = ([lng, lat]: readonly [number, number]): [number, number] => [lat, lng];
 
 /** Tên địa điểm đến từ dữ liệu nên đưa vào bản đồ dạng chữ, không phải HTML. */
 function text(value: string) {

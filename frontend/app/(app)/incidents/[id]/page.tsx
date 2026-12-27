@@ -9,6 +9,7 @@ import { Fact } from "@/components/ui/fact";
 import { LoadState } from "@/components/ui/load-state";
 import { PhotoStrip } from "@/components/ui/photo-strip";
 import { ReasonDialog } from "@/components/ui/reason-dialog";
+import { RouteChangeDialog } from "@/components/ui/route-change-dialog";
 import { StaffHeader } from "@/components/ui/staff-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Timeline } from "@/components/ui/timeline";
@@ -25,7 +26,8 @@ import {
   SEVERITY_META,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { managerService, orderService } from "@/services";
+import { managerService, orderService, tripService } from "@/services";
+import { useAuthStore } from "@/stores";
 import { toast } from "@/stores/toast-store";
 
 const CARD = `${ui.CARD} space-y-[15px]`;
@@ -44,9 +46,14 @@ export default function IncidentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data, error, reload } = useAsync(async () => {
     const [incident, changes] = await Promise.all([managerService.incident(id), managerService.routeChanges(id)]);
-    return { incident, change: changes[0], order: await orderService.get(incident.orderId) };
+    const order = await orderService.get(incident.orderId);
+    // Điều phối viên cần chuyến của sự cố để mở màn theo dõi và đề xuất đổi lộ trình.
+    const trips = useAuthStore.getState().user?.role === "FLEET_COORDINATOR" ? await tripService.list() : [];
+    const trip = trips.find((t) => t.orderId === incident.orderId && t.sequenceNo === incident.tripSequenceNo);
+    return { incident, change: changes[0], order, trip };
   }, id);
-  const [dialog, setDialog] = useState<"reject" | "resolve" | null>(null);
+  const [dialog, setDialog] = useState<"reject" | "resolve" | "propose" | null>(null);
+  const coordinator = useAuthStore((s) => s.user?.role === "FLEET_COORDINATOR");
   const [busy, setBusy] = useState(false);
   const loaded = data?.incident.id === id ? data : undefined;
 
@@ -66,13 +73,15 @@ export default function IncidentDetailPage() {
 
   if (!loaded) return <LoadState error={error} onRetry={reload} />;
 
-  const { incident, change, order } = loaded;
+  const { incident, change, order, trip } = loaded;
   const pending = change?.status === "PENDING";
   const code = incident.id.slice(0, 8).toUpperCase();
   // Giờ đến lúc đề xuất nằm trong chuỗi lộ trình cũ; không có thì lấy giờ đến của đơn.
   const oldEta = change?.oldRouteSummary?.match(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/)?.[0] ?? order.requestedArrival;
   const oldRoute = change?.oldRouteSummary?.replace(/\s*\(dự kiến kết thúc [^)]*\)/, "");
   const shift = etaShift(oldEta, change?.newEta);
+  // Đề xuất được khi chuyến đang chạy, sự cố còn mở và không có đề xuất đang chờ.
+  const proposable = incident.status !== "RESOLVED" && !pending && (trip?.status === "DEPARTED" || trip?.status === "IN_TRANSIT");
   const events = [
     { title: "Báo sự cố", time: formatDateTime(incident.reportedAt), by: incident.reportedByName },
     ...(change ? [{ title: "Đề xuất đổi lộ trình", time: formatDateTime(change.requestedAt), by: change.requestedByName }] : []),
@@ -92,7 +101,7 @@ export default function IncidentDetailPage() {
   ];
 
   return (
-    <AuthGuard allowedRoles={["LOGISTICS_MANAGER"]}>
+    <AuthGuard allowedRoles={["LOGISTICS_MANAGER", "FLEET_COORDINATOR"]}>
       <div className={ui.PAGE}>
         <StaffHeader
           title={`${INCIDENT_TYPE_LABELS[incident.incidentType]} · ${code}`}
@@ -101,8 +110,11 @@ export default function IncidentDetailPage() {
           <Link href="/incidents" className={ui.HEADER_BUTTON}>
             ← Danh sách sự cố
           </Link>
-          <Link href={`/orders/${order.id}`} className={ui.HEADER_BUTTON}>
-            Xem đơn
+          <Link
+            href={coordinator ? (trip ? `/trips/${trip.id}/tracking` : `/planning/${order.id}`) : `/orders/${order.id}`}
+            className={ui.HEADER_BUTTON}
+          >
+            {coordinator && trip ? "Xem chuyến" : "Xem đơn"}
           </Link>
           <Link href={`/incidents/${id}/map`} className={ui.HEADER_BUTTON}>
             Xem bản đồ
@@ -160,7 +172,7 @@ export default function IncidentDetailPage() {
           <div ref={floatFollow} className="space-y-[15px] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]">
             <section className={cn(CARD, "shadow-[0_18px_40px_-18px_rgba(16,24,40,0.35)]")}>
               <h2 className="text-[15px] font-semibold">
-                {pending ? "Chờ bạn duyệt" : incident.status === "RESOLVED" ? "Sự cố đã đóng" : "Xử lý sự cố"}
+                {pending ? (coordinator ? "Chờ Manager duyệt" : "Chờ bạn duyệt") : incident.status === "RESOLVED" ? "Sự cố đã đóng" : "Xử lý sự cố"}
               </h2>
               {change && (
                 <div className="grid grid-cols-2 gap-3">
@@ -168,7 +180,7 @@ export default function IncidentDetailPage() {
                   <Fact label="Thay đổi giờ đến" value={shift ?? "—"} />
                 </div>
               )}
-              {pending && change && (
+              {pending && change && !coordinator && (
                 <div className="flex gap-2.5">
                   <Button
                     className="flex-1"
@@ -182,6 +194,11 @@ export default function IncidentDetailPage() {
                   </Button>
                 </div>
               )}
+              {coordinator && proposable && (
+                <Button className="w-full" disabled={busy} onClick={() => setDialog("propose")}>
+                  Đề xuất đổi lộ trình
+                </Button>
+              )}
               {incident.status === "OPEN" && (
                 <Button
                   variant={pending ? "outline" : "primary"}
@@ -193,7 +210,7 @@ export default function IncidentDetailPage() {
                 </Button>
               )}
               {incident.status === "HANDLING" && (
-                <Button variant={pending ? "outline" : "primary"} className="w-full" disabled={busy} onClick={() => setDialog("resolve")}>
+                <Button variant={pending || coordinator ? "outline" : "primary"} className="w-full" disabled={busy || (coordinator && pending)} onClick={() => setDialog("resolve")}>
                   Đóng sự cố
                 </Button>
               )}
@@ -218,6 +235,14 @@ export default function IncidentDetailPage() {
             busy={busy}
             onClose={() => setDialog(null)}
             onConfirm={(text) => void run(() => managerService.decideRouteChange(change.id, "reject", text), "Đã từ chối phương án")}
+          />
+        )}
+        {dialog === "propose" && (
+          <RouteChangeDialog
+            currency={order.currency ?? "USD"}
+            busy={busy}
+            onClose={() => setDialog(null)}
+            onSave={(input) => void run(() => managerService.proposeRouteChange(id, input), "Đã gửi đề xuất cho Manager")}
           />
         )}
         {dialog === "resolve" && (

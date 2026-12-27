@@ -7,3 +7,4 @@ export * from "./landing-data";
 export * from "./globe-geo";
 export * from "./mock-order-details";
 export * from "./mock-manager";
+export * from "./mock-trips";

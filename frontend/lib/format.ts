@@ -201,12 +201,21 @@ export const AGENCY_LABELS = {
   QUARANTINE_UNIT: "Đơn vị kiểm dịch",
 } as const;
 
+export const HORSE_CONDITION_META = {
+  STABLE: { label: "Ổn định", tone: "success" },
+  NOT_EATING: { label: "Bỏ ăn", tone: "warning" },
+  STRESSED: { label: "Căng thẳng", tone: "warning" },
+  CLIMATE_CHANGE: { label: "Phản ứng khí hậu", tone: "warning" },
+} as const;
+
+export const CONDITION_STAGE_LABELS = { PRE_DEPARTURE: "Trước khi đi", IN_TRANSIT: "Trên đường", ON_ARRIVAL: "Khi đến" } as const;
+
 export const HORSE_SEX_LABELS = {
-  STALLION: "Đực (Stallion)",
-  MARE: "Cái (Mare)",
-  GELDING: "Thiến (Gelding)",
-  COLT: "Đực non (Colt)",
-  FILLY: "Cái non (Filly)",
+  STALLION: "Đực",
+  MARE: "Cái",
+  GELDING: "Thiến",
+  COLT: "Đực non",
+  FILLY: "Cái non",
 } as const;
 
 /** Backend ghi giờ dạng ISO vào chuỗi mô tả lộ trình cũ; đổi sang giờ hiển thị. */

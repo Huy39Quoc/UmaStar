@@ -1,3 +1,4 @@
+import type { Regulation } from "@/types/domain";
 import type {
   ApprovalStatus,
   CustomerType,
@@ -88,7 +89,13 @@ export interface Horse {
   breed: string | null;
   sex: HorseSex | null;
   weightKg: number | null;
+  passportNo?: string | null;
+  birthDate?: string | null;
+  color?: string | null;
+  healthNotes?: string | null;
 }
+
+export type TrackingIncident = Pick<Incident, "id" | "incidentType" | "severity" | "status" | "description" | "horseName" | "reportedAt">;
 
 export interface StaffUserInput {
   fullName: string;
@@ -164,6 +171,30 @@ export interface OnTimeReport {
   }[];
 }
 
+export type DocumentAgency = "MINISTRY_OF_AGRICULTURE" | "CUSTOMS" | "QUARANTINE_UNIT";
+
+export type RegulationInput = Pick<
+  Regulation,
+  "countryId" | "cityId" | "checkpointName" | "requirementType" | "description" | "requiredDocTypes" | "quarantineDays" | "effectiveDate" | "active"
+>;
+
+/** Quốc gia / thành phố để chọn, lấy từ API công khai (mọi vai trò gọi được). */
+export interface PlaceOption {
+  id: string;
+  /** Chỉ quốc gia mới có. */
+  isoCode?: string;
+  name: string;
+  nameVi?: string | null;
+}
+
+export interface DocumentUploadInput {
+  file: File;
+  docNumber: string;
+  issueDate?: string;
+  expiryDate?: string;
+  docTypeOther?: string;
+}
+
 export interface DocumentChecklist {
   orderId: string;
   orderCode: string;
@@ -184,7 +215,7 @@ export interface DocumentChecklist {
       issueDate: string | null;
       expiryDate: string | null;
       rejectReason: string | null;
-      agency: "MINISTRY_OF_AGRICULTURE" | "CUSTOMS" | "QUARANTINE_UNIT" | null;
+      agency: DocumentAgency | null;
       agencyRefNo: string | null;
       uploadedByName: string | null;
       verifiedByName: string | null;
@@ -209,6 +240,7 @@ export interface TripTracking {
     plannedArrival: string | null;
     actualArrival: string | null;
   }[];
+  openIncidents?: TrackingIncident[];
 }
 
 export interface Handover {
@@ -223,4 +255,23 @@ export interface Handover {
   confirmedByCustomer: boolean;
   rating: number | null;
   feedback: string | null;
+}
+
+export type LegalDocument = DocumentChecklist["horses"][number]["documents"][number];
+
+export interface IncidentInput {
+  incidentType: IncidentType;
+  severity: Severity;
+  description: string;
+  horseId: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  photoUrl: string | null;
+}
+
+export interface RouteChangeInput {
+  reason: string;
+  newRouteSummary: string;
+  extraCost: number;
+  newEta: string;
 }

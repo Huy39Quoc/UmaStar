@@ -19,6 +19,6 @@ export interface LoadStateProps {
 
 export interface FactProps {
   label: string;
-  value: string;
+  value: ReactNode;
   hint?: string | null;
 }

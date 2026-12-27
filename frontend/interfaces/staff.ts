@@ -3,7 +3,7 @@ import type { Customer, Horse } from "@/types/manager";
 
 export interface StaffHeaderProps {
   title: string;
-  description: string;
+  description: ReactNode;
   children?: ReactNode;
 }
 

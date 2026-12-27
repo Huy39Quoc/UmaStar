@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { LogOut, Menu, X } from "lucide-react";
 import { HeaderActions } from "@/components/layout/header-actions";
 import { NavIcon } from "@/components/layout/nav-icon";
+import { useSpecialistBadges } from "@/hooks/use-specialist-badges";
 import type { ShellProps } from "@/interfaces/app-shell";
 import { ROLE_SHORT, ROLE_TAGLINES } from "@/lib/format";
 import { getNavForRole } from "@/lib/navigation";
@@ -19,6 +20,7 @@ export function StaffShell({ children, onLogout, loggingOut }: ShellProps) {
   const [open, setOpen] = useState(false);
 
   const items = getNavForRole(user?.role);
+  const badges = useSpecialistBadges(pathname);
   const mainRef = useRef<HTMLElement>(null);
 
   // Vùng nội dung tự cuộn nên Next không đưa về đầu trang giúp khi đổi màn.
@@ -70,6 +72,11 @@ export function StaffShell({ children, onLogout, loggingOut }: ShellProps) {
                     >
                       <NavIcon name={item.icon} />
                       <span className="truncate">{item.label}</span>
+                      {badges[item.href] !== undefined && (
+                        <span className="-mr-2 ml-auto rounded-full bg-muted px-1 font-mono text-[11px] font-semibold tabular-nums">
+                          {String(badges[item.href]).padStart(2, "0")}
+                        </span>
+                      )}
                     </Link>
                   </Fragment>
                 );

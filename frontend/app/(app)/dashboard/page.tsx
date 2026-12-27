@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { Inbox } from "lucide-react";
+import { CoordinatorOverview } from "@/components/ui/coordinator-overview";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadState } from "@/components/ui/load-state";
+import { SpecialistOverview } from "@/components/ui/specialist-overview";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useAsync } from "@/hooks";
 import { INCIDENT_TYPE_LABELS, ORDER_STATUS_META, ROLE_LABELS } from "@/lib/format";
@@ -42,6 +44,10 @@ export default function DashboardPage() {
   }, String(isManager));
 
   if (!user) return null;
+
+  if (user.role === "TRANSPORT_SPECIALIST") return <SpecialistOverview userId={user.id} />;
+
+  if (user.role === "FLEET_COORDINATOR") return <CoordinatorOverview />;
 
   if (!isManager) {
     const mobile = user.role === "DRIVER" || user.role === "ESCORT";

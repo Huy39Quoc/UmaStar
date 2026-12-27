@@ -26,3 +26,24 @@ export function fetchTruckRoute(points: readonly LngLat[]): Promise<LngLat[] | n
   }
   return result;
 }
+
+export interface Place {
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
+async function geocode(path: string): Promise<Place[]> {
+  if (!GEOAPIFY_KEY) return [];
+  const response = await fetch(`https://api.geoapify.com/v1/geocode/${path}&lang=vi&format=json&apiKey=${GEOAPIFY_KEY}`);
+  if (!response.ok) return [];
+  const data = (await response.json()) as { results?: { formatted: string; lat: number; lon: number }[] };
+  // Backend giới hạn tên địa điểm 255 ký tự.
+  return (data.results ?? []).map((item) => ({ name: item.formatted.slice(0, 255), latitude: item.lat, longitude: item.lon }));
+}
+
+export const searchPlaces = (text: string) => geocode(`autocomplete?text=${encodeURIComponent(text)}&limit=5`);
+
+/** Tên của một điểm bấm trên bản đồ; `null` nếu không tra được. */
+export const placeAt = (latitude: number, longitude: number) =>
+  geocode(`reverse?lat=${latitude}&lon=${longitude}`).then((places) => places[0]?.name ?? null);

@@ -34,6 +34,11 @@ function mockStaff(id: string | undefined) {
   return user ? { id: user.id, fullName: user.fullName, email: user.email, role: user.role } : undefined;
 }
 
+/** Chế độ mẫu: đủ giấy tờ thì đơn tự sang Sẵn sàng, như máy chủ. */
+export function markMockOrderReady(id: string) {
+  updateMock(id, { status: "READY" });
+}
+
 export const orderService = {
   async search(params: OrderSearchParams): Promise<PageResponse<OrderSummary>> {
     if (!APP_CONFIG.useMock) return ordersApi.search(params);

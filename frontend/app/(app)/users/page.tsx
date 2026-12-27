@@ -86,7 +86,7 @@ export default function UsersPage() {
             value: keyword,
             onChange: setKeyword,
             label: "Tìm kiếm",
-            placeholder: tab === "horses" ? "Tìm tên ngựa, vi mạch, chủ..." : "Tìm họ tên, email, số điện thoại...",
+            placeholder: tab === "horses" ? "Tìm tên ngựa, mã chip, chủ..." : "Tìm họ tên, email, số điện thoại...",
           }}
         >
           {tab === "staff" && (

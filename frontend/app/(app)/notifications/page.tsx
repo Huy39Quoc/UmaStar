@@ -30,6 +30,7 @@ export default function NotificationsPage() {
   async function open(item: Notification) {
     if (!item.read) await mark(() => managerService.readNotification(item.id));
     if (item.orderId && role === "LOGISTICS_MANAGER") router.push(`/orders/${item.orderId}`);
+    if (item.orderId && role === "FLEET_COORDINATOR") router.push(`/planning/${item.orderId}`);
   }
 
   return (

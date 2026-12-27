@@ -16,7 +16,7 @@ const PAGE_SIZE = 10;
  * Bảng danh sách dùng chung. Từ `lg` thẻ bảng luôn cao hết phần còn lại của khung (ít dòng thì để trống),
  * hàng tên cột và chân bảng đứng yên, chỉ các dòng cuộn.
  */
-export function ListTable<T>({ columns, rows, rowKey, rowHref, minWidth, noun, loading, error, onRetry, emptyText, paging, serverSort }: ListTableProps<T>) {
+export function ListTable<T>({ columns, rows, rowKey, rowHref, onRowClick, selectedKey, minWidth, noun, loading, error, onRetry, emptyText, paging, serverSort }: ListTableProps<T>) {
   const router = useRouter();
   const [localPage, setLocalPage] = useState(0);
   const [localSort, setLocalSort] = useState("");
@@ -125,6 +125,18 @@ export function ListTable<T>({ columns, rows, rowKey, rowHref, minWidth, noun, l
               >
                 {cells}
               </Link>
+            ) : onRowClick ? (
+              <button
+                type="button"
+                key={rowKey(row)}
+                onClick={() => onRowClick(row)}
+                aria-pressed={rowKey(row) === selectedKey}
+                // Hai nền loại trừ nhau vì `cn` không gộp class.
+                className={cn(rowClass, "w-full text-left", rowKey(row) === selectedKey ? "bg-uma-white/80" : "hover:bg-uma-white/50")}
+                style={template}
+              >
+                {cells}
+              </button>
             ) : (
               <div key={rowKey(row)} className={rowClass} style={template}>
                 {cells}

@@ -14,3 +14,7 @@ export interface CityDialogProps {
   onClose: () => void;
   onSaved: () => void;
 }
+
+export interface CountryFlagProps {
+  iso?: string;
+}

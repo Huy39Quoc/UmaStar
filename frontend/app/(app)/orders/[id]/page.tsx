@@ -12,11 +12,13 @@ import { Modal } from "@/components/ui/modal";
 import { PhotoStrip } from "@/components/ui/photo-strip";
 import { ReasonDialog } from "@/components/ui/reason-dialog";
 import { Select } from "@/components/ui/select";
+import { SpecialistOrder } from "@/components/ui/specialist-order";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useAsync } from "@/hooks";
 import { floatFollow } from "@/hooks/use-float-follow";
 import { formatDateTime, ORDER_STATUS_META } from "@/lib/format";
 import { managerService, orderService } from "@/services";
+import { useAuthStore } from "@/stores";
 import { toast } from "@/stores/toast-store";
 import type { OrderDetail, OrderPlace, OrderStatus } from "@/types/domain";
 
@@ -32,15 +34,17 @@ const placeName = (place: OrderPlace) => `${place.cityName} · ${place.countryNa
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const order = useAsync(() => orderService.get(id), id);
+  const specialist = useAuthStore((s) => s.user?.role === "TRANSPORT_SPECIALIST");
+  // Chuyên viên không có quyền gọi danh sách nhân sự và khách hàng.
   const extra = useAsync(
-    () =>
-      Promise.all([
+    async () =>
+      specialist ? undefined : Promise.all([
         orderService.staff("TRANSPORT_SPECIALIST"),
         orderService.staff("FLEET_COORDINATOR"),
         managerService.customers(),
         managerService.horses(),
       ]),
-    "order-extra",
+    `order-extra:${specialist}`,
   );
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState("USD");
@@ -92,6 +96,14 @@ export default function OrderDetailPage() {
 
   if (!data) {
     return <LoadState error={order.error} onRetry={order.reload} />;
+  }
+
+  if (specialist) {
+    return (
+      <AuthGuard allowedRoles={["TRANSPORT_SPECIALIST"]}>
+        <SpecialistOrder order={data} />
+      </AuthGuard>
+    );
   }
 
   const pending = data.status === "PENDING";
@@ -193,7 +205,7 @@ export default function OrderDetailPage() {
                       <h3 className="text-[13px] font-semibold">
                         {index + 1}. {title.join(" · ")}
                       </h3>
-                      <p className="font-mono text-xs text-muted-foreground">Microchip: {horse.microchipNo}</p>
+                      <p className="font-mono text-xs text-muted-foreground">Mã chip: {horse.microchipNo}</p>
                     </div>
                     {horse.preTransportNote && (
                       <p className="text-xs leading-[17px] text-muted-foreground">

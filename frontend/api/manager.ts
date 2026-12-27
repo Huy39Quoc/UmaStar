@@ -10,8 +10,12 @@ import type {
   CostReport,
   CountryInput,
   CountryRecord,
+  DocumentAgency,
   Customer,
   DocumentChecklist,
+  DocumentUploadInput,
+  PlaceOption,
+  RegulationInput,
   Handover,
   Horse,
   Incident,
@@ -20,6 +24,8 @@ import type {
   OnTimeReport,
   RevenueReport,
   RouteChange,
+  IncidentInput,
+  RouteChangeInput,
   StaffUserInput,
   TripTracking,
 } from "@/types/manager";
@@ -43,6 +49,9 @@ export const managerApi = {
   incident: (id: string) => apiRequest<Incident>(`/incidents/${enc(id)}`),
   setIncidentStatus: (id: string, status: IncidentStatus, resolutionNote: string) =>
     apiRequest<Incident>(`/incidents/${enc(id)}/status`, { method: "PATCH", body: { status, resolutionNote } }),
+  reportIncident: (tripId: string, body: IncidentInput) => apiRequest<Incident>(`/trips/${enc(tripId)}/incidents`, { method: "POST", body }),
+  proposeRouteChange: (incidentId: string, body: RouteChangeInput) =>
+    apiRequest<RouteChange>(`/incidents/${enc(incidentId)}/route-change`, { method: "POST", body }),
   routeChanges: (incidentId?: string) => page<RouteChange>("/route-changes", { incidentId }),
   decideRouteChange: (id: string, action: "approve" | "reject", decisionNote: string) =>
     apiRequest<RouteChange>(`/route-changes/${enc(id)}/${action}`, { method: "POST", body: { decisionNote } }),
@@ -65,6 +74,32 @@ export const managerApi = {
       body,
     }),
   documents: (orderId: string) => apiRequest<DocumentChecklist>(`/orders/${enc(orderId)}/documents`),
+  uploadDocument: (id: string, input: DocumentUploadInput) => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(input)) if (value) form.append(key, value);
+    return apiRequest(`/documents/${enc(id)}/upload`, { method: "POST", body: form });
+  },
+  submitDocument: (id: string, agency: DocumentAgency, agencyRefNo: string) =>
+    apiRequest(`/documents/${enc(id)}/submit`, { method: "PATCH", body: { agency, agencyRefNo } }),
+  reviewDocument: (id: string, rejectReason: string | null) =>
+    apiRequest(`/documents/${enc(id)}/review`, {
+      method: "PATCH",
+      body: rejectReason ? { decision: "REJECTED", rejectReason } : { decision: "APPROVED" },
+    }),
+  remindDocuments: (orderId: string) => apiRequest(`/orders/${enc(orderId)}/documents/remind`, { method: "POST" }),
+  allRegulations: async () => {
+    const first = await page<Regulation>("/regulations");
+    const rest = await Promise.all(Array.from({ length: Math.max(first.totalPages - 1, 0) }, (_, i) => page<Regulation>("/regulations", { page: i + 1 })));
+    return [first, ...rest].flatMap((res) => res.content);
+  },
+  saveRegulation: (id: string | null, body: RegulationInput) =>
+    apiRequest<Regulation>(id ? `/regulations/${enc(id)}` : "/regulations", { method: id ? "PUT" : "POST", body }),
+  deactivateRegulation: (id: string) => apiRequest(`/regulations/${enc(id)}`, { method: "DELETE" }),
+  placeCountries: async () => {
+    const scopes = await Promise.all(["DOMESTIC", "INTERNATIONAL"].map((scope) => apiRequest<PlaceOption[]>(`/countries?scope=${scope}`)));
+    return scopes.flat();
+  },
+  placeCities: (countryId: string) => apiRequest<PlaceOption[]>(`/countries/${enc(countryId)}/cities`),
   regulations: (countryId: string) => page<Regulation>("/regulations", { countryId, active: true }),
   tracking: (orderId: string) => apiRequest<{ trips: TripTracking[] }>(`/orders/${enc(orderId)}/tracking`),
   handover: (tripId: string) => apiRequest<Handover>(`/trips/${enc(tripId)}/handover`),

@@ -7,6 +7,7 @@ import { AuthGuard } from "@/components/auth/auth-guard";
 import { RouteMap } from "@/components/maps/route-map";
 import { LoadState } from "@/components/ui/load-state";
 import { PillTabs } from "@/components/ui/pill-tabs";
+import { SpecialistJourney } from "@/components/ui/specialist-journey";
 import { StaffHeader } from "@/components/ui/staff-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useAsync } from "@/hooks";
@@ -14,11 +15,27 @@ import * as ui from "@/lib/figma-classes";
 import { formatCurrency, formatDateTime, TRIP_STATUS_META } from "@/lib/format";
 import { stopCoordinates } from "@/lib/geo-places";
 import { cn } from "@/lib/utils";
-import { managerService, orderService } from "@/services";
+import { managerService, orderService, tripService } from "@/services";
+import { useAuthStore } from "@/stores";
 
 export default function OrderTrackingPage() {
   const { id } = useParams<{ id: string }>();
+  const specialist = useAuthStore((s) => s.user?.role === "TRANSPORT_SPECIALIST");
   const { data, error, reload } = useAsync(async () => {
+    // Chuyên viên không gọi được API sự cố, đổi tuyến và phương tiện.
+    if (specialist) {
+      const [order, trips] = await Promise.all([orderService.get(id), managerService.tracking(id)]);
+      const [open, logs] = await Promise.all([managerService.openIncidents(id, trips), Promise.all(trips.map((t) => tripService.horseConditions(t.tripId)))]);
+      return {
+        order,
+        trips,
+        vehicles: [],
+        incident: undefined,
+        change: undefined,
+        open,
+        logs: logs.flat().sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)),
+      };
+    }
     const [order, trips, incidents, changes, vehicles] = await Promise.all([
       orderService.get(id),
       managerService.tracking(id),
@@ -32,8 +49,10 @@ export default function OrderTrackingPage() {
       vehicles,
       incident: incidents.find((i) => i.orderId === id && i.status !== "RESOLVED"),
       change: changes.find((c) => c.orderId === id && c.status === "PENDING"),
+      open: [],
+      logs: [],
     };
-  }, id);
+  }, `${id}:${specialist}`);
   const [leg, setLeg] = useState("all");
   const loaded = data?.order.id === id ? data : undefined;
 
@@ -41,7 +60,7 @@ export default function OrderTrackingPage() {
   const { order, trips, vehicles, incident, change } = loaded;
   const trip = trips.find((t) => t.status === "DEPARTED" || t.status === "IN_TRANSIT") ?? trips[trips.length - 1];
   const gps = trip?.currentLat != null && trip.currentLng != null ? ([trip.currentLng, trip.currentLat] as const) : null;
-  const byRoad = (item: (typeof trips)[number]) => vehicles.find((v) => v.codeOrPlate === item.vehicleCodeOrPlate)?.vehicleType === "HORSE_TRUCK";
+  const byRoad = (item: (typeof trips)[number]) => (specialist && order.transportType === "DOMESTIC") || vehicles.find((v) => v.codeOrPlate === item.vehicleCodeOrPlate)?.vehicleType === "HORSE_TRUCK";
   const vehicleName = (item: (typeof trips)[number]) => `${byRoad(item) ? "Xe tải" : "Máy bay"} ${item.vehicleCodeOrPlate}`;
   const shown = trips.filter((t) => leg === "all" || String(t.sequenceNo) === leg);
   // Cuối chuyến này là đầu chuyến kế tiếp nên chỉ đánh số mỗi nơi một lần.
@@ -56,6 +75,23 @@ export default function OrderTrackingPage() {
   const legs = shown.map((t) => ({ stops: t.stops.map(stopCoordinates).filter((at) => at !== undefined), byRoad: byRoad(t) }));
   const markers =
     gps && shown.includes(trip) ? [{ at: gps, label: "Vị trí hiện tại", mark: "•" }] : [];
+  if (specialist) {
+    return (
+      <AuthGuard allowedRoles={["TRANSPORT_SPECIALIST"]}>
+        <SpecialistJourney
+          order={order}
+          trips={trips}
+          trip={trip}
+          incidents={loaded.open}
+          logs={loaded.logs}
+          leg={leg}
+          onLegChange={setLeg}
+          shown={shown}
+          map={{ points, legs, markers }}
+        />
+      </AuthGuard>
+    );
+  }
   const facts = [
     ["Khách hàng & Tuyến", `${order.customerName} · ${order.origin.cityName} → ${order.destination.cityName} · ${order.horseCount} ngựa`],
     [
