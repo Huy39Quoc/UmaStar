@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import type { DocumentActionDialogProps } from "@/interfaces/document";
 import { FIELD, LABEL } from "@/lib/figma-classes";
-import { DOC_TYPE_LABELS } from "@/lib/format";
+import { documentName } from "@/lib/format";
 import { managerService } from "@/services";
 
 export function DocumentReviewDialog({ doc, horseName, busy, onSubmit, onClose }: DocumentActionDialogProps) {
@@ -15,7 +15,7 @@ export function DocumentReviewDialog({ doc, horseName, busy, onSubmit, onClose }
   const ready = decision !== "" && (!rejecting || reason.trim() !== "");
 
   return (
-    <Modal open onClose={onClose} title="Ghi kết quả thẩm định" description={`${horseName} · ${DOC_TYPE_LABELS[doc.docType]} · ${doc.agencyRefNo ?? ""}`}>
+    <Modal open onClose={onClose} title="Ghi kết quả thẩm định" description={`${horseName} · ${documentName(doc)} · ${doc.agencyRefNo ?? ""}`}>
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -35,7 +35,7 @@ export function DocumentReviewDialog({ doc, horseName, busy, onSubmit, onClose }
         {rejecting && (
           <label className={LABEL}>
             Lý do từ chối *
-            <input required maxLength={500} className={FIELD} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <input required maxLength={1000} className={FIELD} value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
         )}
         <div className="flex justify-end gap-2.5">

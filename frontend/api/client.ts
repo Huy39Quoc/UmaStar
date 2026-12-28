@@ -34,6 +34,8 @@ export interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
   /** Skip attaching Authorization header (for public auth endpoints) */
   isPublic?: boolean;
+  /** Trả về nội dung tệp thay vì JSON. */
+  asBlob?: boolean;
   /** Internal retry guard to prevent infinite refresh loops */
   _retried?: boolean;
 }
@@ -109,7 +111,7 @@ export async function apiRequest<T>(
   endpoint: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
-  const { body, headers, isPublic = false, _retried = false, ...rest } = options;
+  const { body, headers, isPublic = false, asBlob = false, _retried = false, ...rest } = options;
 
   const url = endpoint.startsWith("http")
     ? endpoint
@@ -171,5 +173,5 @@ export async function apiRequest<T>(
     return undefined as T;
   }
 
-  return (await response.json()) as T;
+  return (asBlob ? await response.blob() : await response.json()) as T;
 }

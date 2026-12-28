@@ -8,6 +8,7 @@ import type {
   TransportType,
   TripStatus,
 } from "@/types/domain";
+import type { StopStatus, StopType } from "@/types/trip";
 
 export type Severity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 export type IncidentStatus = "OPEN" | "HANDLING" | "RESOLVED";
@@ -157,11 +158,14 @@ export interface CostReport {
 }
 
 export interface OnTimeReport {
+  toleranceMinutes: number;
   deliveredTrips: number;
+  scheduledTrips: number;
   onTimeTrips: number;
   lateTrips: number;
   onTimeRatePercent: number | null;
   averageDelayMinutes: number | null;
+  maxDelayMinutes: number | null;
   byTransportType: {
     transportType: TransportType;
     scheduledTrips: number;
@@ -209,6 +213,8 @@ export interface DocumentChecklist {
     documents: {
       id: string;
       docType: DocType;
+      /** Giấy tờ khác là giấy gì. */
+      docTypeOther?: string | null;
       approvalStatus: ApprovalStatus;
       docNumber: string | null;
       fileUrl: string | null;
@@ -219,27 +225,58 @@ export interface DocumentChecklist {
       agencyRefNo: string | null;
       uploadedByName: string | null;
       verifiedByName: string | null;
+      submittedAt?: string | null;
+      approvedAt?: string | null;
     }[];
   }[];
 }
+
+export interface TripStatusLog {
+  id: string;
+  stopId: string | null;
+  /** Điều phối viên nhập thay tổ hiện trường. */
+  manual?: boolean;
+  /** Ảnh biên bản tại mốc này. */
+  photoUrl: string | null;
+  stopLocationName: string | null;
+  status: "DEPARTED" | "ARRIVED_STOP" | "CUSTOMS_CLEARED" | "DELIVERED" | "STOP_SKIPPED" | "STOP_REVERTED";
+  reportedByName: string | null;
+  reportedAt: string;
+  note: string | null;
+}
+
+export type RevenueGroupBy = "MONTH" | "CUSTOMER" | "TRANSPORT_TYPE";
 
 export interface TripTracking {
   tripId: string;
   sequenceNo: number;
   status: TripStatus;
   vehicleCodeOrPlate: string;
+  plannedStart?: string | null;
+  actualStart?: string | null;
+  plannedEnd?: string | null;
+  actualEnd?: string | null;
   currentLat: number | null;
   currentLng: number | null;
   lastLocationAt: string | null;
   stops: {
     id: string;
     sequenceNo: number;
+    stopType?: StopType;
+    /** Tên loại điểm dừng khi `stopType` là OTHER. */
+    customTypeName?: string | null;
     locationName: string;
     latitude: number | null;
     longitude: number | null;
     plannedArrival: string | null;
+    plannedDeparture?: string | null;
     actualArrival: string | null;
+    actualDeparture?: string | null;
+    status: StopStatus;
   }[];
+  statusLogs: TripStatusLog[];
+  /** Các điểm GPS đã đi qua, theo thứ tự thời gian. */
+  path: { latitude: number; longitude: number }[];
   openIncidents?: TrackingIncident[];
 }
 
@@ -253,6 +290,7 @@ export interface Handover {
   handedOverByName: string;
   handedOverAt: string;
   confirmedByCustomer: boolean;
+  confirmedAt: string | null;
   rating: number | null;
   feedback: string | null;
 }

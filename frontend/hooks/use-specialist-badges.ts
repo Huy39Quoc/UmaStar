@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useAsync } from "@/hooks/use-async";
-import { REGULATIONS_CHANGED } from "@/lib/regulation-rules";
+import { isInEffect, REGULATIONS_CHANGED } from "@/lib/regulation-rules";
 import { managerService } from "@/services";
 import { useAuthStore } from "@/stores";
 
@@ -12,7 +12,7 @@ export function useSpecialistBadges(pathname: string): Record<string, number> {
   const id = user?.role === "TRANSPORT_SPECIALIST" ? user.id : "";
   // shortcut: số đơn chỉ tải một lần mỗi phiên vì tốn nhiều yêu cầu, cần API đếm khi backend có.
   const orders = useAsync(async () => (id ? (await managerService.orderDocuments()).filter((row) => row.order.specialist?.id === id).length : null), id);
-  const regulations = useAsync(async () => (id ? (await managerService.allRegulations()).filter((item) => item.active).length : null), `${id}:${pathname}`);
+  const regulations = useAsync(async () => (id ? (await managerService.allRegulations()).filter(isInEffect).length : null), `${id}:${pathname}`);
   const { reload } = regulations;
   useEffect(() => {
     window.addEventListener(REGULATIONS_CHANGED, reload);

@@ -9,6 +9,7 @@ import { DocumentReviewDialog } from "@/components/ui/document-review-dialog";
 import { DocumentSubmitDialog } from "@/components/ui/document-submit-dialog";
 import { DocumentUploadDialog } from "@/components/ui/document-upload-dialog";
 import { Fact } from "@/components/ui/fact";
+import { FileLink } from "@/components/ui/file-link";
 import { LoadState } from "@/components/ui/load-state";
 import { StaffHeader } from "@/components/ui/staff-header";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -16,7 +17,8 @@ import { useAsync } from "@/hooks";
 import { useCountryFlag } from "@/hooks/use-country-flag";
 import { floatFollow } from "@/hooks/use-float-follow";
 import * as ui from "@/lib/figma-classes";
-import { AGENCY_LABELS, APPROVAL_STATUS_META, DOC_TYPE_LABELS, formatDate, formatDateTime, ORDER_STATUS_META } from "@/lib/format";
+import { AGENCY_LABELS, APPROVAL_STATUS_META, documentName, formatDate, formatDateTime, ORDER_STATUS_META, REQUIREMENT_TYPE_LABELS } from "@/lib/format";
+import { appliesTo } from "@/lib/regulation-rules";
 import { cn } from "@/lib/utils";
 import { managerService, orderService } from "@/services";
 import { useAuthStore } from "@/stores";
@@ -40,7 +42,7 @@ export default function DocumentChecklistPage() {
   const { data, error, reload } = useAsync(async () => {
     const [docs, order] = await Promise.all([managerService.documents(id), orderService.get(id)]);
     const [horses, regulations] = await Promise.all([managerService.horses(), managerService.regulations(order.destination.countryId)]);
-    return { docs, order, horses, regulation: regulations.find((r) => r.requirementType === "QUARANTINE") };
+    return { docs, order, horses, regulations: regulations.filter((item) => appliesTo(item, order.destination.cityId)) };
   }, id);
   const [dialog, setDialog] = useState<{ kind: "upload" | "submit" | "review"; doc: LegalDocument; horseName: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,8 +52,9 @@ export default function DocumentChecklistPage() {
   const loaded = data?.order.id === id ? data : undefined;
 
   if (!loaded) return <LoadState error={error} onRetry={reload} />;
-  const { docs, order, horses, regulation } = loaded;
-  const departureDay = order.requestedDeparture.slice(0, 10);
+  const { docs, order, horses, regulations } = loaded;
+  // Máy chủ đòi giấy còn hạn tới ngày đến, chưa có ngày đến thì tính theo ngày đi.
+  const arrivalDay = (order.requestedArrival ?? order.requestedDeparture).slice(0, 10);
   const canAct = specialist && order.specialist?.id === user.id && order.status === "DOC_PROCESSING";
 
   async function run(action: () => Promise<void>, message: string) {
@@ -119,12 +122,15 @@ export default function DocumentChecklistPage() {
                 <Fact
                   label={`Quy định ${order.destination.countryName}`}
                   value={
-                    <>
-                      {flag(order.destination.countryId)}
-                      {regulation?.checkpointName ?? "Chưa có quy định"}
-                    </>
+                    regulations.length === 0
+                      ? "Chưa có quy định"
+                      : regulations.map((item) => (
+                          <span key={item.id} className="block">
+                            {flag(order.destination.countryId)}
+                            {[REQUIREMENT_TYPE_LABELS[item.requirementType], item.checkpointName, item.quarantineDays && `cách ly ${item.quarantineDays} ngày`].filter(Boolean).join(" · ")}
+                          </span>
+                        ))
                   }
-                  hint={regulation?.quarantineDays ? `Cách ly ${regulation.quarantineDays} ngày` : null}
                 />
               </div>
             </section>
@@ -158,31 +164,31 @@ export default function DocumentChecklistPage() {
                         .sort((x, y) => STATUS_RANK[x.approvalStatus] - STATUS_RANK[y.approvalStatus])
                         .map((doc) => {
                           const next = canAct ? NEXT_ACTION[doc.approvalStatus] : undefined;
-                          const expired = doc.expiryDate !== null && doc.expiryDate < departureDay;
+                          const expired = doc.expiryDate !== null && doc.expiryDate < arrivalDay;
                           return (
                             <li
                               key={doc.id}
                               className="grid items-center gap-2.5 border-t border-border-subtle py-2.5 text-xs first:border-0 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_130px_120px]"
                             >
                               <div>
-                                <p className="font-semibold">{DOC_TYPE_LABELS[doc.docType]}</p>
+                                <p className="font-semibold">{documentName(doc)}</p>
                                 <p className="font-mono text-muted-foreground">{doc.docNumber ?? "Chưa có số"}</p>
                                 {doc.expiryDate && (
                                   <p className={cn("font-mono text-muted-foreground", expired && "font-medium text-destructive")}>
-                                    {expired ? `Hết hạn ${formatDate(doc.expiryDate)}, trước ngày đi` : `${formatDate(doc.issueDate)} → ${formatDate(doc.expiryDate)}`}
+                                    {expired ? `Hết hạn ${formatDate(doc.expiryDate)}, trước ngày đến` : `${formatDate(doc.issueDate)} → ${formatDate(doc.expiryDate)}`}
                                   </p>
                                 )}
                                 {doc.fileUrl && (
-                                  <a href={doc.fileUrl} target="_blank" rel="noreferrer" className="font-medium text-[var(--status-info-fg)] underline">
+                                  <FileLink url={doc.fileUrl} className="font-medium text-[var(--status-info-fg)] underline">
                                     Mở tệp
-                                  </a>
+                                  </FileLink>
                                 )}
                               </div>
                               <div>
                                 <p>{doc.agency ? AGENCY_LABELS[doc.agency] : "Chưa nộp cơ quan"}</p>
                                 {doc.agencyRefNo && <p className="font-mono text-muted-foreground">{doc.agencyRefNo}</p>}
-                                {doc.uploadedByName && <p className="text-muted-foreground">Tải lên: {doc.uploadedByName}</p>}
-                                {doc.verifiedByName && <p className="text-muted-foreground">Duyệt: {doc.verifiedByName}</p>}
+                                {doc.uploadedByName && <p className="text-muted-foreground">Tải lên: {[doc.uploadedByName, doc.submittedAt && formatDateTime(doc.submittedAt)].filter(Boolean).join(" · ")}</p>}
+                                {doc.verifiedByName && <p className="text-muted-foreground">Duyệt: {[doc.verifiedByName, doc.approvedAt && formatDateTime(doc.approvedAt)].filter(Boolean).join(" · ")}</p>}
                                 {doc.rejectReason && <p className="text-destructive">{doc.rejectReason}</p>}
                               </div>
                               <div>
@@ -247,7 +253,7 @@ export default function DocumentChecklistPage() {
           </div>
         </div>
 
-        {dialogProps && dialog?.kind === "upload" && <DocumentUploadDialog {...dialogProps} busy={busy} onSubmit={run} />}
+        {dialogProps && dialog?.kind === "upload" && <DocumentUploadDialog {...dialogProps} minExpiry={arrivalDay} busy={busy} onSubmit={run} />}
         {dialogProps && dialog?.kind === "submit" && <DocumentSubmitDialog {...dialogProps} busy={busy} onSubmit={run} />}
         {dialogProps && dialog?.kind === "review" && <DocumentReviewDialog {...dialogProps} busy={busy} onSubmit={run} />}
       </div>

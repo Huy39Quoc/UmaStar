@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { StoredPhoto } from "@/components/ui/stored-photo";
 import type { PhotoStripProps } from "@/interfaces/photo";
 
 const ARROW =
@@ -38,19 +39,16 @@ export function PhotoStrip({ urls }: PhotoStripProps) {
     <div className="relative">
       <div ref={attach} onScroll={measure} className="flex snap-x snap-mandatory gap-[19px] overflow-x-auto [scrollbar-width:none]">
         {urls.map((url, index) => (
-          <a
+          <StoredPhoto
             key={`${url}-${index}`}
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`Ảnh ${index + 1} trên ${urls.length}`}
+            url={url}
+            label={`Ảnh ${index + 1} trên ${urls.length}`}
             className="relative block h-[102px] w-[calc((100%-19px)/2)] shrink-0 snap-start overflow-hidden rounded-[9px] border border-[var(--glass-border)] bg-cover bg-center"
-            style={{ backgroundImage: `url("${encodeURI(url)}")` }}
           >
             <span className="absolute bottom-1.5 left-1.5 rounded-[5px] border border-border-subtle bg-uma-white/80 px-2 py-[3px] text-xs font-medium">
               {index + 1}/{urls.length}
             </span>
-          </a>
+          </StoredPhoto>
         ))}
         {/* Số ảnh lẻ: chừa một ô trống để lượt cuối chỉ còn ảnh cuối. */}
         {urls.length > 2 && urls.length % 2 === 1 && <div aria-hidden="true" className="w-[calc((100%-19px)/2)] shrink-0" />}

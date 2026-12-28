@@ -14,6 +14,7 @@ import {
   MOCK_NOTIFICATIONS,
   MOCK_ON_TIME,
   MOCK_REVENUE,
+  MOCK_REVENUE_GROUPS,
   MOCK_ROUTE_CHANGES,
   MOCK_TRACKING,
   MOCK_TRUCK_TRACKING,
@@ -39,6 +40,7 @@ import type {
   PlaceOption,
   RegulationInput,
   TrackingIncident,
+  RevenueGroupBy,
   TripTracking,
   IncidentStatus,
   IncidentInput,
@@ -127,7 +129,8 @@ export const managerService = {
     if (!mock) return void (await managerApi.readAllNotifications());
     inbox().forEach((item) => (item.read = true));
   },
-  revenue: (from: string, to: string) => (mock ? Promise.resolve(MOCK_REVENUE) : managerApi.revenue(from, to)),
+  revenue: (from: string, to: string, groupBy: RevenueGroupBy = "MONTH") =>
+    mock ? Promise.resolve({ ...MOCK_REVENUE, groups: MOCK_REVENUE_GROUPS[groupBy] }) : managerApi.revenue(from, to, groupBy),
   costs: (from: string, to: string) => (mock ? Promise.resolve(MOCK_COSTS) : managerApi.costs(from, to)),
   onTime: (from: string, to: string) => (mock ? Promise.resolve(MOCK_ON_TIME) : managerApi.onTime(from, to)),
   incidents: () => list(managerApi.incidents, incidents),
@@ -272,6 +275,9 @@ export const managerService = {
     patchMockDocument(id, {
       approvalStatus: "SUBMITTED",
       docNumber: input.docNumber,
+      docTypeOther: input.docTypeOther ?? null,
+      submittedAt: new Date().toISOString(),
+      approvedAt: null,
       fileUrl: URL.createObjectURL(input.file),
       issueDate: input.issueDate ?? null,
       expiryDate: input.expiryDate ?? null,
@@ -289,7 +295,12 @@ export const managerService = {
   /** `rejectReason` null là duyệt đạt. */
   async reviewDocument(id: string, rejectReason: string | null) {
     if (!mock) return void (await managerApi.reviewDocument(id, rejectReason));
-    patchMockDocument(id, { approvalStatus: rejectReason ? "REJECTED" : "APPROVED", rejectReason, verifiedByName: "Nguyễn Thảo Vy" });
+    patchMockDocument(id, {
+      approvalStatus: rejectReason ? "REJECTED" : "APPROVED",
+      rejectReason,
+      verifiedByName: "Nguyễn Thảo Vy",
+      approvedAt: rejectReason ? null : new Date().toISOString(),
+    });
   },
   async remindDocuments(orderId: string) {
     if (!mock) return void (await managerApi.remindDocuments(orderId));
@@ -338,7 +349,21 @@ export const managerService = {
   placeCountries: (): Promise<PlaceOption[]> => (mock ? Promise.resolve(countries.filter((c) => c.active)) : managerApi.placeCountries()),
   placeCities: (countryId: string): Promise<PlaceOption[]> =>
     mock ? Promise.resolve(cities.filter((c) => c.countryId === countryId && c.active)) : managerApi.placeCities(countryId),
-  tracking: async (orderId: string) => (mock ? (orderId === "ord-0141" ? MOCK_TRUCK_TRACKING : MOCK_TRACKING) : (await managerApi.tracking(orderId)).trips),
+  async tracking(orderId: string): Promise<TripTracking[]> {
+    if (!mock) return (await managerApi.tracking(orderId)).trips;
+    const trips = orderId === "ord-0141" ? MOCK_TRUCK_TRACKING : MOCK_TRACKING;
+    // Đơn mẫu đã giao thì mọi chuyến đều đã tới đích.
+    if (!["DELIVERED", "COMPLETED"].includes((await orderService.get(orderId)).status)) return trips;
+    return trips.map((trip) => ({
+      ...trip,
+      status: "DELIVERED",
+      actualStart: trip.actualStart ?? trip.plannedStart,
+      actualEnd: trip.actualEnd ?? trip.plannedEnd,
+      currentLat: null,
+      currentLng: null,
+      stops: trip.stops.map((stop) => ({ ...stop, status: "ARRIVED", actualArrival: stop.actualArrival ?? stop.plannedArrival })),
+    }));
+  },
   /** Sự cố đang mở của đơn. Chuyên viên không gọi được API sự cố nên lấy từ dữ liệu theo dõi. */
   openIncidents: async (orderId: string, trips: TripTracking[]): Promise<TrackingIncident[]> =>
     mock ? incidents.filter((item) => item.orderId === orderId && item.status !== "RESOLVED") : trips.flatMap((trip) => trip.openIncidents ?? []),

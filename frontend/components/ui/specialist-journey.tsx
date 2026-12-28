@@ -2,20 +2,22 @@
 
 import Link from "next/link";
 import { RouteMap } from "@/components/maps/route-map";
-import { PhotoStrip } from "@/components/ui/photo-strip";
+import { FileLink } from "@/components/ui/file-link";
+import { HorseHealthLog } from "@/components/ui/horse-health-log";
 import { PillTabs } from "@/components/ui/pill-tabs";
 import { StaffHeader } from "@/components/ui/staff-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useCountryFlag } from "@/hooks/use-country-flag";
 import type { SpecialistJourneyProps } from "@/interfaces/specialist";
 import * as ui from "@/lib/figma-classes";
-import { CONDITION_STAGE_LABELS, formatDateTime, HORSE_CONDITION_META, INCIDENT_STATUS_META, INCIDENT_TYPE_LABELS, SEVERITY_META, TRIP_STATUS_META } from "@/lib/format";
+import { formatDateTime, INCIDENT_STATUS_META, INCIDENT_TYPE_LABELS, SEVERITY_META, TRIP_LOG_LABELS, TRIP_STATUS_META } from "@/lib/format";
+import { STOP_STATUS_META, STOP_TYPE_LABELS } from "@/lib/trip-rules";
 import { cn } from "@/lib/utils";
 
 /** Hành trình và sức khỏe ngựa cho Chuyên viên: chỉ xem. */
 export function SpecialistJourney({ order, trips, trip, incidents, logs, leg, onLegChange, shown, map }: SpecialistJourneyProps) {
   const flag = useCountryFlag();
-  const next = trip?.stops.find((stop) => !stop.actualArrival);
+  const next = trip?.stops.find((stop) => stop.status === "PENDING");
 
   return (
     <div className={ui.PAGE}>
@@ -53,8 +55,9 @@ export function SpecialistJourney({ order, trips, trip, incidents, logs, leg, on
                 />
               )}
               <RouteMap {...map} />
-              <dl className="grid gap-3 text-xs sm:grid-cols-3">
+              <dl className="grid gap-3 text-xs sm:grid-cols-4">
                 {[
+                  trip.actualStart ? ["Khởi hành thực tế", formatDateTime(trip.actualStart)] : ["Khởi hành dự kiến", formatDateTime(trip.plannedStart)],
                   ["Điểm kế tiếp", next?.locationName ?? "—"],
                   ["Dự kiến đến", formatDateTime(next?.plannedArrival)],
                   ["Cập nhật vị trí", formatDateTime(trip.lastLocationAt)],
@@ -70,19 +73,35 @@ export function SpecialistJourney({ order, trips, trip, incidents, logs, leg, on
               <h2 className="text-sm font-semibold">Tiến độ điểm dừng</h2>
               {shown.map((t) => (
                 <ol key={t.tripId} className="text-xs">
-                  {t.stops.map((stop) => (
-                    <li key={stop.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle py-2.5">
+                  {t.stops.map((stop) => {
+                    const logs = t.statusLogs.filter((log) => log.stopId === stop.id);
+                    const type = stop.stopType && ((stop.stopType === "OTHER" && stop.customTypeName) || STOP_TYPE_LABELS[stop.stopType]);
+                    return (
+                    <li key={stop.id} className="flex items-center justify-between gap-3 border-t border-border-subtle py-2.5">
                       <div>
                         <p className="font-semibold">
                           Chặng {t.sequenceNo} · {stop.sequenceNo}. {stop.locationName}
+                          {type && <span className="font-normal text-muted-foreground"> · {type}</span>}
                         </p>
                         <p className="text-muted-foreground">
-                          {stop.actualArrival ? `Đã đến: ${formatDateTime(stop.actualArrival)}` : `Dự kiến: ${formatDateTime(stop.plannedArrival)}`}
+                          Dự kiến: {formatDateTime(stop.plannedArrival)}
+                          {logs.length === 0 && stop.actualArrival && ` · Đã đến: ${formatDateTime(stop.actualArrival)}`}
                         </p>
+                        {logs.map((log) => (
+                          <p key={log.id}>
+                            {[`${TRIP_LOG_LABELS[log.status]}: ${formatDateTime(log.reportedAt)}`, log.reportedByName, log.note].filter(Boolean).join(" · ")}
+                            {log.photoUrl && (
+                              <FileLink url={log.photoUrl} className="ml-2 font-medium text-[var(--status-info-fg)] underline">
+                                {log.status === "CUSTOMS_CLEARED" ? "Xem biên bản" : "Xem ảnh"}
+                              </FileLink>
+                            )}
+                          </p>
+                        ))}
                       </div>
-                      <StatusBadge dot label={stop.actualArrival ? "Đã qua" : "Chưa tới"} tone={stop.actualArrival ? "success" : "neutral"} />
+                      <StatusBadge dot {...STOP_STATUS_META[stop.status]} className="shrink-0 whitespace-nowrap" />
                     </li>
-                  ))}
+                    );
+                  })}
                 </ol>
               ))}
             </section>
@@ -100,23 +119,7 @@ export function SpecialistJourney({ order, trips, trip, incidents, logs, leg, on
                 <p className="font-mono text-muted-foreground">{formatDateTime(incident.reportedAt)}</p>
               </section>
             ))}
-            <section className={cn(ui.CARD, "space-y-2.5 text-xs")}>
-              <h2 className="text-[13px] font-semibold">Nhật ký sức khỏe ({logs.length})</h2>
-              {logs.length === 0 && <p className="text-muted-foreground">Chưa có bản ghi nào.</p>}
-              {logs.map((log) => (
-                <article key={log.id} className="space-y-1.5 border-t border-border-subtle pt-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold">{log.horseName}</p>
-                    <StatusBadge dot label={CONDITION_STAGE_LABELS[log.stage]} tone="inspection" />
-                    <StatusBadge dot {...HORSE_CONDITION_META[log.condition]} />
-                  </div>
-                  <p className="font-mono text-muted-foreground">{formatDateTime(log.recordedAt)}</p>
-                  {log.note && <p>{log.note}</p>}
-                  <p className="text-muted-foreground">Người ghi: {log.recordedByName}</p>
-                  {log.photoUrls.length > 0 && <PhotoStrip urls={log.photoUrls} />}
-                </article>
-              ))}
-            </section>
+            <HorseHealthLog logs={logs} />
           </div>
         </div>
       )}

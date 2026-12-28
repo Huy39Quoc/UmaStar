@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import type { DocumentActionDialogProps } from "@/interfaces/document";
 import { FIELD, LABEL } from "@/lib/figma-classes";
-import { AGENCY_LABELS, DOC_TYPE_LABELS } from "@/lib/format";
+import { AGENCY_LABELS, documentName } from "@/lib/format";
 import { managerService } from "@/services";
 import type { DocumentAgency } from "@/types/manager";
 
@@ -14,7 +14,7 @@ export function DocumentSubmitDialog({ doc, horseName, busy, onSubmit, onClose }
   const [refNo, setRefNo] = useState("");
 
   return (
-    <Modal open onClose={onClose} title="Nộp cơ quan chức năng" description={`${horseName} · ${DOC_TYPE_LABELS[doc.docType]} · ${doc.docNumber ?? ""}`}>
+    <Modal open onClose={onClose} title="Nộp cơ quan chức năng" description={`${horseName} · ${documentName(doc)} · ${doc.docNumber ?? ""}`}>
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -36,7 +36,7 @@ export function DocumentSubmitDialog({ doc, horseName, busy, onSubmit, onClose }
         </label>
         <label className={LABEL}>
           Mã hồ sơ cơ quan cấp *
-          <input required className={FIELD} value={refNo} onChange={(e) => setRefNo(e.target.value)} />
+          <input required maxLength={100} className={FIELD} value={refNo} onChange={(e) => setRefNo(e.target.value)} />
         </label>
         <div className="flex justify-end gap-2.5">
           <Button type="button" variant="outline" onClick={onClose}>

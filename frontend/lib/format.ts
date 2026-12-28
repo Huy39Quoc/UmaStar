@@ -96,6 +96,10 @@ export const DOC_TYPE_LABELS: Record<DocType, string> = {
   OTHER: "Giấy tờ khác",
 };
 
+/** Tên giấy tờ, kèm mô tả nếu là loại khác. */
+export const documentName = (doc: { docType: DocType; docTypeOther?: string | null }) =>
+  doc.docType === "OTHER" && doc.docTypeOther ? doc.docTypeOther : DOC_TYPE_LABELS[doc.docType];
+
 export const REQUIREMENT_TYPE_LABELS: Record<RequirementType, string> = {
   HEALTH: "Y tế",
   QUARANTINE: "Kiểm dịch",
@@ -130,6 +134,11 @@ export function formatDate(value: string | Date | null | undefined): string {
     month: "2-digit",
     year: "numeric",
   }).format(date);
+}
+
+/** Ngày theo giờ của người dùng, dạng yyyy-MM-dd để gửi lên máy chủ. */
+export function toIsoDay(date: Date): string {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 }
 
 /** Format ISO timestamp to dd/MM/yyyy HH:mm */
@@ -209,6 +218,15 @@ export const HORSE_CONDITION_META = {
 } as const;
 
 export const CONDITION_STAGE_LABELS = { PRE_DEPARTURE: "Trước khi đi", IN_TRANSIT: "Trên đường", ON_ARRIVAL: "Khi đến" } as const;
+
+export const TRIP_LOG_LABELS = {
+  DEPARTED: "Khởi hành",
+  ARRIVED_STOP: "Đã đến",
+  CUSTOMS_CLEARED: "Đã thông quan",
+  DELIVERED: "Đã bàn giao",
+  STOP_SKIPPED: "Bỏ qua điểm dừng",
+  STOP_REVERTED: "Hoàn tác mốc",
+} as const;
 
 export const HORSE_SEX_LABELS = {
   STALLION: "Đực",

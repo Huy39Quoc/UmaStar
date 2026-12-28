@@ -22,6 +22,7 @@ import type {
   IncidentStatus,
   Notification,
   OnTimeReport,
+  RevenueGroupBy,
   RevenueReport,
   RouteChange,
   IncidentInput,
@@ -41,8 +42,8 @@ export const managerApi = {
   unreadCount: () => apiRequest<{ unreadCount: number }>("/notifications/unread-count"),
   readNotification: (id: string) => apiRequest<unknown>(`/notifications/${enc(id)}/read`, { method: "PATCH" }),
   readAllNotifications: () => apiRequest<unknown>("/notifications/read-all", { method: "PATCH" }),
-  revenue: (from: string, to: string) =>
-    apiRequest<RevenueReport>(`/reports/revenue${toQuery({ from, to, groupBy: "MONTH" })}`),
+  revenue: (from: string, to: string, groupBy: RevenueGroupBy) =>
+    apiRequest<RevenueReport>(`/reports/revenue${toQuery({ from, to, groupBy })}`),
   costs: (from: string, to: string) => apiRequest<CostReport>(`/reports/costs${toQuery({ from, to })}`),
   onTime: (from: string, to: string) =>
     apiRequest<OnTimeReport>(`/reports/on-time-delivery${toQuery({ from, to })}`),

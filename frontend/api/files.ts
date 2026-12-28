@@ -45,6 +45,7 @@ export function validateUploadFile(
 }
 
 export const filesApi = {
+  load: (path: string) => apiRequest<Blob>(`/files/${path}`, { asBlob: true, headers: { Accept: "*/*" } }),
   upload(
     file: File,
     category: FileCategory = "IMAGE",

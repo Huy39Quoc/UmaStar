@@ -5,40 +5,48 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { RouteMap } from "@/components/maps/route-map";
+import { Fact } from "@/components/ui/fact";
 import { LoadState } from "@/components/ui/load-state";
 import { PillTabs } from "@/components/ui/pill-tabs";
+import { HorseHealthLog } from "@/components/ui/horse-health-log";
 import { SpecialistJourney } from "@/components/ui/specialist-journey";
 import { StaffHeader } from "@/components/ui/staff-header";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Timeline } from "@/components/ui/timeline";
 import { useAsync } from "@/hooks";
 import * as ui from "@/lib/figma-classes";
-import { formatCurrency, formatDateTime, TRIP_STATUS_META } from "@/lib/format";
+import { formatCurrency, formatDateTime, INCIDENT_STATUS_META, INCIDENT_TYPE_LABELS, SEVERITY_META, TRIP_LOG_LABELS, TRIP_STATUS_META } from "@/lib/format";
 import { stopCoordinates } from "@/lib/geo-places";
+import { STOP_STATUS_META, STOP_TYPE_LABELS } from "@/lib/trip-rules";
 import { cn } from "@/lib/utils";
 import { managerService, orderService, tripService } from "@/services";
 import { useAuthStore } from "@/stores";
+import type { TripTracking } from "@/types/manager";
 
 export default function OrderTrackingPage() {
   const { id } = useParams<{ id: string }>();
   const specialist = useAuthStore((s) => s.user?.role === "TRANSPORT_SPECIALIST");
   const { data, error, reload } = useAsync(async () => {
+    // Chuyến đã hủy không thuộc hành trình của đơn.
+    const activeTrips = async () => (await managerService.tracking(id)).filter((t) => t.status !== "CANCELLED");
+    const healthLogs = async (list: TripTracking[]) =>
+      (await Promise.all(list.map((t) => tripService.horseConditions(t.tripId)))).flat().sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
     // Chuyên viên không gọi được API sự cố, đổi tuyến và phương tiện.
     if (specialist) {
-      const [order, trips] = await Promise.all([orderService.get(id), managerService.tracking(id)]);
-      const [open, logs] = await Promise.all([managerService.openIncidents(id, trips), Promise.all(trips.map((t) => tripService.horseConditions(t.tripId)))]);
+      const [order, trips] = await Promise.all([orderService.get(id), activeTrips()]);
+      const [open, logs] = await Promise.all([managerService.openIncidents(id, trips), healthLogs(trips)]);
       return {
         order,
         trips,
         vehicles: [],
-        incident: undefined,
-        change: undefined,
+        extraCost: 0,
         open,
-        logs: logs.flat().sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)),
+        logs,
       };
     }
     const [order, trips, incidents, changes, vehicles] = await Promise.all([
       orderService.get(id),
-      managerService.tracking(id),
+      activeTrips(),
       managerService.incidents(),
       managerService.routeChanges(),
       managerService.vehicles(),
@@ -47,17 +55,17 @@ export default function OrderTrackingPage() {
       order,
       trips,
       vehicles,
-      incident: incidents.find((i) => i.orderId === id && i.status !== "RESOLVED"),
-      change: changes.find((c) => c.orderId === id && c.status === "PENDING"),
-      open: [],
-      logs: [],
+      // Mỗi chuyến có thể có một đề xuất chờ duyệt.
+      extraCost: changes.filter((c) => c.orderId === id && c.status === "PENDING").reduce((sum, c) => sum + (c.extraCost ?? 0), 0),
+      open: incidents.filter((i) => i.orderId === id && i.status !== "RESOLVED"),
+      logs: await healthLogs(trips),
     };
   }, `${id}:${specialist}`);
   const [leg, setLeg] = useState("all");
   const loaded = data?.order.id === id ? data : undefined;
 
   if (!loaded) return <LoadState error={error} onRetry={reload} />;
-  const { order, trips, vehicles, incident, change } = loaded;
+  const { order, trips, vehicles, open, extraCost, logs } = loaded;
   const trip = trips.find((t) => t.status === "DEPARTED" || t.status === "IN_TRANSIT") ?? trips[trips.length - 1];
   const gps = trip?.currentLat != null && trip.currentLng != null ? ([trip.currentLng, trip.currentLat] as const) : null;
   const byRoad = (item: (typeof trips)[number]) => (specialist && order.transportType === "DOMESTIC") || vehicles.find((v) => v.codeOrPlate === item.vehicleCodeOrPlate)?.vehicleType === "HORSE_TRUCK";
@@ -66,13 +74,25 @@ export default function OrderTrackingPage() {
   // Cuối chuyến này là đầu chuyến kế tiếp nên chỉ đánh số mỗi nơi một lần.
   const points = shown
     .flatMap((t) => t.stops)
+    .filter((stop) => stop.status !== "SKIPPED")
     .filter((stop, index, all) => stop.locationName !== all[index - 1]?.locationName)
     .flatMap((stop, index) => {
       const at = stopCoordinates(stop);
       const detail = stop.actualArrival ? `Đã đến ${formatDateTime(stop.actualArrival)}` : `Dự kiến ${formatDateTime(stop.plannedArrival)}`;
       return at ? [{ at, label: stop.locationName, mark: String(index + 1), detail }] : [];
     });
-  const legs = shown.map((t) => ({ stops: t.stops.map(stopCoordinates).filter((at) => at !== undefined), byRoad: byRoad(t) }));
+  const legs = shown.map((t) => ({ stops: t.stops.filter((stop) => stop.status !== "SKIPPED").map(stopCoordinates).filter((at) => at !== undefined), byRoad: byRoad(t) }));
+  const travelled = shown.map((t) => t.path.map((p) => [p.longitude, p.latitude] as const)).filter((path) => path.length > 1);
+  const milestones = shown
+    .flatMap((t) => t.statusLogs)
+    .sort((a, b) => b.reportedAt.localeCompare(a.reportedAt))
+    .map((log) => ({
+      title: [TRIP_LOG_LABELS[log.status], log.stopLocationName].filter(Boolean).join(" · "),
+      time: formatDateTime(log.reportedAt),
+      by: log.manual ? `${log.reportedByName} (Điều phối nhập thay)` : log.reportedByName,
+      note: log.note,
+      photoUrl: log.photoUrl,
+    }));
   const markers =
     gps && shown.includes(trip) ? [{ at: gps, label: "Vị trí hiện tại", mark: "•" }] : [];
   if (specialist) {
@@ -82,12 +102,12 @@ export default function OrderTrackingPage() {
           order={order}
           trips={trips}
           trip={trip}
-          incidents={loaded.open}
-          logs={loaded.logs}
+          incidents={open}
+          logs={logs}
           leg={leg}
           onLegChange={setLeg}
           shown={shown}
-          map={{ points, legs, markers }}
+          map={{ points, legs, travelled, markers }}
         />
       </AuthGuard>
     );
@@ -98,7 +118,7 @@ export default function OrderTrackingPage() {
       "Báo giá đã duyệt",
       order.quotedPrice == null
         ? "Chưa báo giá"
-        : `${formatCurrency(order.quotedPrice, order.currency ?? "USD")}${change?.extraCost ? ` (Phát sinh chờ duyệt: +${formatCurrency(change.extraCost, order.currency ?? "USD")})` : ""}`,
+        : `${formatCurrency(order.quotedPrice, order.currency ?? "USD")}${extraCost ? ` (Phát sinh chờ duyệt: +${formatCurrency(extraCost, order.currency ?? "USD")})` : ""}`,
     ],
     ["Chuyên viên Thủ tục", order.specialist?.fullName ?? "Chưa phân công"],
     ["Điều phối viên", order.coordinator?.fullName ?? "Chưa phân công"],
@@ -140,7 +160,7 @@ export default function OrderTrackingPage() {
                     options={[{ value: "all", label: "Toàn tuyến" }, ...trips.map((t) => ({ value: String(t.sequenceNo), label: `Chặng ${t.sequenceNo}` }))]}
                   />
                 )}
-                <RouteMap points={points} legs={legs} markers={markers} />
+                <RouteMap points={points} legs={legs} travelled={travelled} markers={markers} />
                 <dl className="grid gap-3 text-xs sm:grid-cols-3">
                   <div>
                     <dt className="text-muted-foreground">Phương tiện</dt>
@@ -162,6 +182,10 @@ export default function OrderTrackingPage() {
                       </h3>
                       <StatusBadge dot label={TRIP_STATUS_META[t.status].label} tone={TRIP_STATUS_META[t.status].tone} />
                     </div>
+                    <div className="grid gap-3 pb-3 pt-1 sm:grid-cols-2">
+                      <Fact label="Khởi hành" value={t.actualStart ? formatDateTime(t.actualStart) : "Chưa khởi hành"} hint={`Kế hoạch ${formatDateTime(t.plannedStart)}`} />
+                      <Fact label="Kết thúc" value={t.actualEnd ? formatDateTime(t.actualEnd) : "Chưa kết thúc"} hint={`Kế hoạch ${formatDateTime(t.plannedEnd)}`} />
+                    </div>
                     <ol className="text-xs">
                       {t.stops.map((stop) => (
                         <li key={stop.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle py-2.5">
@@ -170,10 +194,16 @@ export default function OrderTrackingPage() {
                               {stop.sequenceNo}. {stop.locationName}
                             </p>
                             <p className="text-muted-foreground">
-                              {stop.actualArrival ? `Đã đến: ${formatDateTime(stop.actualArrival)}` : `Dự kiến: ${formatDateTime(stop.plannedArrival)}`}
+                              {[
+                                stop.stopType && (stop.stopType === "OTHER" && stop.customTypeName ? stop.customTypeName : STOP_TYPE_LABELS[stop.stopType]),
+                                stop.actualArrival ? `Đã đến: ${formatDateTime(stop.actualArrival)}` : `Dự kiến: ${formatDateTime(stop.plannedArrival)}`,
+                                stop.actualDeparture ? `Đã rời: ${formatDateTime(stop.actualDeparture)}` : stop.plannedDeparture && `Rời dự kiến: ${formatDateTime(stop.plannedDeparture)}`,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
                             </p>
                           </div>
-                          <StatusBadge dot label={stop.actualArrival ? "Đã qua" : "Chưa tới"} tone={stop.actualArrival ? "success" : "neutral"} />
+                          <StatusBadge dot {...STOP_STATUS_META[stop.status]} />
                         </li>
                       ))}
                     </ol>
@@ -199,15 +229,27 @@ export default function OrderTrackingPage() {
                   ))}
                 </dl>
               </section>
-              {incident && (
-                <section className={cn(ui.CARD, "space-y-2 text-xs")}>
-                  <h2 className="text-[13px] font-semibold">Cảnh báo sự cố đang cần xử lý</h2>
-                  <p className="text-muted-foreground">{incident.description}</p>
-                  <Link href={`/incidents/${incident.id}`} className={cn(ui.ROW_BUTTON_PRIMARY, "w-full justify-center")}>
-                    Mở xử lý Sự cố &amp; Đổi tuyến →
-                  </Link>
+              {open.length > 0 && (
+                <section className={cn(ui.CARD, "space-y-2.5 text-xs")}>
+                  <h2 className="text-[13px] font-semibold">Sự cố đang cần xử lý ({open.length})</h2>
+                  {open.map((incident) => (
+                    <Link key={incident.id} href={`/incidents/${incident.id}`} className="block space-y-1.5 border-t border-border-subtle pt-2.5">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">{INCIDENT_TYPE_LABELS[incident.incidentType]}</span>
+                        <StatusBadge {...SEVERITY_META[incident.severity]} />
+                        <StatusBadge dot {...INCIDENT_STATUS_META[incident.status]} />
+                      </span>
+                      <span className="block text-muted-foreground">{incident.description}</span>
+                      <span className="block font-medium">Mở xử lý →</span>
+                    </Link>
+                  ))}
                 </section>
               )}
+              <HorseHealthLog logs={logs} />
+              <section className={cn(ui.CARD, "space-y-2.5")}>
+                <h2 className="text-[13px] font-semibold">Nhật ký hành trình ({milestones.length})</h2>
+                {milestones.length === 0 ? <p className="text-xs text-muted-foreground">Chưa có mốc nào.</p> : <Timeline items={milestones} />}
+              </section>
             </div>
           </div>
         )}

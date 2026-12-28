@@ -3,10 +3,13 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { ApiError } from "@/api/client";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { LoadState } from "@/components/ui/load-state";
+import { PillTabs } from "@/components/ui/pill-tabs";
 import { StaffHeader } from "@/components/ui/staff-header";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { StoredPhoto } from "@/components/ui/stored-photo";
 import { useAsync } from "@/hooks";
 import * as ui from "@/lib/figma-classes";
 import { formatCurrency, formatDateTime } from "@/lib/format";
@@ -24,21 +27,35 @@ export default function HandoverPage() {
       managerService.tracking(id),
       managerService.routeChanges(),
     ]);
-    const last = trips[trips.length - 1];
     const delivered = ["DELIVERED", "COMPLETED"].includes(order.status);
-    // Biên bản chỉ có sau khi chuyến cuối đã giao; chưa lập thì API trả lỗi và bỏ qua.
-    const handover = delivered && last ? await managerService.handover(last.tripId).catch(() => null) : null;
+    // Mỗi chuyến đã giao có một biên bản riêng; 404 nghĩa là chưa lập.
+    const handovers = (
+      await Promise.all(
+        trips
+          .filter((trip) => trip.status === "DELIVERED")
+          .map(async (trip) => {
+            const record = await managerService.handover(trip.tripId).catch((cause) => {
+              if (cause instanceof ApiError && cause.status === 404) return null;
+              throw cause;
+            });
+            return record ? [{ ...record, sequenceNo: trip.sequenceNo }] : [];
+          }),
+      )
+    ).flat();
     const extra = changes
       .filter((c) => c.orderId === id && c.status === "APPROVED")
       .reduce((sum, c) => sum + (c.extraCost ?? 0), 0);
-    return { order, handover, extra, delivered };
+    return { order, handovers, extra, delivered };
   }, id);
+  const [leg, setLeg] = useState("");
   const [cost, setCost] = useState("");
   const [busy, setBusy] = useState(false);
   const loaded = data?.order.id === id ? data : undefined;
 
   if (!loaded) return <LoadState error={error} onRetry={reload} />;
-  const { order, handover, extra, delivered } = loaded;
+  const { order, handovers, extra, delivered } = loaded;
+  // Mở sẵn biên bản của chuyến giao sau cùng.
+  const handover = handovers.find((item) => String(item.sequenceNo) === leg) ?? handovers[handovers.length - 1];
   const currency = order.currency ?? "USD";
 
   async function saveCost(event: FormEvent) {
@@ -82,6 +99,13 @@ export default function HandoverPage() {
               </div>
               {handover && <p className="font-mono text-xs text-muted-foreground">{formatDateTime(handover.handedOverAt)}</p>}
             </div>
+            {handover && handovers.length > 1 && (
+              <PillTabs
+                value={String(handover.sequenceNo)}
+                onChange={setLeg}
+                options={handovers.map((item) => ({ value: String(item.sequenceNo), label: `Chặng ${item.sequenceNo}` }))}
+              />
+            )}
             {!handover && <p className="text-sm text-muted-foreground">Chưa có biên bản bàn giao cho đơn này.</p>}
             {handover && (
               <>
@@ -109,7 +133,7 @@ export default function HandoverPage() {
                     <figure key={title} className={BOX}>
                       <p className="font-semibold">{title}</p>
                       {url ? (
-                        <a href={url} target="_blank" rel="noreferrer" aria-label={title ?? ""} className="block h-[104px] rounded-lg bg-uma-white bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${encodeURI(url)}")` }} />
+                        <StoredPhoto url={url} label={title ?? ""} className="block h-[104px] rounded-lg bg-uma-white bg-contain bg-center bg-no-repeat" />
                       ) : (
                         <p className="flex h-[104px] items-center justify-center rounded-lg bg-uma-white text-muted-foreground">Chưa có tệp</p>
                       )}
@@ -132,6 +156,7 @@ export default function HandoverPage() {
                     tone={handover.confirmedByCustomer ? "success" : "warning"}
                   />
                 </div>
+                {handover.confirmedAt && <p className="font-mono text-muted-foreground">{formatDateTime(handover.confirmedAt)}</p>}
                 {handover.feedback && <p>“{handover.feedback}”</p>}
               </section>
             )}
@@ -163,11 +188,6 @@ export default function HandoverPage() {
             </form>
           </div>
         </div>
-
-        <p className="rounded-[10px] border border-[var(--glass-border)] bg-uma-white/50 px-[17px] py-[11px] text-xs text-muted-foreground">
-          Chỉ chốt chi phí khi đã bàn giao. Trạng thái “Đã giao” ghi nhận bàn giao; “Hoàn tất” chỉ sau khi khách xác nhận hoặc quy
-          tắc tự xác nhận có hiệu lực. Chi phí thực tế không âm.
-        </p>
       </div>
     </AuthGuard>
   );

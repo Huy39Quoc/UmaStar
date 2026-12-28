@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { Fact } from "@/components/ui/fact";
+import { FileLink } from "@/components/ui/file-link";
 import { IncidentReportDialog } from "@/components/ui/incident-report-dialog";
 import { LoadState } from "@/components/ui/load-state";
 import { Modal } from "@/components/ui/modal";
@@ -281,9 +282,9 @@ export default function TripTrackingPage() {
               {[handover.photoUrl, handover.signatureUrl].map(
                 (url, index) =>
                   url && (
-                    <a key={url} href={url} target="_blank" rel="noreferrer" className="mr-4 text-sm font-medium underline">
+                    <FileLink key={url} url={url} className="mr-4 text-sm font-medium underline">
                       {index ? "Xem chữ ký" : "Xem ảnh bàn giao"}
-                    </a>
+                    </FileLink>
                   ),
               )}
             </div>

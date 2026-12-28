@@ -8,6 +8,7 @@ import { useAsync } from "@/hooks";
 import { useCountryFlag } from "@/hooks/use-country-flag";
 import type { SpecialistOverviewProps } from "@/interfaces/document";
 import { formatDate, ORDER_STATUS_META } from "@/lib/format";
+import { isInEffect } from "@/lib/regulation-rules";
 import { managerService } from "@/services";
 import type { ApprovalStatus } from "@/types/domain";
 
@@ -23,7 +24,7 @@ const BARS: [ApprovalStatus, string][] = [
 export function SpecialistOverview({ userId }: SpecialistOverviewProps) {
   const { data, error, reload } = useAsync(async () => {
     const [rows, regulations] = await Promise.all([managerService.orderDocuments(), managerService.allRegulations()]);
-    return { rows: rows.filter((row) => row.order.specialist?.id === userId), regulations: regulations.filter((item) => item.active), now: Date.now() };
+    return { rows: rows.filter((row) => row.order.specialist?.id === userId), regulations: regulations.filter(isInEffect), now: Date.now() };
   }, userId);
 
   const flag = useCountryFlag();

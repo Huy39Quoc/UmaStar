@@ -1,7 +1,7 @@
 import type { IncidentInput, RouteChangeInput } from "@/types/manager";
 import type { Trip } from "@/types/trip";
 export interface TimelineProps {
-  items: { title: string; time: string; by?: string | null; note?: string | null }[];
+  items: { title: string; time: string; by?: string | null; note?: string | null; photoUrl?: string | null }[];
 }
 
 export interface ReasonDialogProps {

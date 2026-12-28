@@ -18,20 +18,20 @@ function text(value: string) {
 }
 
 /** Bản đồ lộ trình thật (phóng to, kéo được), nền Geoapify. */
-export function RouteMap({ points, original, markers = [], byRoad, legs, className }: RouteMapProps) {
+export function RouteMap({ points, original, markers = [], byRoad, legs, travelled = [], className }: RouteMapProps) {
   const holder = useRef<HTMLDivElement>(null);
   // Mảng được tạo lại mỗi lần render; chỉ dựng lại bản đồ khi nội dung đổi.
-  const signature = JSON.stringify({ points, original, markers, byRoad, legs });
+  const signature = JSON.stringify({ points, original, markers, byRoad, legs, travelled });
 
   useEffect(() => {
-    const data = JSON.parse(signature) as Required<Pick<RouteMapProps, "points" | "markers">> & Pick<RouteMapProps, "original" | "byRoad" | "legs">;
+    const data = JSON.parse(signature) as Required<Pick<RouteMapProps, "points" | "markers" | "travelled">> & Pick<RouteMapProps, "original" | "byRoad" | "legs">;
     let map: LeafletMap | undefined;
     let cancelled = false;
 
     // Leaflet đụng tới `window` ngay khi nạp nên chỉ nạp ở trình duyệt.
     void Promise.all([import("leaflet"), import("@maplibre/maplibre-gl-leaflet")]).then(([{ default: L }, { maplibreGL }]) => {
       if (cancelled || !holder.current) return;
-      map = L.map(holder.current, { worldCopyJump: true, maxZoom: 18 });
+      map = L.map(holder.current, { worldCopyJump: true, maxZoom: 18, zoomSnap: 0.25 });
       map.attributionControl.setPrefix(false);
       maplibreGL({ style: MAP_STYLE }).addTo(map);
       labelIslands(L, map);
@@ -49,6 +49,8 @@ export function RouteMap({ points, original, markers = [], byRoad, legs, classNa
       if (data.legs) data.legs.forEach((leg) => line(leg.stops, leg.byRoad, { color: "#101828", weight: 3 }));
       else line(data.points.map((p) => p.at), data.byRoad, { color: "#101828", weight: 3, dashArray: data.original ? "10 6" : undefined });
 
+      data.travelled.forEach((path) => L.polyline(path.map(latLng), { color: "#2563eb", weight: 5, opacity: 0.8 }).addTo(map!));
+
       const pin = (at: readonly [number, number], mark: string, label: string, color: string, detail?: string) => {
         const icon = L.divIcon({
           className: "",
@@ -62,7 +64,7 @@ export function RouteMap({ points, original, markers = [], byRoad, legs, classNa
       data.markers.forEach((p) => pin(p.at, p.mark, p.label, "#c0362c"));
 
       const all = [...data.points, ...data.markers].map((p) => latLng(p.at));
-      if (all.length) map.fitBounds(L.latLngBounds(all), { padding: [50, 50], maxZoom: 9 });
+      if (all.length) map.fitBounds(L.latLngBounds(all), { paddingTopLeft: [50, 50], paddingBottomRight: [130, 50], maxZoom: 9 });
       else map.setView([16, 108], 5);
     });
 

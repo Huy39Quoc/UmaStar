@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Customer, Horse } from "@/types/manager";
+import type { HorseConditionLog } from "@/types/trip";
 
 export interface StaffHeaderProps {
   title: string;
@@ -26,6 +27,10 @@ export interface CustomerDrawerProps {
   onClose: () => void;
 }
 
+export interface HorseHealthLogProps {
+  logs: HorseConditionLog[];
+}
+
 export interface BarChartProps {
   title: string;
   bars: { label: string; value: number; text: string }[];
@@ -40,6 +45,8 @@ export interface RouteMapProps {
   byRoad?: boolean;
   /** Nhiều chuyến nối tiếp; có thì vẽ theo từng chuyến thay cho đường nối `points`. */
   legs?: { stops: (readonly [number, number])[]; byRoad: boolean }[];
+  /** Đường thực tế đã đi theo GPS, mỗi chuyến một đoạn. */
+  travelled?: (readonly [number, number])[][];
   /** Điểm đánh dấu nằm ngoài lộ trình (không nối đường). */
   markers?: { at: readonly [number, number]; label: string; mark: string }[];
   className?: string;

@@ -3,20 +3,20 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import type { DocumentActionDialogProps } from "@/interfaces/document";
+import type { DocumentUploadDialogProps } from "@/interfaces/document";
 import { FIELD, LABEL } from "@/lib/figma-classes";
-import { DOC_TYPE_LABELS } from "@/lib/format";
+import { documentName } from "@/lib/format";
 import { managerService } from "@/services";
 
-export function DocumentUploadDialog({ doc, horseName, busy, onSubmit, onClose }: DocumentActionDialogProps) {
+export function DocumentUploadDialog({ doc, horseName, minExpiry, busy, onSubmit, onClose }: DocumentUploadDialogProps) {
   const [file, setFile] = useState<File | null>(null);
   const [docNumber, setDocNumber] = useState("");
-  const [docTypeOther, setDocTypeOther] = useState("");
+  const [docTypeOther, setDocTypeOther] = useState(doc.docTypeOther ?? "");
   const [issueDate, setIssueDate] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
 
   return (
-    <Modal open onClose={onClose} title="Tải giấy tờ lên" description={`${horseName} · ${DOC_TYPE_LABELS[doc.docType]}`}>
+    <Modal open onClose={onClose} title="Tải giấy tờ lên" description={`${horseName} · ${documentName(doc)}`}>
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -46,12 +46,12 @@ export function DocumentUploadDialog({ doc, horseName, busy, onSubmit, onClose }
         </div>
         <label className={LABEL}>
           Số chứng từ *
-          <input required className={FIELD} value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
+          <input required maxLength={100} className={FIELD} value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
         </label>
         {doc.docType === "OTHER" && (
           <label className={LABEL}>
-            Mô tả loại giấy tờ
-            <input className={FIELD} value={docTypeOther} onChange={(e) => setDocTypeOther(e.target.value)} />
+            Mô tả loại giấy tờ *
+            <input required maxLength={150} className={FIELD} value={docTypeOther} onChange={(e) => setDocTypeOther(e.target.value)} />
           </label>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -61,7 +61,7 @@ export function DocumentUploadDialog({ doc, horseName, busy, onSubmit, onClose }
           </label>
           <label className={LABEL}>
             Ngày hết hạn
-            <input type="date" min={issueDate || undefined} className={FIELD} value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
+            <input type="date" min={issueDate > minExpiry ? issueDate : minExpiry} className={FIELD} value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
           </label>
         </div>
         <div className="flex justify-end gap-2.5">

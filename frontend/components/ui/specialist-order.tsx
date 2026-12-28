@@ -53,6 +53,9 @@ export function SpecialistOrder({ order }: SpecialistOrderProps) {
           <Fact label="Số lượng ngựa" value={`${order.horseCount} ngựa`} />
           <Fact label="Chuyên viên phụ trách" value={order.specialist?.fullName ?? "Chưa phân công"} />
           <Fact label="Điều phối viên" value={order.coordinator?.fullName ?? "Chưa phân công"} />
+          <Fact label="Thời điểm phân công" value={formatDateTime(order.assignedAt)} />
+          {order.rejectReason && <Fact label="Lý do từ chối" value={order.rejectReason} />}
+          {order.cancelReason && <Fact label="Lý do hủy" value={order.cancelReason} />}
         </div>
       </section>
 

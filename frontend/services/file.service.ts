@@ -5,7 +5,22 @@ import { filesApi, validateUploadFile } from "@/api/files";
 import { APP_CONFIG } from "@/lib/config";
 import type { FileCategory, FileUploadResponse } from "@/types/api";
 
+// Tệp đã tải trong phiên này, để không tải lại mỗi lần hiện.
+const loaded = new Map<string, Promise<string>>();
+
 export const fileService = {
+  /** Máy chủ lưu cục bộ trả đường dẫn tương đối và đòi đăng nhập, nên không dùng thẳng làm liên kết được. */
+  isPrivate: (path: string) => !/^(https?:|blob:|\/)/.test(path),
+  /** Địa chỉ mở được của tệp riêng tư. */
+  src(path: string): Promise<string> {
+    let src = loaded.get(path);
+    if (!src) {
+      src = filesApi.load(path).then((blob) => URL.createObjectURL(blob));
+      src.catch(() => loaded.delete(path));
+      loaded.set(path, src);
+    }
+    return src;
+  },
   async upload(
     file: File,
     category: FileCategory = "IMAGE",

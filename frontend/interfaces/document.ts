@@ -12,6 +12,11 @@ export interface DocumentActionDialogProps extends DocumentDialogProps {
   onSubmit: (action: () => Promise<void>, message: string) => void;
 }
 
+export interface DocumentUploadDialogProps extends DocumentActionDialogProps {
+  /** Giấy phải còn hạn ít nhất tới ngày này (yyyy-MM-dd). */
+  minExpiry: string;
+}
+
 export interface SpecialistOverviewProps {
   userId: string;
 }

@@ -1,10 +1,10 @@
-import { MOCK_COUNTRIES } from "@/const/mock-locations";
+import { MOCK_CITIES, MOCK_COUNTRIES } from "@/const/mock-locations";
 import type { OrderDetail, OrderPlace } from "@/types/domain";
 
 function place(countryName: string, cityName: string, address: string): OrderPlace {
   // countryId trùng danh mục quốc gia mẫu để tra được mã ISO.
   const country = MOCK_COUNTRIES.find((c) => c.nameVi === countryName || (countryName === "UAE" && c.isoCode === "AE"));
-  return { countryId: country?.id ?? countryName, countryName, cityId: cityName, cityName, address };
+  return { countryId: country?.id ?? countryName, countryName, cityId: MOCK_CITIES.find((c) => c.nameVi === cityName)?.id ?? cityName, cityName, address };
 }
 
 function order(
@@ -81,6 +81,7 @@ export const MOCK_ORDER_DETAILS: OrderDetail[] = [
 ];
 
 Object.assign(MOCK_ORDER_DETAILS.find((o) => o.id === "ord-0142")!, { requestedArrival: "2026-12-07T09:00:00Z" });
+Object.assign(MOCK_ORDER_DETAILS.find((o) => o.id === "ord-0142")!.horses[0], { stallNumber: "A1", specialNote: "Che mắt khi lên khoang, cho uống nước mỗi 4 giờ." });
 
 // Đơn đã qua bước duyệt thì có người phụ trách.
 const SPECIALIST = { id: "11111111-1111-4111-8111-111111111102", fullName: "Nguyễn Thảo Vy", email: "specialist@umastar.local", role: "TRANSPORT_SPECIALIST" as const };
@@ -89,6 +90,7 @@ MOCK_ORDER_DETAILS.filter((o) => o.status !== "PENDING").forEach((o) => {
   o.specialist = SPECIALIST;
   o.coordinator ??= COORDINATOR;
   o.approvedAt ??= o.createdAt;
+  o.assignedAt ??= o.approvedAt;
 });
 MOCK_ORDER_DETAILS.filter((o) => o.id === "ord-0143").forEach((o) => {
   o.horseCount = 2;

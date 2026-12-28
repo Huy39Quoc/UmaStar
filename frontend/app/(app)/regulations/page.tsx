@@ -13,8 +13,9 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useAsync } from "@/hooks";
 import * as ui from "@/lib/figma-classes";
 import { DOC_TYPE_LABELS, formatDate, REQUIREMENT_TYPE_LABELS } from "@/lib/format";
-import { hasDuplicate, REGULATIONS_CHANGED } from "@/lib/regulation-rules";
+import { hasDuplicate, isInEffect, REGULATIONS_CHANGED } from "@/lib/regulation-rules";
 import { managerService } from "@/services";
+import { useAuthStore } from "@/stores";
 import { toast } from "@/stores/toast-store";
 import type { Regulation } from "@/types/domain";
 
@@ -22,9 +23,17 @@ import type { Regulation } from "@/types/domain";
 type Dialog = { kind: "form"; record: Regulation | null } | { kind: "toggle"; record: Regulation };
 
 const place = (row: Regulation) => `${row.countryIsoCode} · ${row.cityName ?? "Toàn quốc"}`;
+const STATUS = {
+  effective: { label: "Đang áp dụng", tone: "success" },
+  upcoming: { label: "Chưa tới ngày", tone: "warning" },
+  inactive: { label: "Ngừng áp dụng", tone: "neutral" },
+} as const;
+const statusOf = (row: Regulation) => (!row.active ? "inactive" : isInEffect(row) ? "effective" : "upcoming");
 const docs = (row: Regulation) => row.requiredDocTypes.map((type) => DOC_TYPE_LABELS[type]).join(", ");
 
 export default function RegulationsPage() {
+  // Manager chỉ xem, Chuyên viên mới được thêm và sửa.
+  const editable = useAuthStore((s) => s.user?.role === "TRANSPORT_SPECIALIST");
   const [keyword, setKeyword] = useState("");
   const [country, setCountry] = useState("");
   const [type, setType] = useState("");
@@ -41,7 +50,7 @@ export default function RegulationsPage() {
     (row) =>
       (!country || row.countryId === country) &&
       (!type || row.requirementType === type) &&
-      (!status || String(row.active) === status) &&
+      (!status || statusOf(row) === status) &&
       `${row.countryName} ${row.countryIsoCode} ${row.cityName ?? ""} ${row.checkpointName ?? ""} ${row.description ?? ""}`
         .toLowerCase()
         .includes(keyword.trim().toLowerCase()),
@@ -68,12 +77,14 @@ export default function RegulationsPage() {
   }
 
   return (
-    <AuthGuard allowedRoles={["TRANSPORT_SPECIALIST"]}>
+    <AuthGuard allowedRoles={["TRANSPORT_SPECIALIST", "LOGISTICS_MANAGER"]}>
       <div className={ui.LIST_PAGE}>
-        <StaffHeader title="Quản lý Quy định Quốc gia" description="Yêu cầu y tế, kiểm dịch và hải quan theo quốc gia hoặc cửa khẩu.">
-          <button type="button" className={ui.HEADER_BUTTON_PRIMARY} onClick={() => setDialog({ kind: "form", record: null })}>
-            + Thêm quy định
-          </button>
+        <StaffHeader title={editable ? "Quản lý Quy định Quốc gia" : "Quy định Quốc gia"} description="Yêu cầu y tế, kiểm dịch và hải quan theo quốc gia hoặc cửa khẩu.">
+          {editable && (
+            <button type="button" className={ui.HEADER_BUTTON_PRIMARY} onClick={() => setDialog({ kind: "form", record: null })}>
+              + Thêm quy định
+            </button>
+          )}
         </StaffHeader>
 
         <FilterBar search={{ value: keyword, onChange: setKeyword, label: "Tìm quy định", placeholder: "Tìm quốc gia, thành phố, mô tả..." }}>
@@ -92,10 +103,7 @@ export default function RegulationsPage() {
             value={status}
             onChange={setStatus}
             allLabel="Tất cả"
-            options={[
-              { value: "true", label: "Đang áp dụng" },
-              { value: "false", label: "Ngừng áp dụng" },
-            ]}
+            options={Object.entries(STATUS).map(([value, { label }]) => ({ value, label }))}
           />
         </FilterBar>
 
@@ -124,30 +132,48 @@ export default function RegulationsPage() {
               ),
             },
             { header: "Loại yêu cầu", sortValue: (row) => REQUIREMENT_TYPE_LABELS[row.requirementType], width: "110px", className: "font-medium", cell: (row) => REQUIREMENT_TYPE_LABELS[row.requirementType] },
-            { header: "Giấy tờ bắt buộc", width: "minmax(220px,1.3fr)", cell: docs },
+            {
+              header: "Giấy tờ bắt buộc",
+              width: "minmax(240px,2.2fr)",
+              cell: (row) => (
+                <span className="block">
+                  <span className="block">{docs(row)}</span>
+                  {/* Manager có cột Mô tả riêng. */}
+                  {editable && row.description && (
+                    <span className="line-clamp-3 text-muted-foreground" title={row.description}>
+                      {row.description}
+                    </span>
+                  )}
+                </span>
+              ),
+            },
             { header: "Cách ly", sortValue: (row) => row.quarantineDays ?? -1, width: "90px", className: "font-mono", cell: (row) => (row.quarantineDays === null ? "—" : `${row.quarantineDays} ngày`) },
             { header: "Hiệu lực", sortValue: (row) => row.effectiveDate ?? "", width: "106px", className: "font-mono", cell: (row) => (row.effectiveDate ? formatDate(row.effectiveDate) : "—") },
             {
               header: "Trạng thái",
-              sortValue: (row) => Number(!row.active),
+              sortValue: (row) => STATUS[statusOf(row)].label,
               width: "132px",
-              cell: (row) => <StatusBadge dot label={row.active ? "Đang áp dụng" : "Ngừng áp dụng"} tone={row.active ? "success" : "neutral"} className="whitespace-nowrap" />,
+              cell: (row) => <StatusBadge dot {...STATUS[statusOf(row)]} className="whitespace-nowrap" />,
             },
-            {
-              header: "Thao tác",
-              width: "170px",
-              headerClassName: "text-right",
-              cell: (row) => (
-                <span className="flex justify-end gap-1.5">
-                  <button type="button" className={ui.ROW_BUTTON} onClick={() => setDialog({ kind: "form", record: row })}>
-                    Sửa
-                  </button>
-                  <button type="button" className={ui.ROW_BUTTON} onClick={() => setDialog({ kind: "toggle", record: row })}>
-                    {row.active ? "Ngừng" : "Áp dụng lại"}
-                  </button>
-                </span>
-              ),
-            },
+            ...(editable
+              ? [
+                  {
+                    header: "Thao tác",
+                    width: "170px",
+                    headerClassName: "text-right",
+                    cell: (row: Regulation) => (
+                      <span className="flex justify-end gap-1.5">
+                        <button type="button" className={ui.ROW_BUTTON} onClick={() => setDialog({ kind: "form", record: row })}>
+                          Sửa
+                        </button>
+                        <button type="button" className={ui.ROW_BUTTON} onClick={() => setDialog({ kind: "toggle", record: row })}>
+                          {row.active ? "Ngừng" : "Áp dụng lại"}
+                        </button>
+                      </span>
+                    ),
+                  },
+                ]
+              : [{ header: "Mô tả", width: "minmax(200px,1.3fr)", cell: (row: Regulation) => row.description ?? "—" }]),
           ]}
         />
 
