@@ -10,6 +10,7 @@ import {
   MOCK_HANDOVER,
   MOCK_HORSE_LIST,
   MOCK_INCIDENTS,
+  MOCK_COORDINATOR_NOTIFICATIONS,
   MOCK_NOTIFICATIONS,
   MOCK_ON_TIME,
   MOCK_REVENUE,
@@ -22,9 +23,9 @@ import { MOCK_CITIES, MOCK_COUNTRIES } from "@/const/mock-locations";
 import { MOCK_REGULATIONS } from "@/const/mock-regulations";
 import { MOCK_VEHICLES } from "@/const/mock-vehicles";
 import { APP_CONFIG } from "@/lib/config";
+import { everyPage } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { markMockOrderReady, orderService } from "@/services/order.service";
-import type { PageResponse } from "@/types/api";
 import type { UserProfile, UserStatus } from "@/types/domain";
 import type {
   CityInput,
@@ -48,14 +49,16 @@ import type {
 const mock = APP_CONFIG.useMock;
 const MOCK_MANAGER = "Trần Minh Quân";
 const actor = () => useAuthStore.getState().user?.fullName ?? MOCK_MANAGER;
-const list = <T>(request: () => Promise<PageResponse<T>>, sample: T[]) =>
-  mock ? Promise.resolve(sample.map((item) => ({ ...item }))) : request().then((res) => res.content);
+const list = <T>(request: () => Promise<T[]>, sample: T[]) =>
+  mock ? Promise.resolve(sample.map((item) => ({ ...item }))) : request();
 
 // Bản sao trong bộ nhớ để thao tác ở chế độ mẫu thấy được kết quả.
 const users: UserProfile[] = MOCK_USERS.map((item) => ({ ...item }));
 const incidents = MOCK_INCIDENTS.map((item) => ({ ...item }));
 const routeChanges = MOCK_ROUTE_CHANGES.map((item) => ({ ...item }));
 const notifications = MOCK_NOTIFICATIONS.map((item) => ({ ...item }));
+const coordinatorNotifications = MOCK_COORDINATOR_NOTIFICATIONS.map((item) => ({ ...item }));
+const inbox = () => (useAuthStore.getState().user?.role === "FLEET_COORDINATOR" ? coordinatorNotifications : notifications);
 const countries: CountryRecord[] = MOCK_COUNTRIES.map((item) => ({ ...item, nameVi: item.nameVi ?? null }));
 const cities: CityRecord[] = MOCK_CITIES.map((item) => ({
   ...item,
@@ -114,14 +117,15 @@ function must<T extends { id: string }>(items: T[], id: string): T {
 
 export const managerService = {
   vehicles: () => list(managerApi.vehicles, MOCK_VEHICLES),
-  notifications: () => list(managerApi.notifications, notifications),
+  notifications: () => list(managerApi.notifications, inbox()),
+  unreadCount: async () => (mock ? inbox().filter((item) => !item.read).length : (await managerApi.unreadCount()).unreadCount),
   async readNotification(id: string) {
     if (!mock) return void (await managerApi.readNotification(id));
-    must(notifications, id).read = true;
+    must(inbox(), id).read = true;
   },
   async readAllNotifications() {
     if (!mock) return void (await managerApi.readAllNotifications());
-    notifications.forEach((item) => (item.read = true));
+    inbox().forEach((item) => (item.read = true));
   },
   revenue: (from: string, to: string) => (mock ? Promise.resolve(MOCK_REVENUE) : managerApi.revenue(from, to)),
   costs: (from: string, to: string) => (mock ? Promise.resolve(MOCK_COSTS) : managerApi.costs(from, to)),
@@ -295,11 +299,11 @@ export const managerService = {
     remindedAt.set(orderId, Date.now());
   },
   /** Đơn còn hiệu lực kèm danh mục giấy tờ. */
-  // shortcut: API đơn không kèm người phụ trách và tiến độ giấy tờ nên gọi thêm 2 yêu cầu mỗi đơn (tối đa 100 đơn), cần API tổng hợp khi chậm.
+  // shortcut: API đơn không kèm người phụ trách và tiến độ giấy tờ nên gọi thêm 2 yêu cầu mỗi đơn, cần API tổng hợp khi chậm.
   async orderDocuments() {
-    const orders = await orderService.search({ size: 100 });
+    const orders = await everyPage((page) => orderService.search({ page, size: 100 }));
     return Promise.all(
-      orders.content
+      orders
         .filter((item) => item.status !== "REJECTED" && item.status !== "CANCELLED")
         .map(async (item) => {
           const [order, docs] = await Promise.all([orderService.get(item.id), managerService.documents(item.id)]);

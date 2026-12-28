@@ -20,6 +20,13 @@ export const MOCK_NOTIFICATIONS: Notification[] = [
   { id: "n4", title: "Đơn mới chờ duyệt", message: "CLB Phương Nam gửi đơn ORD-2026-0145.", orderId: "ord-0145", read: false, createdAt: "2026-12-04T02:00:00Z" },
 ];
 
+/** Thông báo điều phối viên nhận được, theo các sự kiện máy chủ gửi cho vai trò này. */
+export const MOCK_COORDINATOR_NOTIFICATIONS: Notification[] = [
+  { id: "nc1", title: "Bạn được phân công điều phối đơn ORD-2026-0140", message: "CLB Thiên Mã · Hà Nội → Paris.", orderId: "ord-0140", read: false, createdAt: "2026-12-08T02:00:00Z" },
+  { id: "nc2", title: "Sự cố khẩn cấp", message: "Thời tiết xấu trên chuyến 2 của ORD-2026-0142.", orderId: "ord-0142", read: false, createdAt: "2026-12-06T03:05:00Z" },
+  { id: "nc3", title: "Bạn được phân công điều phối đơn ORD-2026-0143", message: "Trường đua Lam Sơn · Paris → Dubai.", orderId: "ord-0143", read: true, createdAt: "2026-12-02T04:00:00Z" },
+];
+
 export const MOCK_INCIDENTS: Incident[] = [
   { id: "inc-019", orderId: "ord-0142", orderCode: "ORD-2026-0142", tripSequenceNo: 2, horseName: null, incidentType: "BAD_WEATHER", severity: "CRITICAL", status: "HANDLING", description: "Thời tiết xấu trên vịnh Thái Lan. Điều phối đề xuất hạ cánh kỹ thuật tại Phnom Pênh.", photoUrl: "/images/sample-storm.svg", reportedByName: "Võ Khánh Linh", reportedAt: "2026-12-06T03:05:00Z", resolutionNote: null, resolvedByName: null, resolvedAt: null, latitude: 10.2, longitude: 102.4 },
   { id: "inc-018", orderId: "ord-0141", orderCode: "ORD-2026-0141", tripSequenceNo: 1, horseName: "Bạch Mã", incidentType: "HORSE_MEDICAL", severity: "MEDIUM", status: "OPEN", description: "Ngựa bỏ ăn, đã báo điều phối.", photoUrl: null, reportedByName: "Võ Khánh Linh", reportedAt: "2026-12-09T01:30:00Z", resolutionNote: null, resolvedByName: null, resolvedAt: null, latitude: null, longitude: null },

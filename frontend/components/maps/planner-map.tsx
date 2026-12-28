@@ -7,7 +7,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { PlannerMapProps } from "@/interfaces/trip";
 import { flightArc } from "@/lib/flight-arc";
 import { fetchTruckRoute } from "@/lib/geoapify";
-import { latLng, MAP_STYLE } from "@/lib/map";
+import { labelIslands, latLng, MAP_STYLE } from "@/lib/map";
 
 /** Bản đồ lập lộ trình: bấm để thêm điểm, kéo ghim để chỉnh, bấm đường để chọn chặng. */
 export function PlannerMap(props: PlannerMapProps) {
@@ -27,6 +27,7 @@ export function PlannerMap(props: PlannerMapProps) {
       map = L.map(holder.current, { worldCopyJump: true, maxZoom: 18 }).setView([16, 106], 5);
       map.attributionControl.setPrefix(false);
       maplibreGL({ style: MAP_STYLE }).addTo(map);
+      labelIslands(L, map);
       map.on("click", (event) => {
         const { lat, lng } = event.latlng.wrap();
         if (latest.current.editable) latest.current.onPick(lat, lng);
@@ -36,6 +37,8 @@ export function PlannerMap(props: PlannerMapProps) {
     return () => {
       cancelled = true;
       map?.remove();
+      // Next giữ trang ở dạng ẩn: state còn nguyên, phải bỏ bản đồ đã hủy.
+      setReady(undefined);
     };
   }, []);
 

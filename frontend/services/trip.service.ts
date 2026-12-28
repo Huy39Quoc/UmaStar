@@ -6,15 +6,16 @@ import { MOCK_HORSE_CONDITIONS, MOCK_TRIP_PLANS, MOCK_USERS, MOCK_VEHICLES } fro
 import { APP_CONFIG } from "@/lib/config";
 import { searchPlaces } from "@/lib/geoapify";
 import { coordinatesOf, stopCoordinates } from "@/lib/geo-places";
-import { canSwap, confirmProblems, loggableStops } from "@/lib/trip-rules";
+import { canPlan, canSwap, confirmProblems, holdsResources, loggableStops, overlaps, rescaleStops, stopAdjustment } from "@/lib/trip-rules";
+import { everyPage } from "@/lib/utils";
 import { orderService } from "@/services/order.service";
+import { useAuthStore } from "@/stores/auth-store";
 import type { OrderDetail, OrderSummary, Vehicle } from "@/types/domain";
-import type { AssignmentRole, HorseConditionLog, LiveTrip, StatusLogInput, StopInput, Trip, TripInput, TripStop } from "@/types/trip";
+import type { AssignmentRole, HorseConditionLog, LiveTrip, StatusLogInput, StopInput, StopStatus, Trip, TripInput, TripStop } from "@/types/trip";
 
 const mock = APP_CONFIG.useMock;
 // Bản sao trong bộ nhớ để thao tác ở chế độ mẫu thấy được kết quả.
 const trips: Trip[] = structuredClone(MOCK_TRIP_PLANS);
-const PLANNABLE = ["APPROVED", "DOC_PROCESSING", "READY"];
 
 function fail(message: string): never {
   throw new ApiError({ message, status: 409, code: 0 });
@@ -24,12 +25,15 @@ function find(id: string): Trip {
   return trips.find((item) => item.id === id) ?? fail("Không tìm thấy chuyến");
 }
 
-/** Mọi thay đổi kế hoạch đều bỏ xác nhận, như máy chủ. */
 function editable(id: string): Trip {
   const trip = find(id);
   if (trip.status !== "PLANNED") fail("Chuyến đã khởi hành hoặc đã hủy, không sửa được");
-  trip.confirmed = false;
   return trip;
+}
+
+function requireFree(userId: string, name: string, input: Pick<TripInput, "plannedStart" | "plannedEnd">, tripId: string) {
+  const busy = trips.some((t) => t.id !== tripId && holdsResources(t.status) && overlaps(t, input) && t.assignments.some((a) => a.userId === userId));
+  if (busy) fail(`${name} trùng lịch với chuyến khác`);
 }
 
 function schedule(input: TripInput, horseCount: number, tripId?: string) {
@@ -42,34 +46,26 @@ function schedule(input: TripInput, horseCount: number, tripId?: string) {
     (t) =>
       t.id !== tripId &&
       t.vehicle.id === vehicle.id &&
-      t.status !== "CANCELLED" &&
-      t.status !== "DELIVERED" &&
-      t.plannedStart < input.plannedEnd &&
-      input.plannedStart < t.plannedEnd,
+      holdsResources(t.status) &&
+      overlaps(t, input),
   );
   if (clash) fail("Phương tiện trùng lịch với chuyến khác");
   return { vehicle, flightNumber: input.flightNumber, plannedStart: input.plannedStart, plannedEnd: input.plannedEnd };
 }
 
-/** Đánh số lại và kiểm tra thứ tự điểm dừng trước khi ghi vào chuyến. */
+/** Kiểm tra thứ tự rồi ghi điểm dừng. Mọi thay đổi kế hoạch đều bỏ xác nhận, như máy chủ. */
 function setStops(trip: Trip, stops: TripStop[]) {
   stops.forEach((stop, index) => {
     if (stop.stopType === "ORIGIN" && index !== 0) fail("Điểm xuất phát phải đứng đầu và chỉ có một");
     if (stop.stopType === "DESTINATION" && index !== stops.length - 1) fail("Điểm đến phải đứng cuối và chỉ có một");
     if (stop.plannedArrival < trip.plannedStart || stop.plannedArrival > trip.plannedEnd) fail("Giờ đến phải nằm trong lịch của chuyến");
     if (index && stop.plannedArrival <= stops[index - 1].plannedArrival) fail("Giờ đến phải sau điểm dừng liền trước");
+    if (index && stop.plannedArrival < (stops[index - 1].plannedDeparture ?? "")) fail("Giờ đến không được trước giờ rời điểm liền trước");
+    if (stop.plannedDeparture && stop.plannedDeparture < stop.plannedArrival) fail("Giờ rời không được trước giờ đến");
+    if (stop.plannedDeparture && stop.plannedDeparture > trip.plannedEnd) fail("Giờ rời phải nằm trong lịch của chuyến");
   });
   trip.stops = stops.map((stop, index) => ({ ...stop, sequenceNo: index + 1 }));
-}
-
-/** Gom hết các trang để lọc và đếm đúng trên toàn bộ dữ liệu. */
-async function everyPage<T>(request: (page: number) => Promise<{ content: T[]; last: boolean }>) {
-  const items: T[] = [];
-  for (let page = 0; ; page++) {
-    const result = await request(page);
-    items.push(...result.content);
-    if (result.last) return items;
-  }
+  trip.confirmed = false;
 }
 
 export const tripService = {
@@ -109,10 +105,24 @@ export const tripService = {
     trip.status = "IN_TRANSIT";
   },
 
+  /** Bỏ qua điểm dừng hoặc hoàn tác mốc ghi nhầm; bắt buộc có lý do. */
+  async adjustStop(id: string, stopId: string, status: StopStatus, reason: string) {
+    if (!mock) return void (await tripsApi.adjustStop(id, stopId, status, reason));
+    const trip = find(id);
+    if (trip.status !== "DEPARTED" && trip.status !== "IN_TRANSIT") fail("Chuyến không đang chạy");
+    const index = trip.stops.findIndex((stop) => stop.id === stopId);
+    if (index < 0 || stopAdjustment(trip.stops, index) !== status) fail("Không đổi được trạng thái điểm dừng này nữa");
+    trip.stops[index].status = status;
+    if (status === "PENDING") trip.stops[index].actualArrival = null;
+  },
+
   /** Đơn được giao cho điều phối viên đang đăng nhập và còn lập chuyến được. */
   async plannableOrders(): Promise<OrderSummary[]> {
     const orders = await everyPage((page) => orderService.search({ page, size: 100 }));
-    return orders.filter((order) => PLANNABLE.includes(order.status));
+    // shortcut: máy chủ trả mọi đơn mà không kèm người phụ trách nên phải mở từng đơn; bỏ khi `GET /orders` lọc được theo điều phối viên.
+    const details = await Promise.all(orders.filter((order) => canPlan(order.status)).map((order) => orderService.get(order.id)));
+    const me = useAuthStore.getState().user?.id;
+    return details.filter((order) => order.coordinator?.id === me);
   },
 
   /** Lập chuyến rồi điền sẵn hai đầu lộ trình để bản đồ không trống. */
@@ -206,19 +216,34 @@ export const tripService = {
   },
 
   async update(id: string, input: TripInput) {
-    if (!mock) return void (await tripsApi.update(id, input));
-    const order = await orderService.get(find(id).orderId);
-    const next = schedule(input, order.horseCount, id);
-    if (find(id).stops.some((s) => s.plannedArrival < input.plannedStart || s.plannedArrival > input.plannedEnd)) {
-      fail("Có điểm dừng nằm ngoài lịch mới, hãy sửa điểm dừng trước");
+    if (mock) {
+      const trip = editable(id);
+      const order = await orderService.get(trip.orderId);
+      const next = schedule(input, order.horseCount, id);
+      trip.assignments.forEach((a) => requireFree(a.userId, a.fullName, input, id));
+      const stops = rescaleStops(trip, input);
+      Object.assign(trip, next);
+      return setStops(trip, stops);
     }
-    Object.assign(editable(id), next);
+    const trip = await tripsApi.get(id);
+    const moved = trip.plannedStart !== input.plannedStart || trip.plannedEnd !== input.plannedEnd;
+    if (!moved || !trip.stops.length) return void (await tripsApi.update(id, input));
+    // Máy chủ không cho điểm dừng nằm ngoài lịch, nên nới lịch phủ cả cũ lẫn mới, dời điểm dừng rồi mới chốt lịch.
+    // shortcut: chặng đã quá giờ đi thì không nới về quá khứ được, máy chủ báo lỗi; cần API dời cả lịch (BACKEND_GAPS.md).
+    const min = (a: string, b: string) => (Date.parse(a) < Date.parse(b) ? a : b);
+    const max = (a: string, b: string) => (Date.parse(a) > Date.parse(b) ? a : b);
+    await tripsApi.update(id, { ...input, plannedStart: min(trip.plannedStart, input.plannedStart), plannedEnd: max(trip.plannedEnd, input.plannedEnd) });
+    await tripsApi.reorderStops(
+      id,
+      rescaleStops(trip, input).map((s) => ({ stopId: s.id, plannedArrival: s.plannedArrival, plannedDeparture: s.plannedDeparture })),
+    );
+    await tripsApi.update(id, input);
   },
 
   async confirm(id: string) {
     if (!mock) return void (await tripsApi.confirm(id));
     const trip = find(id);
-    const problems = confirmProblems(trip, await orderService.get(trip.orderId));
+    const problems = confirmProblems(trip, await orderService.get(trip.orderId), MOCK_VEHICLES.find((v) => v.id === trip.vehicle.id)?.status);
     if (problems.length) fail(problems.join("; "));
     trip.confirmed = true;
   },
@@ -230,11 +255,19 @@ export const tripService = {
 
   /** `stopId` null là thêm mới; điểm mới xếp theo giờ đến. */
   async saveStop(id: string, stopId: string | null, input: StopInput) {
-    if (!mock) return void (await (stopId ? tripsApi.updateStop(id, stopId, input) : tripsApi.addStop(id, input)));
+    if (!mock) {
+      if (stopId) return void (await tripsApi.updateStop(id, stopId, input));
+      // Máy chủ tự đặt hai đầu; điểm ở giữa mà không gửi thứ tự thì bị xếp sát điểm đến chứ không theo giờ.
+      const middle = input.stopType !== "ORIGIN" && input.stopType !== "DESTINATION";
+      const sequenceNo = middle
+        ? (await tripsApi.get(id)).stops.filter((stop) => Date.parse(stop.plannedArrival) < Date.parse(input.plannedArrival)).length + 1
+        : undefined;
+      return void (await tripsApi.addStop(id, { ...input, sequenceNo }));
+    }
     const trip = editable(id);
     const next = stopId
       ? trip.stops.map((stop) => (stop.id === stopId ? { ...stop, ...input } : stop))
-      : [...trip.stops, { ...input, id: `${id}-s${Date.now()}`, sequenceNo: 0, actualArrival: null, status: "PENDING" as const }].sort((a, b) =>
+      : [...trip.stops, { ...input, id: crypto.randomUUID(), sequenceNo: 0, actualArrival: null, status: "PENDING" as const }].sort((a, b) =>
           a.plannedArrival.localeCompare(b.plannedArrival),
         );
     setStops(trip, next);
@@ -246,16 +279,16 @@ export const tripService = {
     setStops(trip, trip.stops.filter((stop) => stop.id !== stopId));
   },
 
-  /** Đổi chỗ hai điểm liền nhau; giờ dự kiến ở lại theo vị trí để vẫn tăng dần. */
+  /** Đổi chỗ hai điểm liền nhau; giờ đến ở lại theo vị trí để vẫn tăng dần, thời gian dừng đi theo điểm. */
   async moveStop(trip: Trip, index: number, step: -1 | 1) {
     if (!canSwap(trip.stops, index, step)) return;
     const order = [...trip.stops];
     [order[index], order[index + step]] = [order[index + step], order[index]];
-    const next = order.map((stop, i) => ({
-      ...stop,
-      plannedArrival: trip.stops[i].plannedArrival,
-      plannedDeparture: trip.stops[i].plannedDeparture,
-    }));
+    const next = order.map((stop, i) => {
+      const { plannedArrival } = trip.stops[i];
+      const stay = stop.plannedDeparture && Date.parse(stop.plannedDeparture) - Date.parse(stop.plannedArrival);
+      return { ...stop, plannedArrival, plannedDeparture: stay === null || stay === "" ? null : new Date(Date.parse(plannedArrival) + stay).toISOString() };
+    });
     if (!mock) {
       return void (await tripsApi.reorderStops(
         trip.id,
@@ -270,12 +303,15 @@ export const tripService = {
     const user = MOCK_USERS.find((item) => item.id === userId) ?? fail("Không tìm thấy người được phân công");
     const trip = editable(id);
     if (trip.assignments.some((a) => a.userId === userId)) fail("Người này đã có trong chuyến");
+    requireFree(userId, user.fullName, trip, id);
     trip.assignments.push({ id: `${id}-${userId}`, userId, fullName: user.fullName, phone: user.phone, assignmentRole });
+    trip.confirmed = false;
   },
 
   async unassign(id: string, assignmentId: string) {
     if (!mock) return void (await tripsApi.unassign(id, assignmentId));
     const trip = editable(id);
     trip.assignments = trip.assignments.filter((item) => item.id !== assignmentId);
+    trip.confirmed = false;
   },
 };

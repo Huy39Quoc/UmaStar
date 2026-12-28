@@ -10,7 +10,7 @@ import { useAsync } from "@/hooks";
 import * as ui from "@/lib/figma-classes";
 import { formatDateTime } from "@/lib/format";
 import { stopCoordinates } from "@/lib/geo-places";
-import { isStarted, STOP_STATUS_META } from "@/lib/trip-rules";
+import { isRoad, isStarted, STOP_STATUS_META } from "@/lib/trip-rules";
 import { tripService } from "@/services";
 
 export default function TripMapPage() {
@@ -39,7 +39,7 @@ export default function TripMapPage() {
 
   return (
     <AuthGuard allowedRoles={["FLEET_COORDINATOR"]}>
-      <div className={ui.PAGE}>
+      <div className={ui.LIST_PAGE}>
         <StaffHeader
           title={started ? "Bản đồ hành trình" : "Bản đồ lộ trình"}
           description={`${trip.orderCode} · Chuyến ${trip.sequenceNo} · ${trip.vehicle.codeOrPlate}`}
@@ -48,8 +48,8 @@ export default function TripMapPage() {
             ‹ Quay lại
           </Link>
         </StaffHeader>
-        <RouteMap points={points} markers={position} byRoad={trip.vehicle.vehicleType === "HORSE_TRUCK"} />
-        <ol className="grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
+        <RouteMap className="lg:h-auto lg:min-h-[260px] lg:flex-1" points={points} markers={position} byRoad={isRoad(trip.vehicle.vehicleType)} />
+        <ol className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {live.stops.map((stop) => (
             <li key={stop.id} className={ui.CARD}>
               <p className="font-semibold">

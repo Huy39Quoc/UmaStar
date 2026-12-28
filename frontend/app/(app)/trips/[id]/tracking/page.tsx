@@ -8,6 +8,8 @@ import { Fact } from "@/components/ui/fact";
 import { IncidentReportDialog } from "@/components/ui/incident-report-dialog";
 import { LoadState } from "@/components/ui/load-state";
 import { Modal } from "@/components/ui/modal";
+import { PhotoStrip } from "@/components/ui/photo-strip";
+import { ReasonDialog } from "@/components/ui/reason-dialog";
 import { StaffHeader } from "@/components/ui/staff-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { StatusLogDialog } from "@/components/ui/status-log-dialog";
@@ -25,12 +27,12 @@ import {
   CONDITION_STAGE_LABELS,
   HORSE_CONDITION_META,
 } from "@/lib/format";
-import { loggableStops, STOP_STATUS_META, STOP_TYPE_LABELS, tripBadge } from "@/lib/trip-rules";
+import { loggableStops, stopAdjustment, STOP_STATUS_META, STOP_TYPE_LABELS, tripBadge } from "@/lib/trip-rules";
 import { cn } from "@/lib/utils";
 import { managerService, orderService, tripService } from "@/services";
 import { toast } from "@/stores/toast-store";
 import type { IncidentInput } from "@/types/manager";
-import type { StatusLogInput, Trip } from "@/types/trip";
+import type { StatusLogInput, StopStatus, Trip, TripStop } from "@/types/trip";
 
 export default function TripTrackingPage() {
   const { id } = useParams<{ id: string }>();
@@ -49,6 +51,7 @@ export default function TripTrackingPage() {
     return { trip, order, live, conditions, incident, change: changes.find((c) => incident && c.incidentId === incident.id), handover };
   }, id);
   const [dialog, setDialog] = useState<"log" | "handover" | "health" | "incident" | null>(null);
+  const [adjusting, setAdjusting] = useState<{ stop: TripStop; status: StopStatus } | null>(null);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const loaded = data?.trip.id === id ? data : undefined;
@@ -77,6 +80,21 @@ export default function TripTrackingPage() {
     }
   }
 
+  async function adjust(reason: string) {
+    if (!adjusting) return;
+    setBusy(true);
+    try {
+      await tripService.adjustStop(id, adjusting.stop.id, adjusting.status, reason);
+      toast.success(adjusting.status === "SKIPPED" ? "Đã bỏ qua điểm dừng" : "Đã hoàn tác mốc");
+      setAdjusting(null);
+      reload();
+    } catch (failure) {
+      toast.error("Không thực hiện được", failure instanceof Error ? failure.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function report(target: Trip, input: IncidentInput, horseName: string | null) {
     setBusy(true);
     try {
@@ -96,9 +114,11 @@ export default function TripTrackingPage() {
           <Link href={`/trips/${id}/map`} className={ui.HEADER_BUTTON}>
             Xem bản đồ
           </Link>
-          <button type="button" className={ui.HEADER_BUTTON} onClick={() => setDialog("handover")}>
-            Biên bản bàn giao
-          </button>
+          {trip.status === "DELIVERED" && (
+            <button type="button" className={ui.HEADER_BUTTON} onClick={() => setDialog("handover")}>
+              Biên bản bàn giao
+            </button>
+          )}
           <button type="button" className={ui.HEADER_BUTTON} onClick={() => setDialog("health")}>
             Nhật ký sức khỏe
           </button>
@@ -130,7 +150,9 @@ export default function TripTrackingPage() {
                 {live.lastLocationAt && <p className="font-mono text-xs text-muted-foreground">Cập nhật {formatDateTime(live.lastLocationAt)}</p>}
               </div>
               <ol className="text-xs">
-                {live.stops.map((stop) => (
+                {live.stops.map((stop, index) => {
+                  const next = running ? stopAdjustment(live.stops, index) : null;
+                  return (
                   <li key={stop.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle py-2.5">
                     <div>
                       <p className="font-semibold">
@@ -141,9 +163,17 @@ export default function TripTrackingPage() {
                         {stop.actualArrival ? `Thực tế ${formatDateTime(stop.actualArrival)}` : `Dự kiến ${formatDateTime(stop.plannedArrival)}`}
                       </p>
                     </div>
-                    <StatusBadge dot {...STOP_STATUS_META[stop.status]} />
+                    <span className="flex items-center gap-3">
+                      {next && (
+                        <button type="button" className="font-medium text-muted-foreground underline hover:text-foreground" onClick={() => setAdjusting({ stop, status: next })}>
+                          {next === "SKIPPED" ? "Bỏ qua" : "Hoàn tác"}
+                        </button>
+                      )}
+                      <StatusBadge dot {...STOP_STATUS_META[stop.status]} />
+                    </span>
                   </li>
-                ))}
+                  );
+                })}
               </ol>
             </section>
 
@@ -184,7 +214,7 @@ export default function TripTrackingPage() {
 
           <div className="space-y-[15px]">
             {incident && (
-              <section className="space-y-2 rounded-[15px] bg-primary p-[18px] text-xs text-primary-foreground">
+              <section className="space-y-2 rounded-[15px] bg-[image:var(--decision-surface)] p-[18px] text-xs text-uma-white">
                 <p className="font-semibold text-uma-champagne">Sự cố đang mở · {SEVERITY_META[incident.severity].label}</p>
                 <h2 className="text-[15px] font-semibold">{INCIDENT_TYPE_LABELS[incident.incidentType]}</h2>
                 <p>{incident.description}</p>
@@ -225,6 +255,16 @@ export default function TripTrackingPage() {
         {dialog === "log" && (
           <StatusLogDialog stops={live.stops} actualStart={live.actualStart} busy={busy} onClose={() => setDialog(null)} onSave={save} />
         )}
+        {adjusting && (
+          <ReasonDialog
+            title={`${adjusting.status === "SKIPPED" ? "Bỏ qua" : "Hoàn tác"} ${adjusting.stop.locationName}`}
+            label="Lý do"
+            confirmLabel={adjusting.status === "SKIPPED" ? "Bỏ qua điểm dừng" : "Hoàn tác mốc"}
+            busy={busy}
+            onClose={() => setAdjusting(null)}
+            onConfirm={adjust}
+          />
+        )}
         {dialog === "incident" && <IncidentReportDialog trips={[trip]} busy={busy} onClose={() => setDialog(null)} onSave={report} />}
         <Modal open={dialog === "handover"} onClose={() => setDialog(null)} title="Biên bản bàn giao">
           {!handover && <p className="text-sm text-muted-foreground">Chuyến này chưa có biên bản bàn giao.</p>}
@@ -261,11 +301,7 @@ export default function TripTrackingPage() {
                 <p className="text-xs text-muted-foreground">
                   {CONDITION_STAGE_LABELS[item.stage]} · {formatDateTime(item.recordedAt)} · {item.recordedByName}
                 </p>
-                {item.photoUrls.map((url, index) => (
-                  <a key={url} href={url} target="_blank" rel="noreferrer" className="mr-3 text-xs font-medium underline">
-                    Ảnh {index + 1}
-                  </a>
-                ))}
+                {item.photoUrls.length > 0 && <PhotoStrip urls={item.photoUrls} />}
               </li>
             ))}
           </ul>

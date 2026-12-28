@@ -271,7 +271,8 @@ Routes: `/trips/[id]/tracking` once a trip has departed, `/trips/[id]/map` for b
 
 - Manual milestone (05b) is a dialog, not a page. The "manual" checkbox is gone: the server marks it by itself.
 - Handover and health log are read-only dialogs. A handover has no document code.
-- The incident and route-change cards have no links until the Coordinator incident screens exist.
+- Each stop has "Bỏ qua" or "Hoàn tác" when the server allows that change (`PATCH /trips/{id}/stops/{stopId}/status`); a reason is required.
+- The handover button appears only once the trip is delivered.
 - The map draws the planned stops and the current position. A proposed route cannot be drawn: route changes have no coordinates.
 
 ## Fleet Coordinator: incidents (frames 06, 06b, 06c, 07)
@@ -284,7 +285,7 @@ The Coordinator shares the Manager's incident pages; approve and reject stay wit
 
 ## Fleet Coordinator: map-based planning (`/trips/[id]`)
 
-Redesigned at the user's request; it replaces frame 04. The map is the main surface: click or search to add a stop, drag a pin to move it, click a line to switch leg. Each trip of the order is one leg card in the side panel (stops, vehicle cards, times, crew, confirm); changes save at once. A new leg starts with its origin and destination filled in.
+Redesigned at the user's request; it replaces frame 04. The map is the main surface: click or search to add a stop, drag a pin to move it, click a line to switch leg. Each trip of the order is one leg card in the side panel (stops, vehicle cards, times, crew, confirm); changes save at once. A new leg starts with its origin and destination filled in. Moving the leg's times moves its stops in proportion. Vehicles and people booked on an overlapping trip are disabled with "Trùng lịch". The confirm button stays pinned at the bottom of the panel.
 
 ## Transport Specialist (frames 01–04, 02b–02f, 03b)
 

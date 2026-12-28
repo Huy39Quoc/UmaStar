@@ -12,10 +12,11 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useAsync } from "@/hooks";
 import * as ui from "@/lib/figma-classes";
 import { formatDateTime, ORDER_STATUS_META } from "@/lib/format";
-import { tripBadge } from "@/lib/trip-rules";
+import { canPlan, isStarted, tripBadge } from "@/lib/trip-rules";
 import { cn } from "@/lib/utils";
 import { managerService, orderService, tripService } from "@/services";
 import { toast } from "@/stores/toast-store";
+import type { Trip } from "@/types/trip";
 
 export default function PlanningOrderPage() {
   const { id } = useParams<{ id: string }>();
@@ -38,6 +39,8 @@ export default function PlanningOrderPage() {
   const { order, trips, vehicles, documents, horses } = loaded;
   const trip = trips.find((t) => t.status !== "CANCELLED");
   const route = `${order.origin.cityName} → ${order.destination.cityName}`;
+
+  const tripHref = (t: Trip) => `/trips/${t.id}${isStarted(t.status) ? "/tracking" : ""}`;
 
   async function create() {
     setBusy(true);
@@ -105,16 +108,18 @@ export default function PlanningOrderPage() {
                 <StatusBadge dot {...(trip ? tripBadge(trip, false) : { label: "Chưa lập", tone: "neutral" })} />
               </div>
               {trips.map((t) => (
-                <Link key={t.id} href={`/trips/${t.id}`} className="block border-t border-border-subtle pt-2">
+                <Link key={t.id} href={tripHref(t)} className="block border-t border-border-subtle pt-2">
                   <span className="block font-mono font-semibold">
                     Chuyến {t.sequenceNo} · {t.vehicle.codeOrPlate} {t.flightNumber}
                   </span>
-                  <span className="text-muted-foreground">{t.stops.length} điểm dừng · Mở kế hoạch →</span>
+                  <span className="text-muted-foreground">{t.stops.length} điểm dừng · {isStarted(t.status) ? "Theo dõi" : "Mở kế hoạch"} →</span>
                 </Link>
               ))}
-              <Button className="w-full" loading={busy} onClick={() => (trip ? router.push(`/trips/${trip.id}`) : void create())}>
-                {trip ? "Mở bản đồ kế hoạch" : "Lập kế hoạch chuyến"}
-              </Button>
+              {(trip || canPlan(order.status)) && (
+                <Button className="w-full" loading={busy} onClick={() => (trip ? router.push(tripHref(trip)) : void create())}>
+                  {!trip ? "Lập kế hoạch chuyến" : isStarted(trip.status) ? "Theo dõi chuyến" : "Mở bản đồ kế hoạch"}
+                </Button>
+              )}
             </section>
             <section className={cn(ui.CARD, "space-y-1.5 text-xs")}>
               <h2 className="text-[13px] font-semibold">Phụ trách đơn</h2>

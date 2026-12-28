@@ -9,12 +9,13 @@ import type { StopDialogProps } from "@/interfaces/trip";
 import { STOP_TYPE_LABELS, toLocalInput } from "@/lib/trip-rules";
 import type { StopType } from "@/types/trip";
 
-export function StopDialog({ stop, initial, busy, onClose, onSave }: StopDialogProps) {
+export function StopDialog({ stop, initial, used, busy, onClose, onSave }: StopDialogProps) {
   const from = stop ?? initial;
   const [type, setType] = useState<StopType | "">(from?.stopType ?? "");
   const [custom, setCustom] = useState(stop?.customTypeName ?? "");
   const [name, setName] = useState(from?.locationName ?? "");
   const [arrival, setArrival] = useState(toLocalInput(from?.plannedArrival));
+  const [departure, setDeparture] = useState(toLocalInput(from?.plannedDeparture));
   const [position, setPosition] = useState(from?.latitude != null && from.longitude != null ? `${from.latitude.toFixed(5)}, ${from.longitude.toFixed(5)}` : "");
 
   return (
@@ -25,8 +26,6 @@ export function StopDialog({ stop, initial, busy, onClose, onSave }: StopDialogP
           event.preventDefault();
           if (!type) return;
           const [latitude, longitude] = position ? position.split(",").map(Number) : [null, null];
-          const plannedArrival = new Date(arrival).toISOString();
-          const departure = stop?.plannedDeparture ?? null;
           onSave({
             stopType: type,
             customTypeName: type === "OTHER" ? custom.trim() : null,
@@ -34,9 +33,8 @@ export function StopDialog({ stop, initial, busy, onClose, onSave }: StopDialogP
             cityId: stop?.cityId ?? null,
             latitude,
             longitude,
-            plannedArrival,
-            // Giờ rời cũ chỉ giữ khi vẫn sau giờ đến mới.
-            plannedDeparture: departure && departure >= plannedArrival ? departure : null,
+            plannedArrival: new Date(arrival).toISOString(),
+            plannedDeparture: departure && type !== "DESTINATION" ? new Date(departure).toISOString() : null,
           });
         }}
       >
@@ -45,11 +43,20 @@ export function StopDialog({ stop, initial, busy, onClose, onSave }: StopDialogP
           required
           value={type}
           onChange={(e) => setType(e.target.value as StopType)}
-          options={[{ value: "", label: "Chọn loại" }, ...Object.entries(STOP_TYPE_LABELS).map(([value, label]) => ({ value, label }))]}
+          options={[{ value: "", label: "Chọn loại" }, ...Object.entries(STOP_TYPE_LABELS).map(([value, label]) => ({
+            value,
+            label,
+            disabled: (value === "ORIGIN" || value === "DESTINATION") && value !== from?.stopType && used.includes(value),
+          }))]}
         />
         {type === "OTHER" && <Input label="Tên loại" required maxLength={100} value={custom} onChange={(e) => setCustom(e.target.value)} />}
         <Input label="Tên địa điểm" required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} />
-        <Input label="Giờ đến dự kiến" type="datetime-local" required value={arrival} onChange={(e) => setArrival(e.target.value)} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input label="Giờ đến dự kiến" type="datetime-local" required value={arrival} onChange={(e) => setArrival(e.target.value)} />
+          {type !== "DESTINATION" && (
+            <Input label="Giờ rời dự kiến" type="datetime-local" min={arrival} value={departure} onChange={(e) => setDeparture(e.target.value)} />
+          )}
+        </div>
         <Input
           label="Vĩ độ, kinh độ"
           placeholder="49.0097, 2.5479"

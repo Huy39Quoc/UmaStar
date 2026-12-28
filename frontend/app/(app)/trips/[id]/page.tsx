@@ -19,7 +19,7 @@ import * as ui from "@/lib/figma-classes";
 import { formatDateTime, ORDER_STATUS_META } from "@/lib/format";
 import { placeAt, type Place } from "@/lib/geoapify";
 import { stopCoordinates } from "@/lib/geo-places";
-import { insertionIndex, tripBadge } from "@/lib/trip-rules";
+import { canPlan, holdsResources, insertionIndex, isRoad, overlaps, tripBadge } from "@/lib/trip-rules";
 import { cn } from "@/lib/utils";
 import { managerService, orderService, tripService } from "@/services";
 import { toast } from "@/stores/toast-store";
@@ -42,9 +42,12 @@ export default function TripPlanPage() {
     const legs = all
       .filter((t) => t.orderId === current.orderId && (t.status !== "CANCELLED" || t.id === id))
       .sort((a, b) => a.plannedStart.localeCompare(b.plannedStart));
-    return { legs, order, vehicles, staff: { DRIVER: drivers, ESCORT: escorts } };
+    const clashes = all.filter((t) => t.id !== id && holdsResources(t.status) && overlaps(t, current));
+    return { legs, clashes, order, vehicles, staff: { DRIVER: drivers, ESCORT: escorts } };
   }, id);
   const [busy, setBusy] = useState(false);
+  // Tăng sau mỗi lần lưu lỗi để ô nhập trở về giá trị đã lưu.
+  const [failures, setFailures] = useState(0);
   const [editing, setEditing] = useState<TripStop | null>(null);
   const [adding, setAdding] = useState<Partial<StopInput> | null>(null);
   const [deleting, setDeleting] = useState<TripStop | null>(null);
@@ -53,7 +56,7 @@ export default function TripPlanPage() {
   const trip = data?.legs.find((leg) => leg.id === id);
 
   if (!data || !trip) return <LoadState error={error} onRetry={reload} />;
-  const { legs, order, vehicles, staff } = data;
+  const { legs, clashes, order, vehicles, staff } = data;
   const editable = trip.status === "PLANNED";
 
   async function run(action: () => Promise<unknown>, message: string) {
@@ -67,9 +70,10 @@ export default function TripPlanPage() {
       setRemoving(null);
       setCancelling(false);
     } catch (failure) {
+      setFailures((count) => count + 1);
       toast.error("Không thực hiện được", failure instanceof Error ? failure.message : undefined);
     } finally {
-      // Tải lại cả khi lỗi để ô nhập và ghim trở về đúng dữ liệu đã lưu.
+      // Tải lại cả khi lỗi để ghim trở về đúng chỗ đã lưu.
       reload();
       setBusy(false);
     }
@@ -80,6 +84,7 @@ export default function TripPlanPage() {
     if (!trip) return;
     const { stops } = trip;
     const hasEnd = stops.at(-1)?.stopType === "DESTINATION";
+    const lacksCustoms = order.transportType === "INTERNATIONAL" && !stops.some((stop) => stop.stopType === "CUSTOMS");
     let plannedArrival = !stops.length ? trip.plannedStart : trip.plannedEnd;
     if (stops.length > 1 && hasEnd) {
       const placed = stops.flatMap((stop) => {
@@ -91,7 +96,7 @@ export default function TripPlanPage() {
       plannedArrival = new Date((Date.parse(from.plannedArrival) + Date.parse(to.plannedArrival)) / 2).toISOString();
     }
     setAdding({
-      stopType: !stops.length ? "ORIGIN" : !hasEnd ? "DESTINATION" : trip.vehicle.vehicleType === "HORSE_TRUCK" ? "REST" : "TRANSIT",
+      stopType: !stops.length ? "ORIGIN" : !hasEnd ? "DESTINATION" : lacksCustoms ? "CUSTOMS" : isRoad(trip.vehicle.vehicleType) ? "REST" : "TRANSIT",
       locationName: place.name,
       latitude: place.latitude,
       longitude: place.longitude,
@@ -117,7 +122,7 @@ export default function TripPlanPage() {
   async function addLeg() {
     setBusy(true);
     try {
-      router.push(`/trips/${await tripService.createSuggested(order, vehicles, legs.at(-1)?.plannedEnd)}`);
+      router.push(`/trips/${await tripService.createSuggested(order, vehicles, legs.filter((leg) => leg.status !== "CANCELLED").at(-1)?.plannedEnd)}`);
     } catch (failure) {
       toast.error("Không thêm được chặng", failure instanceof Error ? failure.message : undefined);
     } finally {
@@ -127,7 +132,7 @@ export default function TripPlanPage() {
 
   const mapLegs = legs.map((leg) => ({
     id: leg.id,
-    byRoad: leg.vehicle.vehicleType === "HORSE_TRUCK",
+    byRoad: isRoad(leg.vehicle.vehicleType),
     stops: leg.stops.flatMap((stop) => {
       const at = stopCoordinates(stop);
       return at ? [{ id: stop.id, at, mark: String(stop.sequenceNo), label: stop.locationName }] : [];
@@ -157,7 +162,7 @@ export default function TripPlanPage() {
             )}
           </div>
 
-          <aside className="space-y-2.5 lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-width:thin]">
+          <aside className="space-y-2.5 lg:min-h-0 lg:overflow-y-auto lg:pr-1.5 lg:[scrollbar-width:thin]">
             {legs.map((leg, index) => {
               const active = leg.id === id;
               return (
@@ -175,8 +180,9 @@ export default function TripPlanPage() {
                   </Link>
                   {active && (
                     <LegPanel
-                      key={`${leg.id}|${leg.plannedStart}|${leg.plannedEnd}|${leg.flightNumber}`}
+                      key={`${leg.id}|${leg.plannedStart}|${leg.plannedEnd}|${leg.flightNumber}|${failures}`}
                       trip={leg}
+                      clashes={clashes}
                       order={order}
                       vehicles={vehicles}
                       staff={staff}
@@ -191,7 +197,7 @@ export default function TripPlanPage() {
                 </section>
               );
             })}
-            <button
+            {canPlan(order.status) && <button
               type="button"
               disabled={busy}
               onClick={addLeg}
@@ -199,7 +205,7 @@ export default function TripPlanPage() {
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Thêm chặng
-            </button>
+            </button>}
           </aside>
         </div>
 
@@ -207,6 +213,7 @@ export default function TripPlanPage() {
           <StopDialog
             stop={editing ?? undefined}
             initial={adding ?? undefined}
+            used={trip.stops.map((stop) => stop.stopType)}
             busy={busy}
             onClose={() => {
               setEditing(null);

@@ -1,7 +1,7 @@
 "use client";
 
 import { apiRequest } from "@/api/client";
-import { toQuery } from "@/lib/utils";
+import { everyPage, toQuery } from "@/lib/utils";
 import type { PageResponse } from "@/types/api";
 import type {
   ApproveOrderRequest,
@@ -28,6 +28,6 @@ export const ordersApi = {
   assign: (id: string, body: AssignOrderRequest) =>
     apiRequest<OrderDetail>(`/orders/${encodeURIComponent(id)}/assign`, { method: "PATCH", body }),
   staff: (role: Role) =>
-    apiRequest<PageResponse<UserProfile>>(`/users${toQuery({ role, status: "ACTIVE", size: 100 })}`),
+    everyPage((page) => apiRequest<PageResponse<UserProfile>>(`/users${toQuery({ role, status: "ACTIVE", page, size: 100 })}`)),
   summary: () => apiRequest<SummaryReport>("/reports/summary"),
 };

@@ -8,8 +8,7 @@ import { useAuthStore } from "@/stores";
 /** Nút thông báo và thẻ tên ở góc phải khung. */
 export function HeaderActions() {
   const user = useAuthStore((s) => s.user);
-  const { data } = useAsync(managerService.notifications, `header-${user?.id}`);
-  const unread = data?.filter((item) => !item.read).length ?? 0;
+  const { data: unread = 0 } = useAsync(managerService.unreadCount, `header-${user?.id}`);
 
   return (
     <div className="mb-4 flex items-center justify-end gap-4 lg:absolute lg:right-11 lg:top-9 lg:mb-0">

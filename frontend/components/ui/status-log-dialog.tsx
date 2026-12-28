@@ -23,6 +23,9 @@ export function StatusLogDialog({ stops, actualStart, busy, onClose, onSave }: S
   const [uploading, setUploading] = useState(false);
   const stop = options[status].find((item) => item.id === stopId) ?? options[status][0];
   const dayAgo = new Date(Date.parse(now) - 86_400_000).toISOString();
+  // Không ghi trước giờ xuất phát, giờ đến điểm trước (hoặc chính điểm đó khi thông quan) và quá 24 giờ.
+  const reached = stops.flatMap((item) => (stop && item.sequenceNo <= stop.sequenceNo && item.actualArrival ? [item.actualArrival] : []));
+  const earliest = Math.max(...[dayAgo, ...(actualStart ? [actualStart] : []), ...reached].map(Date.parse));
 
   async function submit() {
     if (!stop) return;
@@ -67,8 +70,7 @@ export function StatusLogDialog({ stops, actualStart, busy, onClose, onSave }: S
           label="Thời gian ghi nhận"
           type="datetime-local"
           required
-          // Chỉ ghi được trong 24 giờ qua và sau giờ xuất phát.
-          min={toLocalInput(actualStart && actualStart > dayAgo ? actualStart : dayAgo)}
+          min={toLocalInput(new Date(earliest).toISOString())}
           max={toLocalInput(now)}
           value={time}
           onChange={(e) => setTime(e.target.value)}

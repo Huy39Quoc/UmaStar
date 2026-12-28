@@ -10,11 +10,12 @@ export function PlaceSearch({ onPick }: PlaceSearchProps) {
   const [text, setText] = useState("");
   // Chờ gõ xong mới tìm để đỡ tốn lượt gọi.
   const query = useDebounce(text.trim(), 500);
-  const { data } = useAsync(async () => (query.length >= 3 ? searchPlaces(query) : []), query);
+  const { data, loading } = useAsync(async () => (query.length >= 3 ? searchPlaces(query) : []), query);
   const results = text.trim().length >= 3 ? (data ?? []) : [];
+  const empty = query.length >= 3 && query === text.trim() && !loading && data?.length === 0;
 
   return (
-    <div className="rounded-xl border bg-card shadow-lg">
+    <div className="rounded-xl border bg-uma-white shadow-lg">
       <label className="flex h-11 items-center gap-2 px-3">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input
@@ -26,6 +27,7 @@ export function PlaceSearch({ onPick }: PlaceSearchProps) {
           className="min-w-0 flex-1 bg-transparent text-sm outline-none"
         />
       </label>
+      {empty && <p className="border-t px-3 py-2.5 text-xs text-muted-foreground">Không tìm thấy địa điểm.</p>}
       {results.length > 0 && (
         <ul className="max-h-56 overflow-y-auto border-t text-xs">
           {results.map((place) => (

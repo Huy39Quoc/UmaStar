@@ -110,7 +110,7 @@ export const orderService = {
     if (APP_CONFIG.useMock) {
       return MOCK_USERS.filter((item) => item.role === role && item.status === "ACTIVE");
     }
-    return (await ordersApi.staff(role)).content;
+    return ordersApi.staff(role);
   },
 
   async summary(): Promise<SummaryReport> {

@@ -50,7 +50,11 @@ export default function IncidentDetailPage() {
     // Điều phối viên cần chuyến của sự cố để mở màn theo dõi và đề xuất đổi lộ trình.
     const trips = useAuthStore.getState().user?.role === "FLEET_COORDINATOR" ? await tripService.list() : [];
     const trip = trips.find((t) => t.orderId === incident.orderId && t.sequenceNo === incident.tripSequenceNo);
-    return { incident, change: changes[0], order, trip };
+    // Mỗi chuyến chỉ có một đề xuất chờ duyệt, kể cả khi đề xuất đó thuộc sự cố khác.
+    const [allChanges, incidents] = trip ? await Promise.all([managerService.routeChanges(), managerService.incidents()]) : [[], []];
+    const sameTrip = incidents.filter((i) => i.orderId === incident.orderId && i.tripSequenceNo === incident.tripSequenceNo).map((i) => i.id);
+    const awaiting = allChanges.some((c) => c.status === "PENDING" && !!c.incidentId && sameTrip.includes(c.incidentId));
+    return { incident, change: changes[0], order, trip, awaiting };
   }, id);
   const [dialog, setDialog] = useState<"reject" | "resolve" | "propose" | null>(null);
   const coordinator = useAuthStore((s) => s.user?.role === "FLEET_COORDINATOR");
@@ -73,7 +77,7 @@ export default function IncidentDetailPage() {
 
   if (!loaded) return <LoadState error={error} onRetry={reload} />;
 
-  const { incident, change, order, trip } = loaded;
+  const { incident, change, order, trip, awaiting } = loaded;
   const pending = change?.status === "PENDING";
   const code = incident.id.slice(0, 8).toUpperCase();
   // Giờ đến lúc đề xuất nằm trong chuỗi lộ trình cũ; không có thì lấy giờ đến của đơn.
@@ -81,7 +85,7 @@ export default function IncidentDetailPage() {
   const oldRoute = change?.oldRouteSummary?.replace(/\s*\(dự kiến kết thúc [^)]*\)/, "");
   const shift = etaShift(oldEta, change?.newEta);
   // Đề xuất được khi chuyến đang chạy, sự cố còn mở và không có đề xuất đang chờ.
-  const proposable = incident.status !== "RESOLVED" && !pending && (trip?.status === "DEPARTED" || trip?.status === "IN_TRANSIT");
+  const proposable = incident.status !== "RESOLVED" && !pending && !awaiting && (trip?.status === "DEPARTED" || trip?.status === "IN_TRANSIT");
   const events = [
     { title: "Báo sự cố", time: formatDateTime(incident.reportedAt), by: incident.reportedByName },
     ...(change ? [{ title: "Đề xuất đổi lộ trình", time: formatDateTime(change.requestedAt), by: change.requestedByName }] : []),
@@ -195,7 +199,7 @@ export default function IncidentDetailPage() {
                 </div>
               )}
               {coordinator && proposable && (
-                <Button className="w-full" disabled={busy} onClick={() => setDialog("propose")}>
+                <Button variant={incident.status === "OPEN" ? "outline" : "primary"} className="w-full" disabled={busy} onClick={() => setDialog("propose")}>
                   Đề xuất đổi lộ trình
                 </Button>
               )}

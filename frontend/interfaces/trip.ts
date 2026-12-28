@@ -1,12 +1,14 @@
 import type { Place } from "@/lib/geoapify";
 import type { OrderDetail, UserProfile, Vehicle } from "@/types/domain";
-import type { AssignmentRole, StatusLogInput, StopInput, Trip, TripAssignment, TripStop, VehicleInput } from "@/types/trip";
+import type { AssignmentRole, StatusLogInput, StopInput, StopType, Trip, TripAssignment, TripStop, VehicleInput } from "@/types/trip";
 
 export interface StopDialogProps {
   /** Không có là thêm mới. */
   stop?: TripStop;
   /** Điền sẵn khi thêm từ bản đồ hoặc ô tìm kiếm. */
   initial?: Partial<StopInput>;
+  /** Loại đã có trong chặng; điểm xuất phát và điểm đến chỉ được có một. */
+  used: StopType[];
   busy?: boolean;
   onClose: () => void;
   onSave: (input: StopInput) => void;
@@ -49,6 +51,8 @@ export interface PlaceSearchProps {
 
 export interface LegPanelProps {
   trip: Trip;
+  /** Các chuyến khác còn giữ phương tiện, nhân sự trùng giờ với chặng này. */
+  clashes: Trip[];
   order: OrderDetail;
   vehicles: Vehicle[];
   staff: Record<AssignmentRole, UserProfile[]>;

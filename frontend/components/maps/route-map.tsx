@@ -7,7 +7,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { RouteMapProps } from "@/interfaces/staff";
 import { flightArc } from "@/lib/flight-arc";
 import { fetchTruckRoute } from "@/lib/geoapify";
-import { latLng, MAP_STYLE } from "@/lib/map";
+import { labelIslands, latLng, MAP_STYLE } from "@/lib/map";
 import { cn } from "@/lib/utils";
 
 /** Tên địa điểm đến từ dữ liệu nên đưa vào bản đồ dạng chữ, không phải HTML. */
@@ -34,6 +34,7 @@ export function RouteMap({ points, original, markers = [], byRoad, legs, classNa
       map = L.map(holder.current, { worldCopyJump: true, maxZoom: 18 });
       map.attributionControl.setPrefix(false);
       maplibreGL({ style: MAP_STYLE }).addTo(map);
+      labelIslands(L, map);
 
       // Đường bay vẽ cong. Đường xe vẽ thẳng trước rồi thay bằng đường thật khi tìm được.
       const line = (stops: (readonly [number, number])[], byRoad: boolean | undefined, options: PolylineOptions) => {
