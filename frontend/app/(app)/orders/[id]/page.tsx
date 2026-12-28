@@ -22,8 +22,9 @@ import { useAuthStore } from "@/stores";
 import { toast } from "@/stores/toast-store";
 import type { OrderDetail, OrderPlace, OrderStatus } from "@/types/domain";
 
-// Cùng quy tắc với backend: chỉ hủy được trước khi đơn sẵn sàng.
-const CANCELLABLE: OrderStatus[] = ["PENDING", "APPROVED", "DOC_PROCESSING"];
+// Cùng quy tắc với backend: Manager hủy được tới khi đơn khởi hành, đổi người phụ trách được tới khi đơn kết thúc.
+const CANCELLABLE: OrderStatus[] = ["PENDING", "APPROVED", "DOC_PROCESSING", "READY"];
+const REASSIGNABLE: OrderStatus[] = ["APPROVED", "DOC_PROCESSING", "READY", "IN_TRANSIT", "DELIVERED"];
 const CARD = "rounded-[15px] border bg-card px-5 py-[19px]";
 const HEADER_LINK =
   "inline-flex h-[38px] items-center rounded-[10px] border border-input bg-uma-white/80 px-4 text-[13px] font-medium";
@@ -133,7 +134,7 @@ export default function OrderDetailPage() {
             <Link href={`/documents/${id}`} className={HEADER_LINK}>
               Xem hồ sơ kiểm dịch →
             </Link>
-            {!pending && CANCELLABLE.includes(data.status) && (
+            {REASSIGNABLE.includes(data.status) && (
               <button type="button" className="px-1 text-[13px] font-medium" onClick={() => setReassign(true)}>
                 Đổi người phụ trách
               </button>
@@ -205,8 +206,11 @@ export default function OrderDetailPage() {
                       <h3 className="text-[13px] font-semibold">
                         {index + 1}. {title.join(" · ")}
                       </h3>
-                      <p className="font-mono text-xs text-muted-foreground">Mã chip: {horse.microchipNo}</p>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        {[horse.stallNumber && `Chuồng ${horse.stallNumber}`, `Mã chip: ${horse.microchipNo}`].filter(Boolean).join(" · ")}
+                      </p>
                     </div>
+                    {horse.specialNote && <p className="text-xs leading-[17px]">Ghi chú chăm sóc: {horse.specialNote}</p>}
                     {horse.preTransportNote && (
                       <p className="text-xs leading-[17px] text-muted-foreground">
                         Ghi chú trước chuyến: {horse.preTransportNote}
@@ -260,7 +264,10 @@ export default function OrderDetailPage() {
                   </div>
                   <Input label="Chuyên viên phụ trách" readOnly value={data.specialist ? `${data.specialist.fullName} (${data.specialist.email})` : "Chưa phân công"} />
                   <Input label="Điều phối viên phụ trách" readOnly value={data.coordinator ? `${data.coordinator.fullName} (${data.coordinator.email})` : "Chưa phân công"} />
-                  <Input label="Thời điểm phê duyệt" readOnly value={data.approvedAt ? formatDateTime(data.approvedAt) : "—"} />
+                  <div className="grid grid-cols-2 gap-[11px]">
+                    <Input label="Thời điểm phê duyệt" readOnly value={formatDateTime(data.approvedAt)} />
+                    <Input label="Thời điểm phân công" readOnly value={formatDateTime(data.assignedAt)} />
+                  </div>
                   {(data.rejectReason ?? data.cancelReason) && <p className="text-sm text-destructive">{data.rejectReason ?? data.cancelReason}</p>}
                   {data.status !== "REJECTED" && data.status !== "CANCELLED" && (
                     <div className="flex gap-2.5">

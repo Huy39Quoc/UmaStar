@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useAsync } from "@/hooks";
 import * as ui from "@/lib/figma-classes";
 import { formatDateTime, VEHICLE_TYPE_LABELS } from "@/lib/format";
-import { isStarted, tripBadge } from "@/lib/trip-rules";
+import { isStarted, tripBadge, tripHref } from "@/lib/trip-rules";
 import { managerService, tripService } from "@/services";
 
 export default function TripsPage() {
@@ -71,7 +71,7 @@ export default function TripsPage() {
         <ListTable
           rows={rows}
           rowKey={(row) => row.trip.id}
-          rowHref={(row) => `/trips/${row.trip.id}${isStarted(row.trip.status) ? "/tracking" : ""}`}
+          rowHref={(row) => tripHref(row.trip)}
           minWidth={960}
           noun="chuyến"
           loading={loading}

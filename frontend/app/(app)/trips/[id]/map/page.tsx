@@ -10,7 +10,7 @@ import { useAsync } from "@/hooks";
 import * as ui from "@/lib/figma-classes";
 import { formatDateTime } from "@/lib/format";
 import { stopCoordinates } from "@/lib/geo-places";
-import { isRoad, isStarted, STOP_STATUS_META } from "@/lib/trip-rules";
+import { isRoad, isStarted, STOP_STATUS_META, tripHref } from "@/lib/trip-rules";
 import { tripService } from "@/services";
 
 export default function TripMapPage() {
@@ -44,7 +44,7 @@ export default function TripMapPage() {
           title={started ? "Bản đồ hành trình" : "Bản đồ lộ trình"}
           description={`${trip.orderCode} · Chuyến ${trip.sequenceNo} · ${trip.vehicle.codeOrPlate}`}
         >
-          <Link href={`/trips/${id}${started ? "/tracking" : ""}`} className={ui.HEADER_BUTTON}>
+          <Link href={tripHref(trip)} className={ui.HEADER_BUTTON}>
             ‹ Quay lại
           </Link>
         </StaffHeader>

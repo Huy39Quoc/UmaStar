@@ -53,7 +53,7 @@ export function CountryDialog({ country, onClose, onSaved }: CountryDialogProps)
         </label>
         <SwitchRow label="Quốc gia gốc" checked={form.homeCountry} onChange={(homeCountry) => setForm({ ...form, homeCountry })} />
         <SwitchRow label="Đối tác vận chuyển" checked={form.partner} onChange={(partner) => setForm({ ...form, partner })} />
-        <SwitchRow label="Đang hoạt động" checked={form.active} onChange={(active) => setForm({ ...form, active })} />
+        {country && <SwitchRow label="Đang hoạt động" checked={form.active} onChange={(active) => setForm({ ...form, active })} />}
         <div className="flex justify-end gap-2.5">
           <Button type="button" variant="outline" onClick={onClose}>
             Đóng

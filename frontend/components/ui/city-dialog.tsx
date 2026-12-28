@@ -42,7 +42,7 @@ export function CityDialog({ city, countries, onClose, onSaved }: CityDialogProp
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={LABEL}>
             Quốc gia *
-            <select required className={FIELD} value={form.countryId} onChange={(e) => setForm({ ...form, countryId: e.target.value })}>
+            <select required disabled={!!city} className={FIELD} value={form.countryId} onChange={(e) => setForm({ ...form, countryId: e.target.value })}>
               <option value="">Chọn quốc gia</option>
               {countries.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -76,7 +76,7 @@ export function CityDialog({ city, countries, onClose, onSaved }: CityDialogProp
           </select>
         </label>
         <SwitchRow label="Có sân bay tiếp nhận ngựa" checked={form.hasAirport} onChange={(hasAirport) => setForm({ ...form, hasAirport })} />
-        <SwitchRow label="Đang hoạt động" checked={form.active} onChange={(active) => setForm({ ...form, active })} />
+        {city && <SwitchRow label="Đang hoạt động" checked={form.active} onChange={(active) => setForm({ ...form, active })} />}
         <div className="flex justify-end gap-2.5">
           <Button type="button" variant="outline" onClick={onClose}>
             Đóng

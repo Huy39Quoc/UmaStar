@@ -55,7 +55,7 @@ export function StaffShell({ children, onLogout, loggingOut }: ShellProps) {
                 return (
                   <Fragment key={item.href}>
                     {item.group && item.group !== items[index - 1]?.group && (
-                      <p className={cn("pb-1.5 pl-4 text-xs font-semibold uppercase tracking-wide text-sidebar-muted", index > 0 && "pt-5")}>
+                      <p className={cn("pb-1.5 pl-4 text-xs font-semibold uppercase tracking-wide text-sidebar-muted", index > 0 && "pt-5 lg:pt-3")}>
                         {item.group}
                       </p>
                     )}
@@ -64,7 +64,7 @@ export function StaffShell({ children, onLogout, loggingOut }: ShellProps) {
                       onClick={() => setOpen(false)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex min-h-[40px] items-center gap-2 rounded-[10px] border px-3 text-sm",
+                        "flex min-h-[40px] items-center gap-2 rounded-[10px] border px-3 text-sm lg:min-h-9",
                         active
                           ? "border-[var(--glass-border)] bg-uma-white/60 font-semibold"
                           : "border-transparent hover:bg-uma-white/40",
@@ -83,7 +83,7 @@ export function StaffShell({ children, onLogout, loggingOut }: ShellProps) {
               })}
             </nav>
 
-            <div className="space-y-1 px-3 py-5">
+            <div className="space-y-1 px-3 py-5 lg:py-2.5">
               {user && (
                 <Link href="/profile" className="block rounded-[10px] px-3 py-2.5">
                   <span className="block truncate text-[15px] font-semibold">{user.fullName}</span>

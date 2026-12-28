@@ -125,6 +125,19 @@ export const tripService = {
     return details.filter((order) => order.coordinator?.id === me);
   },
 
+  /** Tọa độ điểm đi và điểm đến của đơn, để xem trên bản đồ khi chưa lập chặng nào. */
+  async orderEnds(order: OrderDetail) {
+    const ends = await Promise.all(
+      [order.origin.cityName, order.destination.cityName].map(async (label) => {
+        const at = coordinatesOf(label);
+        if (at) return [{ label, at }];
+        const found = (await searchPlaces(label).catch(() => []))[0];
+        return found ? [{ label, at: [found.longitude, found.latitude] as const }] : [];
+      }),
+    );
+    return ends.flat();
+  },
+
   /** Lập chuyến rồi điền sẵn hai đầu lộ trình để bản đồ không trống. */
   async create(orderId: string, input: TripInput): Promise<string> {
     const previous = (await tripService.list().catch(() => [] as Trip[]))
@@ -168,12 +181,14 @@ export const tripService = {
    * Máy chủ bắt buộc có phương tiện và giờ mới tạo được chuyến.
    */
   async createSuggested(order: OrderDetail, vehicles: Vehicle[], after?: string): Promise<string> {
-    const HOUR = 3_600_000;
+    const MINUTE = 60_000;
+    const HOUR = 60 * MINUTE;
     const future = (iso: string | null | undefined) => (iso && Date.parse(iso) > Date.now() ? Date.parse(iso) : undefined);
     const tomorrow = new Date(Date.now() + 24 * HOUR).setHours(8, 0, 0, 0);
-    const start = after ? (future(after) ?? Date.now()) + HOUR : (future(order.requestedDeparture) ?? tomorrow);
+    // Làm tròn phút vì các ô nhập giờ không có giây; lệch giây là điểm đầu, điểm cuối rơi ra ngoài lịch.
+    const start = Math.ceil((after ? (future(after) ?? Date.now()) + HOUR : (future(order.requestedDeparture) ?? tomorrow)) / MINUTE) * MINUTE;
     const arrival = after ? undefined : future(order.requestedArrival);
-    const end = arrival && arrival > start ? arrival : start + (after ? 6 : 24) * HOUR;
+    const end = arrival && arrival - start > MINUTE ? Math.floor(arrival / MINUTE) * MINUTE : start + (after ? 6 : 24) * HOUR;
     // Chặng đầu của đơn quốc tế thường là bay, còn lại là xe tải.
     const preferred = !after && order.transportType === "INTERNATIONAL" ? "AIR_STALL" : "HORSE_TRUCK";
     const candidates = vehicles

@@ -96,6 +96,10 @@ export function canSwap(stops: TripStop[], index: number, step: -1 | 1) {
 
 export const isStarted = (status: TripStatus) => status !== "PLANNED" && status !== "CANCELLED";
 
+/** Chặng đã khởi hành mở màn theo dõi, còn lại mở bản đồ kế hoạch của đơn. */
+export const tripHref = (trip: Pick<Trip, "id" | "orderId" | "status">) =>
+  isStarted(trip.status) ? `/trips/${trip.id}/tracking` : `/planning/${trip.orderId}?leg=${trip.id}`;
+
 export const STOP_STATUS_META = {
   PENDING: { label: "Chưa đến", tone: "neutral" },
   ARRIVED: { label: "Đã đến", tone: "success" },

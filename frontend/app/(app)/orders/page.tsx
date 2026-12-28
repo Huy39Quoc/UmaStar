@@ -75,7 +75,7 @@ export default function OrdersPage() {
         </StaffHeader>
 
         <FilterBar
-          search={{ value: keyword, onChange: (value) => filter(() => setKeyword(value)), label: "Tìm đơn", placeholder: "Tìm mã đơn, CLB, tuyến đường..." }}
+          search={{ value: keyword, onChange: (value) => filter(() => setKeyword(value)), label: "Tìm đơn", placeholder: "Tìm mã đơn, CLB, tên ngựa, mã chip..." }}
         >
           <FilterSelect
             label="Trạng thái"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Pencil, Plane, Trash2, Truck, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CirclePlus, Pencil, Plane, Trash2, Truck, X } from "lucide-react";
 import type { LegPanelProps } from "@/interfaces/trip";
 import { formatDateTime, VEHICLE_TYPE_LABELS } from "@/lib/format";
 import { canSwap, confirmProblems, isRoad, STOP_TYPE_LABELS, toLocalInput } from "@/lib/trip-rules";
@@ -14,10 +14,11 @@ const ROLES: { role: AssignmentRole; label: string }[] = [
   { role: "DRIVER", label: "Tài xế" },
 ];
 const ICON = "rounded-md p-1.5 hover:bg-muted disabled:opacity-25";
+const INSERT = "-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40";
 const TITLE = "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
 
 /** Chi tiết một chặng: điểm dừng, phương tiện, giờ và người đi. Đổi gì lưu ngay. */
-export function LegPanel({ trip, clashes, order, vehicles, staff, busy, run, onEditStop, onDeleteStop, onRemove, onCancel }: LegPanelProps) {
+export function LegPanel({ trip, clashes, order, vehicles, staff, busy, run, onInsertStop, onEditStop, onDeleteStop, onRemove, onCancel }: LegPanelProps) {
   const editable = trip.status === "PLANNED";
   const [start, setStart] = useState(toLocalInput(trip.plannedStart));
   const [end, setEnd] = useState(toLocalInput(trip.plannedEnd));
@@ -53,7 +54,12 @@ export function LegPanel({ trip, clashes, order, vehicles, staff, busy, run, onE
     <div className="space-y-4 text-xs">
       <section className="space-y-1">
         <h3 className={TITLE}>Lộ trình</h3>
-        {!trip.stops.length && <p className="py-2 text-muted-foreground">Bấm lên bản đồ hoặc tìm địa điểm để thêm điểm dừng.</p>}
+        {trip.stops[0]?.stopType !== "ORIGIN" && editable && (
+          <button type="button" className={INSERT} disabled={busy} onClick={() => onInsertStop(0)}>
+            <CirclePlus className="h-3.5 w-3.5" aria-hidden="true" />
+            Thêm điểm dừng
+          </button>
+        )}
         <ol>
           {trip.stops.map((stop, index) => (
             <li key={stop.id} className="group flex gap-2.5">
@@ -71,6 +77,12 @@ export function LegPanel({ trip, clashes, order, vehicles, staff, busy, run, onE
                   {stop.customTypeName ?? STOP_TYPE_LABELS[stop.stopType]} · {formatDateTime(stop.plannedArrival)}
                   {stop.plannedDeparture && ` · Rời ${formatDateTime(stop.plannedDeparture)}`}
                 </p>
+                {editable && stop.stopType !== "DESTINATION" && (
+                  <button type="button" className={cn(INSERT, "mt-1.5")} disabled={busy} aria-label={`Thêm điểm dừng sau ${stop.locationName}`} onClick={() => onInsertStop(index + 1)}>
+                    <CirclePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Thêm điểm dừng
+                  </button>
+                )}
               </div>
               {editable && (
                 <span className="flex items-start opacity-60 group-hover:opacity-100 focus-within:opacity-100">

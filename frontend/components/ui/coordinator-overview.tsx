@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useAsync } from "@/hooks";
 import * as ui from "@/lib/figma-classes";
 import { formatCurrency, formatDate, ORDER_STATUS_META } from "@/lib/format";
-import { isStarted, tripBadge } from "@/lib/trip-rules";
+import { isStarted, tripBadge, tripHref } from "@/lib/trip-rules";
 import { cn } from "@/lib/utils";
 import { managerService, tripService } from "@/services";
 
@@ -67,7 +67,7 @@ export function CoordinatorOverview() {
               const done = trip.stops.filter((s) => s.actualArrival).length;
               const incident = open.some((i) => i.orderId === trip.orderId && i.tripSequenceNo === trip.sequenceNo);
               return (
-                <Link key={trip.id} href={`/trips/${trip.id}${isStarted(trip.status) ? "/tracking" : ""}`} className="block space-y-1.5">
+                <Link key={trip.id} href={tripHref(trip)} className="block space-y-1.5">
                   <span className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold">
                       {trip.orderCode} · Chuyến {trip.sequenceNo}

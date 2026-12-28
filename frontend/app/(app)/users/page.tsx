@@ -7,13 +7,14 @@ import { FilterSelect } from "@/components/ui/filter-select";
 import { ListTable } from "@/components/ui/list-table";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { UserDialog } from "@/components/ui/user-dialog";
+import { HorsePanel } from "@/components/ui/horse-panel";
 import { CustomerDrawer } from "@/components/ui/customer-drawer";
 import { PillTabs } from "@/components/ui/pill-tabs";
 import { StaffHeader } from "@/components/ui/staff-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useAsync } from "@/hooks";
 import * as ui from "@/lib/figma-classes";
-import { formatDateTime, HORSE_SEX_LABELS, ROLE_LABELS, USER_STATUS_META } from "@/lib/format";
+import { formatDate, formatDateTime, HORSE_SEX_LABELS, ROLE_LABELS, USER_STATUS_META } from "@/lib/format";
 import { managerService } from "@/services";
 import { useAuthStore } from "@/stores";
 import { toast } from "@/stores/toast-store";
@@ -29,6 +30,7 @@ export default function UsersPage() {
   const [keyword, setKeyword] = useState("");
   const [role, setRole] = useState("");
   const [selected, setSelected] = useState<Customer | null>(null);
+  const [pickedHorse, setPickedHorse] = useState("");
   const [creating, setCreating] = useState(false);
   const [pending, setPending] = useState<{ id: string; name: string; status: "INACTIVE" | "LOCKED" } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,6 +41,10 @@ export default function UsersPage() {
   const match = (text: string) => text.toLowerCase().includes(keyword.trim().toLowerCase());
   const staff = (users.data ?? []).filter((u) => u.role !== "CUSTOMER");
   const horsesOf = (name: string) => (horses.data ?? []).filter((h) => h.ownerName === name);
+
+  const horseRows = (horses.data ?? []).filter((h) => match(`${h.name} ${h.microchipNo} ${h.passportNo ?? ""} ${h.ownerName}`));
+  // Chưa chọn (hoặc con đang chọn bị lọc mất) thì hiện con đầu danh sách.
+  const horse = horseRows.find((h) => h.id === pickedHorse) ?? horseRows[0];
 
   async function setStatus(id: string, status: UserStatus) {
     setBusy(true);
@@ -86,7 +92,7 @@ export default function UsersPage() {
             value: keyword,
             onChange: setKeyword,
             label: "Tìm kiếm",
-            placeholder: tab === "horses" ? "Tìm tên ngựa, mã chip, chủ..." : "Tìm họ tên, email, số điện thoại...",
+            placeholder: tab === "horses" ? "Tìm tên ngựa, mã chip, hộ chiếu, chủ..." : "Tìm họ tên, email, số điện thoại...",
           }}
         >
           {tab === "staff" && (
@@ -107,7 +113,7 @@ export default function UsersPage() {
             key="staff"
             rows={staff.filter((u) => (!role || u.role === role) && match(`${u.fullName} ${u.email} ${u.phone ?? ""}`))}
             rowKey={(row) => row.id}
-            minWidth={980}
+            minWidth={1090}
             noun="nhân sự"
             loading={users.loading}
             error={users.error}
@@ -122,11 +128,13 @@ export default function UsersPage() {
                   <span className="block">
                     <span className="block font-semibold">{row.fullName}</span>
                     <span className="block font-mono text-muted-foreground">{row.email}</span>
+                    {!row.emailVerified && <span className="block text-[var(--status-warning-fg)]">Email chưa xác minh</span>}
                   </span>
                 ),
               },
               { header: "Điện thoại", width: "112px", className: "font-mono", cell: (row) => row.phone ?? "—" },
               { header: "Vai trò", sortValue: (row) => ROLE_LABELS[row.role], width: "200px", className: "font-medium", cell: (row) => ROLE_LABELS[row.role] },
+              { header: "Ngày tạo", sortValue: (row) => row.createdAt, width: "96px", className: "font-mono text-muted-foreground", cell: (row) => formatDate(row.createdAt) },
               {
                 header: "Đăng nhập cuối",
                 sortValue: (row) => row.lastLoginAt ?? "",
@@ -213,33 +221,40 @@ export default function UsersPage() {
           />
         )}
         {tab === "horses" && (
-          <ListTable
-            key="horses"
-            rows={(horses.data ?? []).filter((h) => match(`${h.name} ${h.microchipNo} ${h.ownerName}`))}
-            rowKey={(row) => row.id}
-            minWidth={920}
-            noun="ngựa"
-            loading={horses.loading}
-            error={horses.error}
-            onRetry={horses.reload}
-            emptyText="Không có ngựa nào phù hợp."
-            columns={[
-              {
-                header: "Tên ngựa & Giống", sortValue: (row) => row.name,
-                width: "minmax(220px,1fr)",
-                cell: (row) => (
-                  <span className="block">
-                    <span className="block font-semibold">{row.name}</span>
-                    <span className="text-muted-foreground">{row.breed ?? "—"}</span>
-                  </span>
-                ),
-              },
-              { header: "Số Microchip (ISO)", sortValue: (row) => row.microchipNo, width: "180px", className: "font-mono font-medium", cell: (row) => row.microchipNo },
-              { header: "Chủ sở hữu / CLB", sortValue: (row) => row.ownerName, width: "220px", className: "font-medium", cell: (row) => row.ownerName },
-              { header: "Cân nặng", sortValue: (row) => row.weightKg ?? 0, width: "140px", className: "text-muted-foreground", cell: (row) => (row.weightKg ? `${row.weightKg} kg` : "—") },
-              { header: "Giới tính", sortValue: (row) => row.sex ?? "", width: "110px", cell: (row) => (row.sex ? HORSE_SEX_LABELS[row.sex] : "—") },
-            ]}
-          />
+          <div className="flex flex-col gap-2.5 lg:min-h-0 lg:flex-1 lg:flex-row">
+            <div className="flex min-w-0 flex-1 flex-col lg:min-h-0">
+              <ListTable
+                key="horses"
+                rows={horseRows}
+                rowKey={(row) => row.id}
+                onRowClick={(row) => setPickedHorse(row.id)}
+                selectedKey={horse?.id}
+                minWidth={700}
+                noun="ngựa"
+                loading={horses.loading}
+                error={horses.error}
+                onRetry={horses.reload}
+                emptyText="Không có ngựa nào phù hợp."
+                columns={[
+                  {
+                    header: "Tên ngựa & Giống", sortValue: (row) => row.name,
+                    width: "minmax(170px,1fr)",
+                    cell: (row) => (
+                      <span className="block">
+                        <span className="block font-semibold">{row.name}</span>
+                        <span className="text-muted-foreground">{row.breed ?? "—"}</span>
+                      </span>
+                    ),
+                  },
+                  { header: "Số Microchip (ISO)", sortValue: (row) => row.microchipNo, width: "150px", className: "font-mono font-medium", cell: (row) => row.microchipNo },
+                  { header: "Chủ sở hữu / CLB", sortValue: (row) => row.ownerName, width: "160px", className: "font-medium", cell: (row) => row.ownerName },
+                  { header: "Cân nặng", sortValue: (row) => row.weightKg ?? 0, width: "90px", className: "text-muted-foreground", cell: (row) => (row.weightKg ? `${row.weightKg} kg` : "—") },
+                  { header: "Giới tính", sortValue: (row) => row.sex ?? "", width: "90px", cell: (row) => (row.sex ? HORSE_SEX_LABELS[row.sex] : "—") },
+                ]}
+              />
+            </div>
+            {horse && <HorsePanel horse={horse} orders={[]} />}
+          </div>
         )}
 
         {creating && (

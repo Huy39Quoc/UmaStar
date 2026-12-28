@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { PlaceSearch } from "@/components/ui/place-search";
 import { Select } from "@/components/ui/select";
 import type { StopDialogProps } from "@/interfaces/trip";
 import { STOP_TYPE_LABELS, toLocalInput } from "@/lib/trip-rules";
@@ -38,6 +39,13 @@ export function StopDialog({ stop, initial, used, busy, onClose, onSave }: StopD
           });
         }}
       >
+        <PlaceSearch
+          label="Tìm địa điểm"
+          onPick={(place) => {
+            setName(place.name);
+            setPosition(`${place.latitude.toFixed(5)}, ${place.longitude.toFixed(5)}`);
+          }}
+        />
         <Select
           label="Loại điểm dừng"
           required
@@ -59,6 +67,8 @@ export function StopDialog({ stop, initial, used, busy, onClose, onSave }: StopD
         </div>
         <Input
           label="Vĩ độ, kinh độ"
+          // Điểm mới thiếu tọa độ sẽ không hiện trên bản đồ.
+          required={!stop}
           placeholder="49.0097, 2.5479"
           // Vĩ độ -90..90, kinh độ -180..180.
           pattern="\s*-?([0-8]?\d(\.\d+)?|90(\.0+)?)\s*,\s*-?((1[0-7]\d|\d{1,2})(\.\d+)?|180(\.0+)?)\s*"

@@ -9,18 +9,22 @@ import { PillTabs } from "@/components/ui/pill-tabs";
 import { StaffHeader } from "@/components/ui/staff-header";
 import { useAsync } from "@/hooks";
 import * as ui from "@/lib/figma-classes";
-import { formatDate } from "@/lib/format";
+import { formatDate, toIsoDay } from "@/lib/format";
 import { cn, downloadCsv } from "@/lib/utils";
 import { managerService } from "@/services";
+import type { RevenueGroupBy } from "@/types/manager";
 
 type Tab = "revenue" | "onTime";
 
 const COST_COLS = "grid-cols-[repeat(5,minmax(0,1fr))]";
 const TYPE_COLS = "grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]";
+const GROUP_COLS = "grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]";
 const TYPE_LABELS = { DOMESTIC: "Nội địa", INTERNATIONAL: "Quốc tế" };
 const num = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 const percent = (value: number | null) => (value === null ? "—" : `${num(value)}%`);
-const iso = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+/** Backend chỉ nhận khoảng tối đa 366 ngày, tính cả hai đầu. */
+const shiftDay = (day: string, days: number) => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
+const MAX_SPAN = 365;
 const shortMoney = (value: number) => (value >= 1_000_000 ? `${num(value / 1_000_000)} tr` : `${num(value / 1000)}k`);
 
 /** Kỳ chọn nhanh, tính đến hôm nay. */
@@ -33,8 +37,14 @@ function presetRange(key: string) {
     half: new Date(year, month - 5, 1),
     year: new Date(year, 0, 1),
   };
-  return { from: iso(starts[key]), to: iso(today) };
+  return { from: toIsoDay(starts[key]), to: toIsoDay(today) };
 }
+
+const GROUPS: { value: RevenueGroupBy; label: string }[] = [
+  { value: "MONTH", label: "tháng" },
+  { value: "CUSTOMER", label: "khách hàng" },
+  { value: "TRANSPORT_TYPE", label: "loại hình" },
+];
 
 const PRESETS = [
   { value: "month", label: "Tháng này" },
@@ -47,7 +57,7 @@ const PRESETS = [
 function months(from: string, to: string) {
   const list: { label: string; from: string; to: string }[] = [];
   const end = new Date(`${to}T00:00:00Z`);
-  for (let d = new Date(`${from.slice(0, 7)}-01T00:00:00Z`); d <= end && list.length < 12; d.setUTCMonth(d.getUTCMonth() + 1)) {
+  for (let d = new Date(`${from.slice(0, 7)}-01T00:00:00Z`); d <= end && list.length < 13; d.setUTCMonth(d.getUTCMonth() + 1)) {
     const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));
     list.push({ label: `T${d.getUTCMonth() + 1}`, from: d.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) });
   }
@@ -57,18 +67,19 @@ function months(from: string, to: string) {
 export default function ReportsPage() {
   const [tab, setTab] = useState<Tab>("revenue");
   const [range, setRange] = useState(() => presetRange("half"));
+  const [groupBy, setGroupBy] = useState<RevenueGroupBy>("MONTH");
   const [picked, setPicked] = useState("");
   const { from, to } = range;
   const { data, error, loading, reload } = useAsync(async () => {
     const [revenue, costs, onTime, monthly] = await Promise.all([
-      managerService.revenue(from, to),
+      managerService.revenue(from, to, groupBy),
       managerService.costs(from, to),
       managerService.onTime(from, to),
       // shortcut: mỗi tháng một yêu cầu vì API đúng hạn không chia theo tháng, cần groupBy ở backend khi chậm.
       Promise.all(months(from, to).map(async (m) => ({ label: m.label, report: await managerService.onTime(m.from, m.to) }))),
     ]);
     return { revenue, costs, onTime, monthly };
-  }, `${from}|${to}`);
+  }, `${from}|${to}|${groupBy}`);
 
   // Mỗi loại tiền tính riêng, không bao giờ cộng chung.
   const currencies = [...new Set([...(data?.revenue.totals ?? []), ...(data?.costs.summaries ?? [])].map((item) => item.currency))];
@@ -80,14 +91,15 @@ export default function ReportsPage() {
   // Lợi nhuận chỉ tính trên các đơn đã chốt chi phí: báo giá trừ chi phí thực tế của đúng những đơn đó.
   const profit = cost ? cost.totalQuotedPrice - cost.totalActualCost : 0;
   const margin = cost && cost.totalQuotedPrice > 0 ? (profit / cost.totalQuotedPrice) * 100 : null;
+  const groupLabel = (g: { key: string; label: string }) => TYPE_LABELS[g.key as keyof typeof TYPE_LABELS] ?? g.label;
   const money = (value: number) => `${num(value)} ${currency}`;
 
   function exportCurrent() {
     if (!data) return;
     if (tab === "revenue") {
       downloadCsv("bao-cao-tai-chinh.csv", [
-        ["Kỳ", "Tiền tệ", "Số đơn", "Doanh thu"],
-        ...data.revenue.groups.map((g) => [g.label, g.currency, g.orderCount, g.totalRevenue]),
+        [{ MONTH: "Kỳ", CUSTOMER: "Khách hàng", TRANSPORT_TYPE: "Loại hình" }[groupBy], "Tiền tệ", "Số đơn", "Doanh thu"],
+        ...data.revenue.groups.map((g) => [groupLabel(g), g.currency, g.orderCount, g.totalRevenue]),
         [],
         ["Đơn vượt báo giá", "Tiền tệ", "Báo giá", "Thực tế", "Phát sinh duyệt", "Vượt"],
         ...data.costs.topOverruns.map((o) => [o.orderCode, o.currency, o.quotedPrice, o.actualCost, o.approvedExtraCost, o.variance]),
@@ -110,10 +122,10 @@ export default function ReportsPage() {
           ["Phát sinh đã duyệt", money(cost?.totalApprovedExtraCost ?? 0), "Do đổi lộ trình"],
         ]
       : [
-          ["Tỷ lệ đúng hạn", percent(data.onTime.onTimeRatePercent), `${data.onTime.onTimeTrips} trên ${data.onTime.deliveredTrips} chuyến`],
+          ["Tỷ lệ đúng hạn", percent(data.onTime.onTimeRatePercent), `${data.onTime.onTimeTrips} trên ${data.onTime.scheduledTrips} chuyến có lịch`],
           ["Chuyến đã giao", String(data.onTime.deliveredTrips), "Trong kỳ"],
-          ["Chuyến trễ", String(data.onTime.lateTrips), "Trong kỳ"],
-          ["Trễ trung bình", data.onTime.averageDelayMinutes === null ? "—" : `${data.onTime.averageDelayMinutes} phút`, "Trên các chuyến trễ"],
+          ["Chuyến trễ", String(data.onTime.lateTrips), `Trễ quá ${data.onTime.toleranceMinutes} phút`],
+          ["Trễ trung bình", data.onTime.averageDelayMinutes === null ? "—" : `${data.onTime.averageDelayMinutes} phút`, data.onTime.maxDelayMinutes === null ? "Trên các chuyến trễ" : `Nhiều nhất ${data.onTime.maxDelayMinutes} phút`],
         ];
 
   return (
@@ -140,9 +152,18 @@ export default function ReportsPage() {
             options={PRESETS}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <input type="date" aria-label="Từ ngày" value={from} max={to} onChange={(e) => e.target.value && setRange({ from: e.target.value, to })} className={ui.CONTROL} />
+            <input type="date" aria-label="Từ ngày" value={from} max={to} onChange={(e) => e.target.value && setRange({ from: e.target.value, to: [to, shiftDay(e.target.value, MAX_SPAN)].sort()[0] })} className={ui.CONTROL} />
             <span aria-hidden="true">–</span>
-            <input type="date" aria-label="Đến ngày" value={to} min={from} onChange={(e) => e.target.value && setRange({ from, to: e.target.value })} className={ui.CONTROL} />
+            <input type="date" aria-label="Đến ngày" value={to} min={from} onChange={(e) => e.target.value && setRange({ from: [from, shiftDay(e.target.value, -MAX_SPAN)].sort()[1], to: e.target.value })} className={ui.CONTROL} />
+            {tab === "revenue" && (
+              <select aria-label="Xem doanh thu theo" value={groupBy} onChange={(e) => setGroupBy(e.target.value as RevenueGroupBy)} className={ui.CONTROL}>
+                {GROUPS.map((g) => (
+                  <option key={g.value} value={g.value}>
+                    Theo {g.label}
+                  </option>
+                ))}
+              </select>
+            )}
             {tab === "revenue" && currencies.length > 1 && (
               <select aria-label="Loại tiền" value={currency} onChange={(e) => setPicked(e.target.value)} className={ui.CONTROL}>
                 {currencies.map((code) => (
@@ -170,10 +191,37 @@ export default function ReportsPage() {
             </dl>
             {tab === "revenue" ? (
               <>
-                <BarChart
-                  title={`Doanh thu theo tháng (${currency})`}
-                  bars={groups.map((g) => ({ label: `T${Number(g.key.slice(-2))}`, value: g.totalRevenue, text: shortMoney(g.totalRevenue) }))}
-                />
+                {groupBy === "MONTH" ? (
+                  <BarChart
+                    title={`Doanh thu theo tháng (${currency})`}
+                    bars={groups.map((g) => ({ label: `T${Number(g.key.slice(-2))}`, value: g.totalRevenue, text: shortMoney(g.totalRevenue) }))}
+                  />
+                ) : (
+                  <section className={ui.TABLE_CARD}>
+                    <div className="min-w-[640px]">
+                      <h2 className="px-[13px] text-[15px] font-semibold">
+                        Doanh thu theo {GROUPS.find((g) => g.value === groupBy)?.label} ({currency})
+                      </h2>
+                      <div className={cn(ui.HEAD_ROW, GROUP_COLS)}>
+                        <span>{groupBy === "CUSTOMER" ? "Khách hàng" : "Loại hình"}</span>
+                        <span>Số đơn</span>
+                        <span>Doanh thu</span>
+                        <span>Tỷ trọng</span>
+                      </div>
+                      {[...groups]
+                        .sort((a, b) => b.totalRevenue - a.totalRevenue)
+                        .map((g) => (
+                          <div key={g.key} className={cn(ui.BODY_ROW, GROUP_COLS, "tabular-nums")}>
+                            <span className="font-semibold">{groupLabel(g)}</span>
+                            <span>{g.orderCount}</span>
+                            <span>{num(g.totalRevenue)}</span>
+                            <span>{percent(total?.totalRevenue ? (g.totalRevenue / total.totalRevenue) * 100 : null)}</span>
+                          </div>
+                        ))}
+                      {groups.length === 0 && <p className="px-[13px] py-4 text-sm text-muted-foreground">Chưa có doanh thu trong kỳ.</p>}
+                    </div>
+                  </section>
+                )}
                 <section className={ui.TABLE_CARD}>
                   <div className="min-w-[640px]">
                     <h2 className="px-[13px] text-[15px] font-semibold">Đơn vượt báo giá ({overruns.length})</h2>

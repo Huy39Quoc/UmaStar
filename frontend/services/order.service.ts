@@ -49,7 +49,7 @@ export const orderService = {
         (!params.status || item.status === params.status) &&
         (!params.transportType || item.transportType === params.transportType) &&
         (!params.departureFrom || item.requestedDeparture.slice(0, 10) >= params.departureFrom) &&
-        `${item.orderCode} ${item.customerName} ${item.origin.cityName} ${item.destination.cityName}`
+        `${item.orderCode} ${item.customerName} ${item.horses.map((horse) => `${horse.horseName} ${horse.microchipNo}`).join(" ")}`
           .toLowerCase()
           .includes(keyword),
     );

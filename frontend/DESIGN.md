@@ -189,7 +189,7 @@ Native scroll remains active (scrollbar visually hidden only inside `.uma-landin
 Web roles: Logistics Manager, Transport Specialist, Fleet Coordinator, Customer. **Driver and Escort are a separate React Native app** and get no web workspace.
 
 - **Staff shell (Manager, Specialist, Coordinator)**, `components/layout/staff-shell.tsx`: full-viewport horse backdrop (`--app-backdrop`, `public/images/app-backdrop.jpg`), one large ivory panel (`.uma-glass`, radius 24px, inset 40px on desktop), light `224px` sidebar with grouped items inside the panel, notification button and name chip top-right. Cards inside the panel are translucent white with white borders; dialogs stay opaque. From `lg` up the page itself never scrolls: the panel fits the viewport and only the content area (and the sidebar, if too tall) scrolls.
-- **Customer shell**, `components/layout/customer-shell.tsx`: horse backdrop hero band with a horizontal navigation, content in one centred column on ivory. No sidebar, no dashboard grid; large headings, one primary action per block.
+- **Customer area**, `app/(customer)/my/`: its own route group and navigation, no staff shell. See "Customer" below.
 - Dark `journey` surface is reserved for the single most urgent or live item on a screen.
 - Navigation lives in `frontend/lib/navigation.ts` and follows the Figma sidebars.
 
@@ -256,11 +256,11 @@ Redesigned at the user's request: one currency at a time (never summed), gross p
 
 ## Fleet Coordinator: planning (frames 02, 02b, 03, 04, 04b–04g)
 
-Routes: `/planning`, `/planning/[id]`, `/trips`, `/trips/[id]`, `/trips/[id]/map`. Differences from Figma:
+Routes: `/planning`, `/planning/[id]`, `/trips`, `/trips/[id]/map`. Differences from Figma:
 
 - No rule or explanation boxes (AGENTS.md §5.8). The confirm card lists only what is still missing.
 - The backend has no trip code, so a trip is shown as order code plus trip number.
-- A trip is created in a dialog from the order detail; frame 04 edits it afterwards.
+- Frames 02b (order detail) and 04 (planning) are one screen, `/planning/[id]`; see map-based planning below.
 - The route map is the shared `RouteMap`, not the dotted drawing.
 
 Missing backend APIs are listed in [BACKEND_GAPS.md](./BACKEND_GAPS.md).
@@ -283,9 +283,9 @@ The Coordinator shares the Manager's incident pages; approve and reject stay wit
 
 `/dashboard` renders `CoordinatorOverview`; `/vehicles` is shared with the Manager and gains add, edit and delete for the Coordinator. Vehicle add/edit is a dialog, not frame 09's page; the rule boxes, the "next steps" box and the four count tiles of frame 08 are left out (the counts stay in the page description). Notifications and profile are the shared pages.
 
-## Fleet Coordinator: map-based planning (`/trips/[id]`)
+## Fleet Coordinator: map-based planning (`/planning/[id]?leg=`)
 
-Redesigned at the user's request; it replaces frame 04. The map is the main surface: click or search to add a stop, drag a pin to move it, click a line to switch leg. Each trip of the order is one leg card in the side panel (stops, vehicle cards, times, crew, confirm); changes save at once. A new leg starts with its origin and destination filled in. Moving the leg's times moves its stops in proportion. Vehicles and people booked on an overlapping trip are disabled with "Trùng lịch". The confirm button stays pinned at the bottom of the panel.
+Redesigned at the user's request; one screen per order replaces frames 02b and 04. The side panel has two tabs: "Lộ trình" (legs, with the care requirements on top) and "Đơn hàng" (dates, papers, horses, people in charge). Opening an order creates nothing: with no leg yet, the map shows the order's two ends and "Tạo chặng đầu tiên" creates the first one. Legs that have departed open the tracking screen. The map is the main surface: click or search to add a stop, or insert one between two stops from the list ("Thêm điểm dừng"), drag a pin to move it, click a line to switch leg. Each trip of the order is one leg card in the side panel (stops, vehicle cards, times, crew, confirm); changes save at once. A new leg starts with its origin and destination filled in. Moving the leg's times moves its stops in proportion. Vehicles and people booked on an overlapping trip are disabled with "Trùng lịch". The confirm button stays pinned at the bottom of the panel.
 
 ## Transport Specialist (frames 01–04, 02b–02f, 03b)
 
@@ -297,3 +297,16 @@ Routes: `/dashboard`, `/documents`, `/documents/[id]`, `/regulations`, `/horses`
 - Country flags sit next to country and city names.
 - The journey screen uses the shared `RouteMap`; customs milestones show only passed or not yet.
 - The backend lets a Specialist read and act on every order; the web only shows the assigned ones.
+
+## Customer (`/my`)
+
+Redesigned at the user's request; it replaces the Figma CUSTOMER page (kept in Figma for reference). Customers who sign in or open a staff URL are sent to `/my`.
+
+- **Two surfaces.** Home and a single trip open on a cinematic dark hero that continues the landing page (hero video on Home, orbits on a trip); everything that is work (booking, documents, horses, account) is an ivory sheet with a short title. At the user's request the sheet sits on the fixed horse backdrop (`.uma-backdrop`, `app-backdrop.jpg`), visible on both sides from tablet width up.
+- **Signature: the journey line** (`components/customer/journey-line.tsx`). One champagne arc, solid where passed and dotted ahead. Before departure its nodes are the order stages, afterwards the real stops. It is drawn from reported stops, never from invented GPS.
+- **No card stacks.** Sections use `Folio`: name on the left, content on the right, separated by hairlines. Horses sit in arched frames; without a photo the brand line mark is shown.
+- **One order, one page** (`/my/orders/[id]`): progress, tasks, handover, map, stops, health, horses, booking details. It refreshes every minute while in transit.
+- Text is 15–18px and targets are at least 44px. Phones get a bottom tab bar. The top menu stays in view while scrolling: transparent at the top of the page; once scrolled it carries the matching slice of the backdrop sky, so it blends with both sides.
+- Booking and editing an order is a page (`/my/orders/new`, `/my/orders/[id]/edit`) because of its length; everything else is a dialog. Handover rating is optional and never preselected.
+- Backend rules enforced in `lib/customer-rules.ts`: 3 days' notice, 1–5 photos per horse, no overlapping bookings, no international trip into the home country, edit only while `PENDING`, cancel until `DOC_PROCESSING`, upload only `MISSING` / `REJECTED` documents while `DOC_PROCESSING`.
+- Sample data is separate from the staff's (`const/mock-customer.ts`), so an order booked in sample mode does not reach the Manager.

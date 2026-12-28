@@ -6,7 +6,7 @@ import { useAsync, useDebounce } from "@/hooks";
 import type { PlaceSearchProps } from "@/interfaces/trip";
 import { searchPlaces } from "@/lib/geoapify";
 
-export function PlaceSearch({ onPick }: PlaceSearchProps) {
+export function PlaceSearch({ label, onPick }: PlaceSearchProps) {
   const [text, setText] = useState("");
   // Chờ gõ xong mới tìm để đỡ tốn lượt gọi.
   const query = useDebounce(text.trim(), 500);
@@ -15,15 +15,17 @@ export function PlaceSearch({ onPick }: PlaceSearchProps) {
   const empty = query.length >= 3 && query === text.trim() && !loading && data?.length === 0;
 
   return (
-    <div className="rounded-xl border bg-uma-white shadow-lg">
+    <div className="rounded-xl border bg-uma-white">
       <label className="flex h-11 items-center gap-2 px-3">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input
           type="search"
-          aria-label="Tìm địa điểm để thêm điểm dừng"
-          placeholder="Tìm địa điểm để thêm điểm dừng..."
+          aria-label={label}
+          placeholder={`${label}...`}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          // Nằm trong biểu mẫu thì Enter không được gửi biểu mẫu đi.
+          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
           className="min-w-0 flex-1 bg-transparent text-sm outline-none"
         />
       </label>

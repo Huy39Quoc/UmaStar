@@ -76,8 +76,12 @@ Mức 1 dùng bảng và DTO có sẵn, không cần thêm cột trong database.
 | 3.6 | Tên ngựa và số giấy tờ còn thiếu trong `OrderSummaryResponse` | Không có, frontend phải mở từng đơn và từng danh mục giấy tờ | Trang chủ, Chuyến đi (Khách hàng) |
 | 3.7 | Ảnh của ngựa trong `HorseResponse` | Không có trường ảnh, frontend mượn ảnh trước chuyến của đơn gần nhất | Chuồng ngựa (Khách hàng) |
 | 3.8 | Loại phương tiện trong `GET /orders/{id}/tracking` | Chỉ có biển số, frontend đoán đường bộ hay bay theo khoảng cách | Hành trình (Khách hàng) |
+| 3.9 | Người duyệt đơn (`approvedByName`) trong `GET /orders/{id}` | Database có cột nhưng API không trả | Chi tiết đơn (Manager) |
+| 3.10 | `LOGISTICS_MANAGER` xem được phân công và `flightNumber` của mọi chuyến (qua mục 1.1, 1.2, hoặc thêm vào `/orders/{id}/tracking`) | Không API nào trả cho Manager | Theo dõi hành trình (Manager) |
 
 ## Khi nối thật
 
 - **Backend:** khai địa chỉ frontend trong `CORS_ALLOWED_ORIGINS`, ví dụ `http://localhost:3000`.
 - **Frontend:** trong `frontend/.env`, đặt `NEXT_PUBLIC_USE_MOCK=false` và `NEXT_PUBLIC_API_BASE_URL` trỏ tới backend, rồi chạy lại.
+| Chi phí phát sinh đã duyệt và lộ trình mới trong đơn của khách | Khách chỉ biết qua nội dung thông báo; `GET /route-changes` trả 403 cho `CUSTOMER` | Trang chuyến đi (Khách hàng) |
+| Tên và số điện thoại người đi kèm trong `/orders/{id}/tracking` | Không có; khách chỉ thấy tên người ghi mốc | Trang chuyến đi (Khách hàng) |

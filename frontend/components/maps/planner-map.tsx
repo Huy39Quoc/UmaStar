@@ -24,7 +24,7 @@ export function PlannerMap(props: PlannerMapProps) {
     let cancelled = false;
     void Promise.all([import("leaflet"), import("@maplibre/maplibre-gl-leaflet")]).then(([{ default: L }, { maplibreGL }]) => {
       if (cancelled || !holder.current) return;
-      map = L.map(holder.current, { worldCopyJump: true, maxZoom: 18 }).setView([16, 106], 5);
+      map = L.map(holder.current, { worldCopyJump: true, maxZoom: 18, zoomSnap: 0.25 }).setView([16, 106], 5);
       map.attributionControl.setPrefix(false);
       maplibreGL({ style: MAP_STYLE }).addTo(map);
       labelIslands(L, map);
@@ -99,7 +99,7 @@ export function PlannerMap(props: PlannerMapProps) {
     const current = latest.current;
     const active = current.legs.find((leg) => leg.id === current.activeId);
     const points = (active?.stops.length ? active.stops : current.legs.flatMap((leg) => leg.stops)).map((stop) => latLng(stop.at));
-    if (points.length) ready.map.fitBounds(ready.L.latLngBounds(points), { padding: [70, 70], maxZoom: 12 });
+    if (points.length) ready.map.fitBounds(ready.L.latLngBounds(points), { paddingTopLeft: [70, 70], paddingBottomRight: [130, 70], maxZoom: 12 });
   }, [ready, framing]);
 
   return (

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CustomerShell } from "@/components/layout/customer-shell";
 import { StaffShell } from "@/components/layout/staff-shell";
+import { FullPageLoading } from "@/components/ui/loading";
 import type { AppShellProps } from "@/interfaces/app-shell";
 import { authService } from "@/services";
 import { useAuthStore } from "@/stores";
@@ -12,6 +12,12 @@ export function AppShell({ children }: AppShellProps) {
   const router = useRouter();
   const role = useAuthStore((s) => s.user?.role);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  // Khách hàng có khu riêng ở `/my`; đăng nhập xong hoặc mở nhầm màn nhân viên thì đưa về đó.
+  const customer = role === "CUSTOMER";
+  useEffect(() => {
+    if (customer) router.replace("/my");
+  }, [customer, router]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -23,10 +29,10 @@ export function AppShell({ children }: AppShellProps) {
     }
   }
 
-  const Shell = role === "CUSTOMER" ? CustomerShell : StaffShell;
+  if (customer) return <FullPageLoading />;
   return (
-    <Shell onLogout={handleLogout} loggingOut={loggingOut}>
+    <StaffShell onLogout={handleLogout} loggingOut={loggingOut}>
       {children}
-    </Shell>
+    </StaffShell>
   );
 }

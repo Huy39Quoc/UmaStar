@@ -32,7 +32,9 @@ export function StatusLogDialog({ stops, actualStart, busy, onClose, onSave }: S
     setUploading(true);
     try {
       const photoUrl = photo ? (await fileService.upload(photo, "IMAGE")).url : null;
-      onSave({ stopId: stop.id, status, reportedAt: new Date(time).toISOString(), note: note.trim(), photoUrl });
+      // Ô nhập chỉ có phút: cùng phút với mốc trước thì lấy đúng giờ mốc đó, nếu không máy chủ coi là ghi lùi.
+      const reportedAt = new Date(Math.max(Date.parse(time), earliest)).toISOString();
+      onSave({ stopId: stop.id, status, reportedAt, note: note.trim(), photoUrl });
     } catch (failure) {
       toast.error("Không tải được ảnh", failure instanceof Error ? failure.message : undefined);
     } finally {

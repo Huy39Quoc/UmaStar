@@ -8,7 +8,7 @@ import { LoadState } from "@/components/ui/load-state";
 import { SpecialistOverview } from "@/components/ui/specialist-overview";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useAsync } from "@/hooks";
-import { INCIDENT_TYPE_LABELS, ORDER_STATUS_META, ROLE_LABELS } from "@/lib/format";
+import { formatDateTime, INCIDENT_TYPE_LABELS, ORDER_STATUS_META, ROLE_LABELS, toIsoDay } from "@/lib/format";
 import { managerService, orderService } from "@/services";
 import { useAuthStore } from "@/stores";
 
@@ -22,12 +22,14 @@ export default function DashboardPage() {
     if (!isManager) return null;
     const to = new Date();
     const from = new Date(to.getFullYear(), to.getMonth() - 5, 1);
-    const [fromDay, toDay] = [from, to].map((d) => d.toISOString().slice(0, 10));
-    const [revenue, costs, onTime, orders, changes, incidents] = await Promise.all([
+    const [fromDay, toDay] = [from, to].map(toIsoDay);
+    const [revenue, costs, onTime, orders, waiting, changes, incidents] = await Promise.all([
       managerService.revenue(fromDay, toDay),
       managerService.costs(fromDay, toDay),
       managerService.onTime(fromDay, toDay),
       orderService.search({ page: 0, size: 5 }),
+      // Đơn gửi sớm nhất cần duyệt trước.
+      orderService.search({ status: "PENDING", sort: "createdAt,asc", page: 0, size: 3 }),
       managerService.routeChanges(),
       managerService.incidents(),
     ]);
@@ -37,6 +39,7 @@ export default function DashboardPage() {
       costs,
       onTime,
       orders: orders.content,
+      waiting,
       change,
       incident: incidents.find((item) => item.id === change?.incidentId),
       related: change ? await orderService.get(change.orderId) : null,
@@ -66,7 +69,7 @@ export default function DashboardPage() {
 
   if (!overview.data) return <LoadState error={overview.error} onRetry={overview.reload} />;
 
-  const { revenue, costs, onTime, orders, change, incident, related } = overview.data;
+  const { revenue, costs, onTime, orders, waiting, change, incident, related } = overview.data;
   // shortcut: chỉ lấy loại tiền đầu tiên, cần tách theo tiền tệ khi có đơn không dùng USD.
   const money = costs.summaries[0];
   const currency = money?.currency ?? "USD";
@@ -110,7 +113,7 @@ export default function DashboardPage() {
               <p className="mt-2 text-[30px] font-semibold tabular-nums">
                 {latest ? `${number.format(latest.totalRevenue)} ${currency}` : "—"}
               </p>
-              <p className="text-sm">{latest?.label}</p>
+              <p className="text-sm">{latest && `Tháng ${latest.key.slice(5)}/${latest.key.slice(0, 4)}`}</p>
               <p className="mt-auto text-[13px] text-muted-foreground">
                 {months.length > 0 && `T${Number(months[0].key.slice(5, 7))} – T${Number(latest.key.slice(5, 7))}`}
               </p>
@@ -189,6 +192,23 @@ export default function DashboardPage() {
             ) : (
               <p className="mt-3 text-[15px]">Không có đề xuất đổi lộ trình nào đang chờ.</p>
             )}
+          </section>
+
+          <section className={`${CARD} p-5`}>
+            <h2 className="text-sm font-semibold">Đơn chờ duyệt ({waiting.totalElements})</h2>
+            {waiting.content.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Không có đơn nào đang chờ.</p>}
+            <ul className="mt-1">
+              {waiting.content.map((order) => (
+                <li key={order.id} className="border-b border-border-subtle last:border-0">
+                  <Link href={`/orders/${order.id}`} className="block py-2.5">
+                    <span className="block text-[15px] font-medium">{order.orderCode}</span>
+                    <span className="block text-[13px] text-muted-foreground">
+                      {order.customerName} · gửi {formatDateTime(order.createdAt)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
 
           {related && (

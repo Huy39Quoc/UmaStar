@@ -1,0 +1,55 @@
+/* Trang Khách hàng: phần nối tiếp trang giới thiệu. */
+
+.my-hero-shade {
+  background:
+    linear-gradient(to bottom, color-mix(in srgb, var(--uma-obsidian) 78%, transparent), transparent 130px),
+    linear-gradient(to top, var(--uma-obsidian) 4%, color-mix(in srgb, var(--uma-obsidian) 78%, transparent) 42%, transparent 82%),
+    linear-gradient(100deg, color-mix(in srgb, var(--uma-obsidian) 82%, transparent), color-mix(in srgb, var(--uma-obsidian) 38%, transparent) 62%);
+}
+
+.my-night {
+  background: radial-gradient(ellipse at 76% 44%, var(--uma-steel), var(--uma-midnight) 38%, var(--uma-obsidian) 78%);
+}
+
+.my-arch {
+  border-radius: 999px 999px 14px 14px;
+}
+
+.my-line-ahead,
+.my-line-done {
+  fill: none;
+  stroke: var(--accent);
+  vector-effect: non-scaling-stroke;
+}
+
+.my-line-ahead {
+  stroke-width: 1.5;
+  stroke-dasharray: 2 8;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+.my-line-done {
+  stroke-width: 2.5;
+  animation: my-line-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.my-line-now {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  translate: -50% -50%;
+  border: 3px solid var(--background);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 26px 6px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+@keyframes my-line-draw {
+  from {
+    clip-path: inset(-20px 100% -20px -20px);
+  }
+  to {
+    clip-path: inset(-20px -20px -20px -20px);
+  }
+}

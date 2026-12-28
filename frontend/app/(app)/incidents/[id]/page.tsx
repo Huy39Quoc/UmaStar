@@ -54,7 +54,7 @@ export default function IncidentDetailPage() {
     const [allChanges, incidents] = trip ? await Promise.all([managerService.routeChanges(), managerService.incidents()]) : [[], []];
     const sameTrip = incidents.filter((i) => i.orderId === incident.orderId && i.tripSequenceNo === incident.tripSequenceNo).map((i) => i.id);
     const awaiting = allChanges.some((c) => c.status === "PENDING" && !!c.incidentId && sameTrip.includes(c.incidentId));
-    return { incident, change: changes[0], order, trip, awaiting };
+    return { incident, changes, order, trip, awaiting };
   }, id);
   const [dialog, setDialog] = useState<"reject" | "resolve" | "propose" | null>(null);
   const coordinator = useAuthStore((s) => s.user?.role === "FLEET_COORDINATOR");
@@ -77,7 +77,9 @@ export default function IncidentDetailPage() {
 
   if (!loaded) return <LoadState error={error} onRetry={reload} />;
 
-  const { incident, change, order, trip, awaiting } = loaded;
+  const { incident, changes, order, trip, awaiting } = loaded;
+  // Máy chủ trả mới nhất trước.
+  const [change, ...previous] = changes;
   const pending = change?.status === "PENDING";
   const code = incident.id.slice(0, 8).toUpperCase();
   // Giờ đến lúc đề xuất nằm trong chuỗi lộ trình cũ; không có thì lấy giờ đến của đơn.
@@ -88,17 +90,19 @@ export default function IncidentDetailPage() {
   const proposable = incident.status !== "RESOLVED" && !pending && !awaiting && (trip?.status === "DEPARTED" || trip?.status === "IN_TRANSIT");
   const events = [
     { title: "Báo sự cố", time: formatDateTime(incident.reportedAt), by: incident.reportedByName },
-    ...(change ? [{ title: "Đề xuất đổi lộ trình", time: formatDateTime(change.requestedAt), by: change.requestedByName }] : []),
-    ...(change && !pending
-      ? [
-          {
-            title: change.status === "APPROVED" ? "Duyệt phương án" : "Từ chối phương án",
-            time: formatDateTime(change.decidedAt),
-            by: change.approvedByName,
-            note: change.decisionNote,
-          },
-        ]
-      : []),
+    ...[...changes].reverse().flatMap((item) => [
+      { title: "Đề xuất đổi lộ trình", time: formatDateTime(item.requestedAt), by: item.requestedByName, note: item.newRouteSummary },
+      ...(item.status === "PENDING"
+        ? []
+        : [
+            {
+              title: item.status === "APPROVED" ? "Duyệt phương án" : "Từ chối phương án",
+              time: formatDateTime(item.decidedAt),
+              by: item.approvedByName,
+              note: item.decisionNote,
+            },
+          ]),
+    ]),
     ...(incident.status === "RESOLVED"
       ? [{ title: "Đóng sự cố", time: formatDateTime(incident.resolvedAt), by: incident.resolvedByName, note: incident.resolutionNote }]
       : []),
@@ -169,6 +173,22 @@ export default function IncidentDetailPage() {
                     <Fact label="Giờ đến dự kiến" value={formatDateTime(change.newEta)} hint={shift} />
                   </div>
                 </div>
+              </section>
+            )}
+
+            {previous.length > 0 && (
+              <section className={CARD}>
+                <h2 className="text-[15px] font-semibold">Đề xuất trước đó ({previous.length})</h2>
+                {previous.map((item) => (
+                  <article key={item.id} className="space-y-3 border-t border-border-subtle pt-[15px]">
+                    <StatusBadge dot {...CHANGE_STATUS_META[item.status]} />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Fact label="Lộ trình" value={item.newRouteSummary} hint={item.reason} />
+                      <Fact label="Giờ đến dự kiến" value={formatDateTime(item.newEta)} hint={`Phát sinh +${formatCurrency(item.extraCost, order.currency ?? "USD")}`} />
+                    </div>
+                    {item.decisionNote && <Fact label="Ghi chú quyết định" value={item.decisionNote} />}
+                  </article>
+                ))}
               </section>
             )}
           </div>

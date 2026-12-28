@@ -1,5 +1,6 @@
 import type { Place } from "@/lib/geoapify";
 import type { OrderDetail, UserProfile, Vehicle } from "@/types/domain";
+import type { DocumentChecklist, Horse } from "@/types/manager";
 import type { AssignmentRole, StatusLogInput, StopInput, StopType, Trip, TripAssignment, TripStop, VehicleInput } from "@/types/trip";
 
 export interface StopDialogProps {
@@ -46,7 +47,15 @@ export interface PlannerMapProps {
 }
 
 export interface PlaceSearchProps {
+  label: string;
   onPick: (place: Place) => void;
+}
+
+export interface OrderPanelProps {
+  order: OrderDetail;
+  /** Null khi máy chủ chưa cho đọc. */
+  documents: DocumentChecklist | null;
+  horses: Horse[];
 }
 
 export interface LegPanelProps {
@@ -58,6 +67,8 @@ export interface LegPanelProps {
   staff: Record<AssignmentRole, UserProfile[]>;
   busy: boolean;
   run: (action: () => Promise<unknown>, message: string) => Promise<void>;
+  /** Chèn điểm mới vào vị trí `index` trong danh sách. */
+  onInsertStop: (index: number) => void;
   onEditStop: (stop: TripStop) => void;
   onDeleteStop: (stop: TripStop) => void;
   onRemove: (assignment: TripAssignment) => void;

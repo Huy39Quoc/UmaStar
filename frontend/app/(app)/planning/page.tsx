@@ -124,7 +124,7 @@ export default function PlanningPage() {
                   <StatusBadge dot {...ORDER_STATUS_META[r.order.status]} className="whitespace-nowrap" />
                   {r.documents && (
                     <span className="block text-muted-foreground">
-                      {r.documents.approvedCount}/{r.documents.totalCount} đạt
+                      {r.documents.totalCount ? `${r.documents.approvedCount}/${r.documents.totalCount} đạt` : "Không yêu cầu giấy tờ"}
                       {r.documents.rejectedCount > 0 && ` · ${r.documents.rejectedCount} bị trả`}
                     </span>
                   )}

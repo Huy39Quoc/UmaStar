@@ -32,12 +32,6 @@ export const APP_NAVIGATION: NavItem[] = [
     roles: ["LOGISTICS_MANAGER", "TRANSPORT_SPECIALIST", "FLEET_COORDINATOR"],
   },
   {
-    label: "Trang chủ",
-    href: "/dashboard",
-    icon: "layout-dashboard",
-    roles: ["CUSTOMER"],
-  },
-  {
     label: "Báo cáo tài chính",
     href: "/reports",
     icon: "chart-column",
@@ -50,12 +44,6 @@ export const APP_NAVIGATION: NavItem[] = [
     icon: "clipboard-list",
     group: "Điều hành",
     roles: ["LOGISTICS_MANAGER"],
-  },
-  {
-    label: "Chuyến của tôi",
-    href: "/orders",
-    icon: "clipboard-list",
-    roles: ["CUSTOMER"],
   },
   {
     label: "Đơn chờ lập chuyến",
@@ -93,10 +81,11 @@ export const APP_NAVIGATION: NavItem[] = [
     roles: ["TRANSPORT_SPECIALIST"],
   },
   {
-    label: "Hồ sơ pháp lý",
-    href: "/documents",
-    icon: "file-check",
-    roles: ["CUSTOMER"],
+    label: "Quy định Quốc gia",
+    href: "/regulations",
+    icon: "globe",
+    group: "Hồ sơ & nguồn lực",
+    roles: ["LOGISTICS_MANAGER"],
   },
   {
     label: "Quy định Quốc gia",
@@ -104,12 +93,6 @@ export const APP_NAVIGATION: NavItem[] = [
     icon: "globe",
     group: "Pháp lý & kiểm dịch",
     roles: ["TRANSPORT_SPECIALIST"],
-  },
-  {
-    label: "Chuồng ngựa",
-    href: "/horses",
-    icon: "paw-print",
-    roles: ["CUSTOMER"],
   },
   {
     label: "Hồ sơ Ngựa đua",
@@ -144,7 +127,7 @@ export const APP_NAVIGATION: NavItem[] = [
     href: "/profile",
     icon: "user-circle",
     group: "Tài khoản",
-    roles: ["TRANSPORT_SPECIALIST", "FLEET_COORDINATOR", "CUSTOMER", "DRIVER", "ESCORT"],
+    roles: ["TRANSPORT_SPECIALIST", "FLEET_COORDINATOR", "DRIVER", "ESCORT"],
   },
 ];
 
